@@ -34,6 +34,7 @@ members = [
     "crates/editor",
     "crates/deck",
     "crates/index",
+    "crates/estate",
     "crates/viziwiz",
     "crates/fabric",
     "crates/shell",
@@ -80,6 +81,10 @@ tokio = { version = "1", default-features = false, features = ["sync"] }
 # DISPLAYS what the media pipeline emits (B3). AVIF decode is deliberately
 # absent Ã¢â‚¬â€ the pipeline always writes a webp sibling for display.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# The per-project estate: Fjall = embedded LSM KV (persistence), Moka =
+# concurrent in-process cache (the hot-read layer). Pure Rust, no server.
+fjall = "2"
+moka = { version = "0.12", features = ["sync"] }
 
 egui-pilot-ai-protocol = { path = "crates/egui-pilot-ai-protocol" }
 egui-pilot-ai-transport = { path = "crates/egui-pilot-ai-transport" }
@@ -115,6 +120,7 @@ dpl-doc = { path = "crates/doc" }
 dpl-editor = { path = "crates/editor" }
 dpl-deck = { path = "crates/deck" }
 dpl-index = { path = "crates/index" }
+dpl-estate = { path = "crates/estate" }
 dpl-viziwiz = { path = "crates/viziwiz" }
 dpl-fabric = { path = "crates/fabric" }
 dpl-shell = { path = "crates/shell" }
