@@ -149,4 +149,25 @@ STATE.md updated after each merge; exe rebuilt HERE both times.
 
 ## 8. Evidence
 
-(filled during execution)
+**M1 (landed #163, double-green):** `cargo green` green in the lane; 26
+dpl-svg tests incl. the 1,756-icon corpus; gallery proofs
+`docs/proof/lucide-icons-gallery{,-max}.png`. Deviations: ADR renumbered
+011→015 (collision); stroke meshes are built for OPAQUE tints (seam
+constraint recorded in the API docs).
+
+**M2:** every `cl::icon::` consumer migrated (shell icon_button /
+launcher_chip / house_tile / fullbleed-exit chip, status snip cell +
+`WindowAccessory.glyph`→`icon`, app bot accessory, deck tool_button
+(registry-or-text fallback for its word buttons) + home dot, viziwiz
+Tab::icon / title / tab strip / pilot_chip split-face / REC pills /
+window row, five HubSpec ids, shows header) and `pub mod icon` DELETED —
+`rg "cl::icon::"` = zero. 100 tests green across the five touched
+crates; clippy clean. Proofs: `docs/proof/lucide-m2-rail-open-1100.png`
+(accordion open, Lucide houses + amber active hammer),
+`lucide-m2-rail-folded-1280.png` (icon-only rail),
+`lucide-m2-palette-1100.png` (folded rail + snip chip; the palette
+itself is a separate OS viewport the root screenshot cannot include —
+its 28 passing tests + pilot tree carry that surface). Phosphor.ttf
+remains vendored/registered; retiring the FONT is a later census-gated
+cleanup. Deviation from §4: tab strip icon rides beside the selectable
+label (icon is decoration; the label keeps click/tip/pilot).

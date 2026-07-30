@@ -843,7 +843,7 @@ impl App {
             .register_window_accessory(dpl_shell::status::WindowAccessory {
                 key: dpl_chat_window::WINDOW_KEY,
                 pilot_id: dpl_chat_window::LAUNCHER_ID,
-                glyph: dpl_coldlight::icon::BOT,
+                icon: "bot",
                 label: "Chat",
                 tone: dpl_coldlight::Tone::Cyan,
                 tooltip: "Open, restore, or focus the DevPULSE Chat peer window",

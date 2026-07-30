@@ -34,7 +34,7 @@ pub const TEST_LAB: SubId = SubId("test-lab");
 pub(crate) static SPEC: HubSpec = HubSpec {
     id: HUB,
     label: "Workbench",
-    icon: cl::icon::WORKBENCH,
+    icon: "workbench",
     tone: Tone::Amber,
     subroutes: &[
         SubRoute {

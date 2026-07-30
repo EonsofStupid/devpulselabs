@@ -766,42 +766,10 @@ pub fn apply_theme(ctx: &egui::Context) {
     ctx.set_style_of(egui::Theme::Dark, style);
 }
 
-/// The icon vocabulary — Phosphor glyphs under the OLD lucide inventory's
-/// semantic names, so call sites read like the old shell. Codepoints are
-/// vendored from egui-phosphor 0.12 (regular variant) alongside the TTF in
-/// `assets/` — the crate itself would drag a second egui into the graph.
-/// One const per MEANING; adding an icon is one line here and nothing else.
-pub mod icon {
-    // The rail (old NAV rows).
-    pub const HOME: &str = "\u{E2C2}"; // house
-    pub const WORKBENCH: &str = "\u{E80E}"; // hammer
-    pub const LIBRARY: &str = "\u{E464}"; // squares-four
-    pub const WIREDFRONT: &str = "\u{E8C2}"; // film-slate
-    pub const SHOWS: &str = "\u{E464}"; // squares-four — the operator's content, by category
-    pub const BOT: &str = "\u{E762}"; // robot
-    pub const PRESENT: &str = "\u{E58C}"; // monitor-play — the show machine
-
-    // The footer + chrome.
-    pub const SNIP: &str = "\u{E10E}"; // camera
-    pub const DOCK: &str = "\u{E13C}"; // caret-up
-    pub const FULLBLEED: &str = "\u{E0A2}"; // arrows-out
-    pub const FULLBLEED_EXIT: &str = "\u{E09A}"; // arrows-in
-    pub const CLOSE: &str = "\u{E4F6}"; // x
-    pub const BACK: &str = "\u{E138}"; // caret-left
-
-    // The capture surface (old palette tabs + modes + recording).
-    pub const IMG: &str = "\u{E10E}"; // camera
-    pub const VIDEO: &str = "\u{E4DA}"; // video-camera
-    pub const SESSION: &str = "\u{E58C}"; // monitor-play
-    pub const STEPS: &str = "\u{EA88}"; // footprints
-    pub const REC: &str = "\u{E3EE}"; // record
-    pub const STOP: &str = "\u{E45E}"; // square
-    pub const MARK: &str = "\u{EA88}"; // footprints
-    pub const REGION: &str = "\u{EBB6}"; // scan
-    pub const WINDOW: &str = "\u{E5DA}"; // app-window
-    pub const FULL: &str = "\u{E32E}"; // monitor
-    pub const FREE: &str = "\u{EDC6}"; // lasso
-}
+// The Phosphor glyph consts (`pub mod icon`) retired here (M2, ADR-015):
+// every consumer now paints registry icons (tokens/icons.json → Lucide
+// meshes). Phosphor.ttf itself remains registered for now — retiring the
+// FONT is its own cleanup once a census proves zero glyph users anywhere.
 
 /// The scatter card: solid raised fill, crisp hairline edge, and the black
 /// diffusion — a dark shadow bleeding down and out. This is the house look.

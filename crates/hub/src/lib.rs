@@ -47,7 +47,9 @@ pub struct SubRoute {
 pub struct HubSpec {
     pub id: HubId,
     pub label: &'static str,
-    /// Text glyph for the rail until the sprite atlas lands (P1).
+    /// A registry icon id (`tokens/icons.json`) — Lucide geometry, painted
+    /// by the rail (M2; the P1 "until the sprite atlas lands" note is
+    /// resolved: the atlas turned out to be generated meshes, ADR-015).
     pub icon: &'static str,
     pub tone: Tone,
     pub subroutes: &'static [SubRoute],
