@@ -1,0 +1,52 @@
+id = "chat-rail-wide"
+fixture = "chat-wide"
+record = true
+
+# One arm of chat-rail-at-size. Both arms assert the SAME things; the only
+# difference is the window size the fixture launches at. A difference in
+# outcome IS the finding.
+[experiment]
+experiment = "chat-rail-at-size"
+variant = "wide"
+
+[[steps]]
+kind = "wait"
+milliseconds = 2500
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "focus-viewport"
+
+[steps.action.viewport]
+key = "chat.primary"
+
+# Claude activated by its local transcripts, so it earns a tab.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.mode.provider/claude"
+
+# The chats themselves. This heading renders ONLY when rows exist.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.sidebar.sessions.history"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "close-viewport"
+
+[steps.action.viewport]
+key = "chat.primary"

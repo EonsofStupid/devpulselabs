@@ -62,6 +62,12 @@ arguments = ["--route", "wiredfront/viziwiz", "--viziwiz", "--mood", "0"]
 [fixtures.chat]
 arguments = ["--chat-open", "--mood", "0"]
 
+[fixtures.chat-wide]
+arguments = ["--chat-open", "--window", "1440x900", "--mood", "0"]
+
+[fixtures.chat-narrow]
+arguments = ["--chat-open", "--window", "1024x768", "--mood", "0"]
+
 [fixtures.chat-peer]
 arguments = ["--chat-open", "--mood", "0"]
 
