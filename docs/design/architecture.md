@@ -122,6 +122,37 @@ no orphan crate folders (allowlist §3) · harness-flag census (flags
 parsed in `crates/app/src/main.rs` + `--content-root` ⇔ CLAUDE.md's
 list, both directions).
 
+## 7. The drift ratchet (2026-08-04)
+
+`cargo xtask drift` (runs inside `cargo green` after the structure audit)
+counts named ways a surface bypasses ColdLight, per crate, and compares
+them to `docs/design/drift-baseline.tsv`. **Any INCREASE fails the gate.**
+
+Why it exists: ColdLight generates a whole visual language, and nothing
+ever *required* a surface to use it. The result was invisible — at the
+time this landed, `compose()` had **6 call sites in the entire workspace**
+while painters named stock egui families and improvised colors beside it,
+and every pass still reported green. A design system nothing is forced
+through is decoration.
+
+The classes: `family-bypass` (names a stock egui family instead of
+`cl::type_id`/`cl::styled_type_id`, which is what kept the trait `font`
+axis dead) · `raw-color` (improvised `Color32` instead of
+`ramp()`/`Tone`/`ink`/`surface`) · `stock-control` (interactive widget
+outside the trait system) · `legacy-frame` (pre-trait bespoke helpers).
+
+Honesty rules, because a dishonest counter is worse than none:
+`crates/coldlight` and `xtask` are exempt (implementation and census
+respectively) · comment lines never count · test modules never count ·
+`ui.label(` is deliberately NOT a class — text is text, and counting it
+would add ~400 phantom violations.
+
+Grandfathered debt is allowed; NEW debt is not. `--bless` only writes a
+baseline whose counts went **down**; raising one needs
+`--bless --allow-raise` and a reason in the PR. Migration passes drive
+the number down and re-bless. **The number, not an agent's report, is the
+evidence that a pass improved the codebase.**
+
 Sibling laws: `doctrine.md` (treatments/paint) · `design-system.md`
 (composable UI model) · `signal-doctrine.md` (facts) · ADR-009
 (subprocesses) · the two-libraries law (`wiredfront-experience.md` §7).

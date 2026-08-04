@@ -10,6 +10,8 @@
 //!
 //! `cargo xtask fix` = fmt + clippy --fix (the tidy loop).
 
+mod drift;
+
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::fs;
@@ -112,6 +114,7 @@ fn green() -> Result<(), String> {
     docs_status()?;
     spawn_audit()?;
     structure_audit()?;
+    drift::drift(&[])?;
     run(
         "clippy",
         &[
@@ -1034,6 +1037,7 @@ fn main() -> ExitCode {
         "sweep" => sweep(&arguments),
         "docs-status" => docs_status(),
         "structure" => structure_audit(),
+        "drift" => drift::drift(&arguments),
         "stage-tool-deps" => stage_tool_dependencies(&arguments),
         "fix" => run("fmt", &["fmt", "--all"]).and_then(|()| {
             run(

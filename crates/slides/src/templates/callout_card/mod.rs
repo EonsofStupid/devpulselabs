@@ -4,7 +4,7 @@
 //! top sheen on a raised card. Entrance: the card rises in on the settle.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::elements::{media_backdrop, Ambient, Media};
@@ -98,7 +98,7 @@ impl SlideTemplate for CalloutCard {
             egui::pos2(x, y),
             Align2::LEFT_TOP,
             tracked(self.kicker),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             c.gamma_multiply(alpha),
         );
         y += fluid.fs_eyebrow() + fluid.sp_5();
@@ -106,7 +106,7 @@ impl SlideTemplate for CalloutCard {
             egui::pos2(x, y),
             Align2::LEFT_TOP,
             self.title,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG.gamma_multiply(alpha),
         );
         y += fluid.fs_h2() * 1.15 + fluid.sp_4();
@@ -114,7 +114,7 @@ impl SlideTemplate for CalloutCard {
             egui::pos2(x, y),
             Align2::LEFT_TOP,
             self.body,
-            FontId::proportional(fluid.fs_body_lg()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_body_lg()),
             cl::ink::MUTED.gamma_multiply(alpha),
         );
         ui.allocate_rect(stage.rect, egui::Sense::hover());

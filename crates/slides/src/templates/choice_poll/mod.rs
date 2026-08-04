@@ -6,7 +6,7 @@
 //! = revealed, held forever.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::frame::Stage;
@@ -75,7 +75,7 @@ impl SlideTemplate for ChoicePoll {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             self.prompt,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -162,7 +162,7 @@ impl SlideTemplate for ChoicePoll {
                         egui::pos2(plate.center().x, plate.min.y + fluid.sp_3()),
                         Align2::CENTER_TOP,
                         tracked("the room's call"),
-                        FontId::monospace(fluid.fs_eyebrow()),
+                        cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                         if is_truth {
                             cl::surface::BASE
                         } else {
@@ -176,14 +176,14 @@ impl SlideTemplate for ChoicePoll {
                 egui::pos2(plate.center().x, plate.center().y - fluid.fs_h3() * 0.4),
                 Align2::CENTER_CENTER,
                 opt.label,
-                FontId::proportional(fluid.fs_h3()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h3()),
                 key_ink,
             );
             painter.text(
                 egui::pos2(plate.center().x, plate.center().y + fluid.fs_h3() * 0.8),
                 Align2::CENTER_CENTER,
                 opt.detail,
-                FontId::proportional(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                 body_ink,
             );
         }
@@ -203,7 +203,7 @@ impl SlideTemplate for ChoicePoll {
                     foot,
                     Align2::CENTER_BOTTOM,
                     self.reveal,
-                    FontId::proportional(fluid.fs_h4()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                     cl::ink::BASE.gamma_multiply(p),
                 );
             }
@@ -212,7 +212,7 @@ impl SlideTemplate for ChoicePoll {
                     foot,
                     Align2::CENTER_BOTTOM,
                     tracked("Call it — then tap the room's answer"),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     cl::ink::MUTED,
                 );
             }

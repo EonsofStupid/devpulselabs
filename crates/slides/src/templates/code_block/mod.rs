@@ -5,7 +5,7 @@
 //! Entrance: the plate fades in on the settle.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::frame::Stage;
@@ -84,13 +84,13 @@ impl SlideTemplate for CodeBlock {
             egui::pos2(hx, plate.min.y + head_h * 0.5),
             Align2::LEFT_CENTER,
             self.title,
-            FontId::proportional(fluid.fs_h4()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
             cl::ink::STRONG.gamma_multiply(alpha),
         );
         let title_w = painter
             .layout_no_wrap(
                 self.title.into(),
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 cl::ink::BASE,
             )
             .size()
@@ -99,7 +99,7 @@ impl SlideTemplate for CodeBlock {
             egui::pos2(hx + title_w + fluid.sp_4(), plate.min.y + head_h * 0.5),
             Align2::LEFT_CENTER,
             tracked(self.language),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             cl::ink::MUTED.gamma_multiply(alpha),
         );
         // Copy — holds "Copied" for the carried 1.4s rest.
@@ -110,7 +110,7 @@ impl SlideTemplate for CodeBlock {
         let label = if copied { "Copied" } else { "Copy" };
         let galley = painter.layout_no_wrap(
             tracked(label),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             cl::ink::BASE,
         );
         let btn = Rect::from_center_size(
@@ -151,7 +151,7 @@ impl SlideTemplate for CodeBlock {
         }
 
         // The code grid: gutter + lines; highlights get wash + tone edge.
-        let font = FontId::monospace(fluid.fs_body());
+        let font = cl::type_id(cl::TypeRole::Mono, fluid.fs_body());
         let line_h = fluid.fs_body() * 1.65;
         let gutter_w = fluid.sp_8();
         let top = plate.min.y + head_h + fluid.sp_3();
@@ -177,7 +177,7 @@ impl SlideTemplate for CodeBlock {
                 egui::pos2(row.min.x + gutter_w, row.center().y),
                 Align2::RIGHT_CENTER,
                 format!("{ln}"),
-                FontId::monospace(fluid.fs_body_sm()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_body_sm()),
                 cl::ink::SUBTLE.gamma_multiply(alpha),
             );
             painter.text(

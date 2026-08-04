@@ -4,7 +4,7 @@
 //! beat); rounds advance; the LAND line holds after the last.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::frame::Stage;
@@ -102,7 +102,7 @@ impl SlideTemplate for PredictRank {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             self.heading,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
         let prompt_y = stage.rect.min.y + fluid.fs_h2() + fluid.sp_4();
@@ -115,7 +115,7 @@ impl SlideTemplate for PredictRank {
                 self.round + 1,
                 self.rounds.len()
             ),
-            FontId::monospace(fluid.fs_h4()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_h4()),
             cl::ink::BASE,
         );
 
@@ -146,7 +146,7 @@ impl SlideTemplate for PredictRank {
                         egui::pos2(stage.rect.min.x + token_w, y + row_h * 0.5),
                         Align2::RIGHT_CENTER,
                         g.token,
-                        FontId::proportional(fluid.fs_h4()),
+                        cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                         if i == 0 {
                             cl::ink::STRONG
                         } else {
@@ -177,7 +177,7 @@ impl SlideTemplate for PredictRank {
                         } else {
                             format!("{}%", g.pct.round() as i32)
                         },
-                        FontId::monospace(fluid.fs_body_sm()),
+                        cl::type_id(cl::TypeRole::Mono, fluid.fs_body_sm()),
                         cl::ink::MUTED,
                     );
                 }
@@ -186,7 +186,7 @@ impl SlideTemplate for PredictRank {
                         egui::pos2(stage.rect.min.x + token_w, y + row_h * 0.5),
                         Align2::RIGHT_CENTER,
                         "?",
-                        FontId::proportional(fluid.fs_h4()),
+                        cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                         cl::ink::SUBTLE,
                     );
                     painter.rect_filled(track, radius, cl::surface::RAISED.gamma_multiply(0.5));
@@ -194,7 +194,7 @@ impl SlideTemplate for PredictRank {
                         egui::pos2(stage.rect.max.x, y + row_h * 0.5),
                         Align2::RIGHT_CENTER,
                         "··",
-                        FontId::monospace(fluid.fs_body_sm()),
+                        cl::type_id(cl::TypeRole::Mono, fluid.fs_body_sm()),
                         cl::ink::SUBTLE,
                     );
                 }
@@ -206,7 +206,7 @@ impl SlideTemplate for PredictRank {
         let button = |ui: &mut Ui, label: &str, filled: bool| -> bool {
             let galley = painter.layout_no_wrap(
                 tracked(label),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 cl::surface::WELL,
             );
             let btn = Rect::from_center_size(
@@ -244,7 +244,7 @@ impl SlideTemplate for PredictRank {
                     egui::pos2(foot.x, foot.y - fluid.sp_8() - fluid.sp_2()),
                     Align2::CENTER_BOTTOM,
                     tracked("Call it out loud — then reveal"),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     cl::ink::MUTED,
                 );
                 if button(ui, "Reveal the ranking", true) {
@@ -265,7 +265,7 @@ impl SlideTemplate for PredictRank {
                         foot,
                         Align2::CENTER_BOTTOM,
                         self.reveal,
-                        FontId::proportional(fluid.fs_h4()),
+                        cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                         cl::ink::BASE.gamma_multiply(p),
                     );
                 }

@@ -6,7 +6,7 @@
 //! glass-strong approximated. Layers fade in bottom-up, staggered.
 
 use dpl_coldlight::{self as cl, Fluid, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::motion::{Beat, Clock};
@@ -85,14 +85,14 @@ fn column(
         rect.min,
         Align2::LEFT_TOP,
         col.title,
-        FontId::proportional(title_size),
+        cl::type_id(cl::TypeRole::Ui, title_size),
         cl::ink::STRONG,
     );
     painter.text(
         egui::pos2(rect.max.x, rect.min.y + title_size * 0.75),
         Align2::RIGHT_BOTTOM,
         tracked(col.sub),
-        FontId::monospace(fluid.fs_eyebrow()),
+        cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
         cl::ink::MUTED,
     );
 
@@ -159,7 +159,7 @@ fn column(
             plate.center(),
             Align2::CENTER_CENTER,
             *layer,
-            FontId::proportional(fluid.fs_body()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
             egui::Color32::from_rgba_unmultiplied(0xee, 0xf2, 0xf9, alpha(255)),
         );
     }

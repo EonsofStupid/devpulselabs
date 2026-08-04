@@ -4,7 +4,7 @@
 //! staggered on the settle, then rest.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::frame::Stage;
@@ -83,7 +83,7 @@ impl SlideTemplate for Agenda {
             egui::pos2(stage.rect.min.x, stage.rect.min.y),
             Align2::LEFT_TOP,
             self.heading,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -120,7 +120,7 @@ impl SlideTemplate for Agenda {
                 chip.center(),
                 Align2::CENTER_CENTER,
                 format!("{:02}", i + 1),
-                FontId::monospace(fluid.fs_h3()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_h3()),
                 cl::surface::WELL.gamma_multiply(alpha),
             );
 
@@ -129,14 +129,14 @@ impl SlideTemplate for Agenda {
                 egui::pos2(tx, row.center().y - fluid.fs_body() * 0.75),
                 Align2::LEFT_TOP,
                 item.title,
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 cl::ink::STRONG.gamma_multiply(alpha),
             );
             painter.text(
                 egui::pos2(tx, row.center().y + fluid.fs_body() * 0.5),
                 Align2::LEFT_TOP,
                 tracked(item.sub),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 cl::ink::MUTED.gamma_multiply(alpha),
             );
         }

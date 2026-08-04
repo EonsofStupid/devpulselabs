@@ -3,7 +3,7 @@
 //! cards fade in on a diagonal stagger.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 
 use crate::frame::Stage;
 use crate::motion::Clock;
@@ -87,7 +87,7 @@ impl SlideTemplate for FeatureGrid {
             egui::pos2(stage.rect.min.x, stage.rect.min.y),
             Align2::LEFT_TOP,
             self.heading,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -143,7 +143,7 @@ impl SlideTemplate for FeatureGrid {
                 bc,
                 Align2::CENTER_CENTER,
                 feat.glyph,
-                FontId::monospace(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_h4()),
                 cl::surface::WELL.gamma_multiply(alpha),
             );
 
@@ -153,14 +153,14 @@ impl SlideTemplate for FeatureGrid {
                 egui::pos2(tx, ty),
                 Align2::LEFT_TOP,
                 feat.title,
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 cl::ink::STRONG.gamma_multiply(alpha),
             );
             painter.text(
                 egui::pos2(tx, ty + fluid.fs_h4() * 1.3),
                 Align2::LEFT_TOP,
                 feat.body,
-                FontId::proportional(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                 cl::ink::MUTED.gamma_multiply(alpha),
             );
         }

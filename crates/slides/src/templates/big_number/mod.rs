@@ -7,7 +7,7 @@
 
 use dpl_coldlight::Tone;
 use dpl_coldlight::{self as cl};
-use egui::{Align2, FontId, Ui};
+use egui::{Align2, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::elements::{media_backdrop, Ambient, Media};
@@ -93,7 +93,7 @@ impl SlideTemplate for BigNumber {
             egui::pos2(cx, y),
             Align2::CENTER_TOP,
             tracked(self.eyebrow),
-            FontId::monospace(eyebrow_size),
+            cl::type_id(cl::TypeRole::Mono, eyebrow_size),
             cl::ink::MUTED.gamma_multiply(fade),
         );
         y += eyebrow_size + gap;
@@ -101,7 +101,10 @@ impl SlideTemplate for BigNumber {
             egui::pos2(cx, y),
             Align2::CENTER_TOP,
             self.value,
-            FontId::proportional(value_size * (0.85 + 0.15 * bloom).max(0.05)),
+            cl::type_id(
+                cl::TypeRole::Ui,
+                value_size * (0.85 + 0.15 * bloom).max(0.05),
+            ),
             self.tone.color().gamma_multiply(bloom.clamp(0.0, 1.0)),
         );
         y += value_size * 0.9 + gap;
@@ -109,7 +112,7 @@ impl SlideTemplate for BigNumber {
             egui::pos2(cx, y),
             Align2::CENTER_TOP,
             self.label,
-            FontId::proportional(label_size),
+            cl::type_id(cl::TypeRole::Ui, label_size),
             cl::ink::BASE.gamma_multiply(fade),
         );
         y += label_size * 1.25 + gap;
@@ -117,7 +120,7 @@ impl SlideTemplate for BigNumber {
             egui::pos2(cx, y),
             Align2::CENTER_TOP,
             self.footnote,
-            FontId::proportional(foot_size),
+            cl::type_id(cl::TypeRole::Ui, foot_size),
             cl::ink::MUTED.gamma_multiply(fade),
         );
         ui.allocate_rect(stage.rect, egui::Sense::hover());

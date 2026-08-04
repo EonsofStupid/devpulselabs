@@ -6,7 +6,7 @@
 //! falloff, no blur); the joke tail keeps its magenta.
 
 use dpl_coldlight::{self as cl, Fluid, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::motion::Clock;
@@ -97,7 +97,7 @@ impl SlideTemplate for ProbabilityBars {
         // The prompt, with the blank in the slide's tone.
         let mut cursor = area.min;
         let parts: Vec<&str> = self.prompt.splitn(2, "___").collect();
-        let font = FontId::monospace(prompt_size);
+        let font = cl::type_id(cl::TypeRole::Mono, prompt_size);
         let lead = painter.layout_no_wrap(parts[0].to_string(), font.clone(), cl::ink::STRONG);
         painter.galley(cursor, lead.clone(), cl::ink::STRONG);
         painter.text(
@@ -134,7 +134,7 @@ impl SlideTemplate for ProbabilityBars {
                 egui::pos2(area.min.x + token_w, y + row_h * 0.5),
                 Align2::RIGHT_CENTER,
                 p.token,
-                FontId::monospace(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_body()),
                 ink,
             );
 
@@ -180,7 +180,7 @@ impl SlideTemplate for ProbabilityBars {
                 egui::pos2(area.max.x, y + row_h * 0.5),
                 Align2::RIGHT_CENTER,
                 tracked(&pct_text),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 cl::ink::MUTED,
             );
             cursor.y += row_h + gap;

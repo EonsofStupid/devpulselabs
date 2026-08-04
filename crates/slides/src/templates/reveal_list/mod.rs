@@ -6,7 +6,7 @@
 //! ghost plates so the layout is a stable rest state at every count.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::frame::Stage;
@@ -94,7 +94,7 @@ impl SlideTemplate for RevealList {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             self.heading,
-            FontId::proportional(heading_size),
+            cl::type_id(cl::TypeRole::Ui, heading_size),
             cl::ink::STRONG,
         );
 
@@ -136,7 +136,7 @@ impl SlideTemplate for RevealList {
                         egui::pos2(scaled.min.x + fluid.sp_5(), scaled.center().y),
                         Align2::LEFT_CENTER,
                         format!("{:02}", i + 1),
-                        FontId::monospace(fluid.fs_h3()),
+                        cl::type_id(cl::TypeRole::Mono, fluid.fs_h3()),
                         self.tone.color().gamma_multiply(alpha),
                     );
                     let tx = scaled.min.x + fluid.sp_5() + fluid.sp_8();
@@ -144,14 +144,14 @@ impl SlideTemplate for RevealList {
                         egui::pos2(tx, scaled.center().y - fluid.fs_body() * 0.75),
                         Align2::LEFT_TOP,
                         item.text,
-                        FontId::proportional(fluid.fs_h4()),
+                        cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                         cl::ink::STRONG.gamma_multiply(alpha),
                     );
                     painter.text(
                         egui::pos2(tx, scaled.center().y + fluid.fs_body() * 0.55),
                         Align2::LEFT_TOP,
                         item.sub,
-                        FontId::proportional(fluid.fs_body_sm()),
+                        cl::type_id(cl::TypeRole::Ui, fluid.fs_body_sm()),
                         cl::ink::MUTED.gamma_multiply(alpha),
                     );
                 }
@@ -179,7 +179,7 @@ impl SlideTemplate for RevealList {
             egui::pos2(stage.rect.center().x, stage.rect.max.y),
             Align2::CENTER_BOTTOM,
             tracked(&counter),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             cl::ink::MUTED,
         );
 

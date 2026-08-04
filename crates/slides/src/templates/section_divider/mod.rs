@@ -5,7 +5,7 @@
 //! Entrance: the number scales up while the title rises — one settle, at rest.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Ui};
+use egui::{Align2, Ui};
 
 use crate::elements::divider::rule;
 use crate::elements::eyebrow::tracked;
@@ -70,7 +70,7 @@ impl SlideTemplate for SectionDivider {
             egui::pos2(stage.rect.min.x, stage.rect.min.y + lift),
             Align2::LEFT_TOP,
             self.number,
-            FontId::proportional(fluid.fs_display_xl()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_display_xl()),
             tone.gamma_multiply(alpha),
         );
 
@@ -88,7 +88,7 @@ impl SlideTemplate for SectionDivider {
             egui::pos2(stage.rect.min.x, ky - lift),
             Align2::LEFT_TOP,
             tracked(self.kicker),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             tone.gamma_multiply(alpha),
         );
         painter.text(
@@ -98,7 +98,7 @@ impl SlideTemplate for SectionDivider {
             ),
             Align2::LEFT_TOP,
             self.title,
-            FontId::proportional(fluid.fs_display()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_display()),
             cl::ink::STRONG.gamma_multiply(alpha),
         );
 

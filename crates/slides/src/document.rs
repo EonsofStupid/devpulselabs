@@ -43,13 +43,12 @@ fn ink_of(name: &str, tone: Color32) -> Color32 {
 }
 
 /// Resolve a font ref against the pool — an UNREGISTERED family name would
-/// panic at layout, so unknowns fall back to the default face.
+/// panic at layout, so unknowns fall back to the default face. The pool
+/// lookup itself lives in ColdLight (`cl::family_for`); this crate must not
+/// carry a second copy of it, or the residency plane would land in one and
+/// not the other.
 fn family_of(id: &str) -> egui::FontFamily {
-    if cl::FONTS.iter().any(|f| f.id == id) {
-        cl::font_family(id)
-    } else {
-        egui::FontFamily::Proportional
-    }
+    cl::family_for(cl::TypeRole::Ui, Some(id))
 }
 
 fn ambient_of(name: &str) -> Option<Ambient> {
@@ -68,7 +67,7 @@ fn plate(ui: &Ui, rect: Rect, message: &str) {
         rect.center(),
         egui::Align2::CENTER_CENTER,
         message,
-        egui::FontId::monospace(12.0),
+        cl::type_id(cl::TypeRole::Mono, 12.0),
         cl::ink::SUBTLE,
     );
 }
@@ -527,7 +526,10 @@ mod tests {
             assert!(size_of(&fluid, name).is_some(), "size {name} must resolve");
         }
         assert!(size_of(&fluid, "gigantic").is_none());
-        assert_eq!(family_of("not-in-the-pool"), egui::FontFamily::Proportional);
+        assert_eq!(
+            family_of("not-in-the-pool"),
+            cl::family_for(cl::TypeRole::Ui, None)
+        );
         assert_eq!(ink_of("chartreuse", Color32::RED), cl::ink::BASE);
     }
 

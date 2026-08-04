@@ -9,7 +9,7 @@
 //! pick-up/place path — lands with egui focus integration.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 use std::f32::consts::PI;
 
 use crate::elements::eyebrow::tracked;
@@ -131,7 +131,7 @@ impl SlideTemplate for DragMatch {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             self.prompt,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -184,7 +184,7 @@ impl SlideTemplate for DragMatch {
                 egui::pos2(bucket.center().x, bucket.min.y + fluid.sp_3()),
                 Align2::CENTER_TOP,
                 tracked(target.label),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 target.tone.color(),
             );
             // Locked chips stack inside their bucket.
@@ -200,7 +200,7 @@ impl SlideTemplate for DragMatch {
                         chip.center(),
                         Align2::CENTER_CENTER,
                         item.label,
-                        FontId::proportional(fluid.fs_body()),
+                        cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                         cl::ink::STRONG,
                     );
                     cy += fluid.sp_7() + fluid.sp_2();
@@ -220,7 +220,7 @@ impl SlideTemplate for DragMatch {
             let tone = item.tone.unwrap_or(self.tone);
             let galley = painter.layout_no_wrap(
                 item.label.into(),
-                FontId::proportional(fluid.fs_body_lg()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_body_lg()),
                 cl::ink::STRONG,
             );
             let size = galley.size() + egui::vec2(fluid.sp_6(), fluid.sp_4());
@@ -286,7 +286,10 @@ impl SlideTemplate for DragMatch {
                     egui::pos2(foot.x, foot.y - land_h * 0.5),
                     Align2::CENTER_CENTER,
                     self.reveal,
-                    FontId::proportional(fluid.fs_h4() * (0.92 + 0.12 * p).max(0.05)),
+                    cl::type_id(
+                        cl::TypeRole::Ui,
+                        fluid.fs_h4() * (0.92 + 0.12 * p).max(0.05),
+                    ),
                     cl::ink::BASE.gamma_multiply(p.clamp(0.0, 1.0)),
                 );
             }
@@ -300,7 +303,7 @@ impl SlideTemplate for DragMatch {
                         placed,
                         self.items.len()
                     )),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     cl::ink::MUTED,
                 );
             }

@@ -4,7 +4,7 @@
 //! on `reward-pulse` and holds. The bottom `bar` block shows how far you are.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 
 use crate::elements::bar::bar;
 use crate::elements::eyebrow::tracked;
@@ -78,7 +78,7 @@ impl SlideTemplate for Checklist {
             egui::pos2(stage.rect.min.x, stage.rect.min.y),
             Align2::LEFT_TOP,
             self.heading,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -124,7 +124,7 @@ impl SlideTemplate for Checklist {
                     filledbox.center(),
                     Align2::CENTER_CENTER,
                     "x",
-                    FontId::monospace(box_side * 0.8),
+                    cl::type_id(cl::TypeRole::Mono, box_side * 0.8),
                     cl::surface::WELL,
                 );
             } else {
@@ -146,7 +146,7 @@ impl SlideTemplate for Checklist {
                 egui::pos2(tx, row.center().y),
                 Align2::LEFT_CENTER,
                 *item,
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 ink,
             );
         }
@@ -174,7 +174,7 @@ impl SlideTemplate for Checklist {
             egui::pos2(stage.rect.max.x, meter.center().y),
             Align2::RIGHT_CENTER,
             tracked(&format!("{done} / {}", self.items.len())),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             cl::ink::MUTED,
         );
 

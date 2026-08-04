@@ -4,7 +4,7 @@
 //! function — sweeps once on the settle, then rests).
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Pos2, Stroke, Ui};
+use egui::{Align2, Pos2, Stroke, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::frame::Stage;
@@ -85,7 +85,7 @@ impl SlideTemplate for Timeline {
             egui::pos2(stage.rect.min.x, stage.rect.min.y),
             Align2::LEFT_TOP,
             self.heading,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -144,7 +144,7 @@ impl SlideTemplate for Timeline {
                 Pos2::new(cx, ly),
                 anchor,
                 tracked(stop.when),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 tone.gamma_multiply(p),
             );
             let wy = if above {
@@ -154,7 +154,7 @@ impl SlideTemplate for Timeline {
             };
             let galley = painter.layout(
                 stop.what.to_string(),
-                FontId::proportional(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                 cl::ink::BASE.gamma_multiply(p),
                 span / n as f32 * 0.9,
             );

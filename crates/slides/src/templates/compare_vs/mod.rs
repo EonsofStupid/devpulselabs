@@ -4,7 +4,7 @@
 //! when both sides are contenders (not then→now).
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 
 use crate::elements::bar::bar;
 use crate::elements::eyebrow::tracked;
@@ -82,7 +82,7 @@ impl SlideTemplate for CompareVs {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             self.heading,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -121,7 +121,7 @@ impl SlideTemplate for CompareVs {
                 egui::pos2(x, col.min.y + fluid.sp_5()),
                 Align2::LEFT_TOP,
                 side.name,
-                FontId::proportional(fluid.fs_h3()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h3()),
                 cl::ink::STRONG.gamma_multiply(alpha),
             );
 
@@ -139,7 +139,7 @@ impl SlideTemplate for CompareVs {
                     egui::pos2(x, y),
                     Align2::LEFT_TOP,
                     format!("— {point}"),
-                    FontId::proportional(fluid.fs_body_lg()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_body_lg()),
                     cl::ink::BASE.gamma_multiply(alpha),
                 );
                 y += fluid.fs_body_lg() * 1.7;
@@ -155,7 +155,7 @@ impl SlideTemplate for CompareVs {
             vs,
             Align2::CENTER_CENTER,
             tracked("vs"),
-            FontId::monospace(fluid.fs_body()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_body()),
             cl::ink::MUTED,
         );
 

@@ -157,7 +157,7 @@ impl SlideTemplate for LineTrend {
                     *end - egui::vec2(0.0, stage.len(14.0)),
                     Align2::RIGHT_BOTTOM,
                     s.name,
-                    egui::FontId::proportional(stage.len(22.0)),
+                    cl::type_id(cl::TypeRole::Ui, stage.len(22.0)),
                     paint,
                 );
             }

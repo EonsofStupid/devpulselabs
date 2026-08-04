@@ -6,7 +6,7 @@
 //! doctrine. Every phase is a rest state.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::frame::Stage;
@@ -118,7 +118,7 @@ impl SlideTemplate for QuizPanel {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             self.prompt,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -186,7 +186,7 @@ impl SlideTemplate for QuizPanel {
                 egui::pos2(mark.x + fluid.sp_5(), plate.center().y),
                 Align2::LEFT_CENTER,
                 choice.label,
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 ink,
             );
         }
@@ -206,7 +206,7 @@ impl SlideTemplate for QuizPanel {
                 };
                 let galley = painter.layout_no_wrap(
                     tracked(label),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     cl::surface::WELL,
                 );
                 let btn = Rect::from_center_size(
@@ -266,7 +266,7 @@ impl SlideTemplate for QuizPanel {
                     egui::pos2(foot_center.x, foot_center.y - fluid.fs_h4() * 0.8),
                     Align2::CENTER_CENTER,
                     tracked(if right { "Called it" } else { "Not quite" }),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     if right {
                         self.tone.color()
                     } else {
@@ -278,7 +278,7 @@ impl SlideTemplate for QuizPanel {
                     egui::pos2(foot_center.x, foot_center.y + fluid.fs_body() * 0.6),
                     Align2::CENTER_CENTER,
                     self.explanation,
-                    FontId::proportional(fluid.fs_body_lg()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_body_lg()),
                     cl::ink::BASE.gamma_multiply(p),
                 );
             }

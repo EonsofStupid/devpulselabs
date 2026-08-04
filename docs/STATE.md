@@ -2,6 +2,33 @@
 
 Updated every pass. This file is the first read of every session.
 
+**2026-08-04 — THE DRIFT RATCHET (operator: "it's just a bunch of examples
+never connected"):** the operator was right, and the audit proved it —
+`compose()`, the trait compositor, had **6 call sites in the whole
+workspace**; 16 of 48 crates imported ColdLight at all. A design system
+nothing is forced through is decoration. Two corrections landed with it:
+(1) the earlier "109 hardcoded FontId in slides" was WRONG and made the
+repo look worse than it is — 90 of those read `FontId::proportional(
+fluid.fs_h2())`, straight off the generated ramp; only 2 were magic
+numbers. The real defect was narrower: painters named stock egui
+*families*, so the trait `font` axis could never reach them. (2) The
+"retire Phosphor to save 488 KB" recommendation is WITHDRAWN — this is a
+content-creation tool, fonts are product surface, nothing gets deleted
+for binary size. **Landed:** `cl::TypeRole` + `family_for` /`type_id` /
+`styled_type_id` (the seam the font-residency plane lands behind, so the
+call sites never move again); a deterministic codemod put all 107 slides
+sites on it; `document.rs::family_of` now delegates instead of carrying a
+second pool lookup; and `cargo xtask drift` counts four named bypass
+classes per crate against `docs/design/drift-baseline.tsv` and **fails
+`cargo green` on any increase** (architecture.md §7). Drift **336 → 228**,
+`slides family-bypass 108 → 0`. Rendering is byte-identical by design —
+this pass buys the seam and the ratchet, not new pixels, and the trait
+font axis is NOT live yet (it needs a `ResolvedStyle` at the call site).
+NEXT: the resource matrix plan (`docs/plans/coldlight-resource-matrix.md`)
+for the residency plane + external font roots, then drive 228 down —
+`chat/window raw-color` 34, `slides raw-color` 30, `composer
+family-bypass` 24 are the next-biggest.
+
 **2026-07-30 — THE ALIGNMENT PASS (operator: "I want my project back
 under control… getting it all aligned"):** every stray landed, one truth
 on main. (1) THE checkout is BACK ON MAIN, clean, exe fresh (23:58

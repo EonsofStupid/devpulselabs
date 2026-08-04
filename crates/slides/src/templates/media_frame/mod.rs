@@ -10,7 +10,7 @@
 //! construction. Nothing auto-advances.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Ui};
+use egui::{Align2, Ui};
 
 use crate::elements::{media_backdrop, Media};
 use crate::frame::Stage;
@@ -79,7 +79,7 @@ impl SlideTemplate for MediaFrame {
             pos,
             Align2::LEFT_BOTTOM,
             self.caption,
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             self.tone.color().gamma_multiply(alpha),
         );
     }

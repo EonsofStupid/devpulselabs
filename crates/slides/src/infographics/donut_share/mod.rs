@@ -137,7 +137,7 @@ impl SlideTemplate for DonutShare {
             let pct = ((slice.value / total) * 100.0).round() as i32;
             let galley = painter.layout_no_wrap(
                 crate::elements::eyebrow::tracked(&format!("{} · {}%", slice.label, pct)),
-                egui::FontId::monospace(stage.len(17.0)),
+                cl::type_id(cl::TypeRole::Mono, stage.len(17.0)),
                 cl::ink::BASE,
             );
             // Anchor away from the ring, then CLAMP fully inside the stage —

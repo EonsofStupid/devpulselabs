@@ -148,6 +148,51 @@ pub fn font_family(id: &str) -> egui::FontFamily {
     egui::FontFamily::Name(id.into())
 }
 
+/// What a run of text is FOR. Painters name a ROLE; ColdLight owns the
+/// family. No surface names `FontFamily::Proportional`/`Monospace` itself —
+/// that is what kept the trait `font` axis dead while every call site
+/// hardcoded a stock egui family.
+///
+/// This enum is also the SEAM the font-residency plane lands behind
+/// (`docs/plans/coldlight-resource-matrix.md`): today a role resolves to the
+/// family registered at boot; when faces become lazily resident, only
+/// `family_for` changes and not one call site moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypeRole {
+    /// Body copy, labels, chrome.
+    Ui,
+    /// Code, data, eyebrows — anything that wants even advance widths.
+    Mono,
+    /// Headlines and hero type.
+    Display,
+}
+
+/// The family for a role, honoring a pool font id when one is named. A
+/// `font` outside the pool degrades to the role default rather than
+/// panicking — unknown ref → fallback, the same law every registry uses.
+pub fn family_for(role: TypeRole, font: Option<&str>) -> egui::FontFamily {
+    match font {
+        Some(id) if FONTS.iter().any(|f| f.id == id) => font_family(id),
+        _ => match role {
+            TypeRole::Mono => egui::FontFamily::Monospace,
+            TypeRole::Ui | TypeRole::Display => egui::FontFamily::Proportional,
+        },
+    }
+}
+
+/// A `FontId` for a role at a (fluid) size — THE painter-facing call.
+pub fn type_id(role: TypeRole, size: f32) -> egui::FontId {
+    egui::FontId::new(size, family_for(role, None))
+}
+
+/// A `FontId` honoring a composed style's `font` axis — the axis authored
+/// in `tokens/traits.json`, resolved by [`compose`], and until now dropped
+/// on the floor by every painter. This is what lets a trait restyle a
+/// surface's typeface by DATA alone.
+pub fn styled_type_id(style: &ResolvedStyle, role: TypeRole, size: f32) -> egui::FontId {
+    egui::FontId::new(size, family_for(role, style.font))
+}
+
 /// A registry icon: Lucide geometry tessellated at BUILD time from the
 /// vendored pool (tokens/icons.json → build.rs, ADR-015). The mesh is
 /// single-color and unopinionated — styling (ink, size, layers) composes

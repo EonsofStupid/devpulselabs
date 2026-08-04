@@ -7,7 +7,7 @@
 
 use dpl_coldlight::Tone;
 use dpl_coldlight::{self as cl};
-use egui::{Align2, FontId, Ui};
+use egui::{Align2, Ui};
 
 use crate::elements::eyebrow::tracked;
 use crate::elements::{media_backdrop, Media};
@@ -99,14 +99,14 @@ impl SlideTemplate for TitleCard {
             egui::pos2(x, top + lift(p0)),
             anchor,
             tracked(self.eyebrow),
-            FontId::monospace(eyebrow_size),
+            cl::type_id(cl::TypeRole::Mono, eyebrow_size),
             self.tone.color().gamma_multiply(p0),
         );
         painter.text(
             egui::pos2(x, top + eyebrow_size + fluid.sp_5() + lift(p1)),
             anchor,
             self.title,
-            FontId::proportional(title_size),
+            cl::type_id(cl::TypeRole::Ui, title_size),
             cl::ink::STRONG.gamma_multiply(p1),
         );
         painter.text(
@@ -116,7 +116,7 @@ impl SlideTemplate for TitleCard {
             ),
             anchor,
             self.subtitle,
-            FontId::proportional(sub_size),
+            cl::type_id(cl::TypeRole::Ui, sub_size),
             cl::ink::MUTED.gamma_multiply(p2),
         );
         ui.allocate_rect(stage.rect, egui::Sense::hover());

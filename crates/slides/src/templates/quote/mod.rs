@@ -6,7 +6,7 @@
 //! then rest (presenter law — one event, then a still frame).
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, Color32, FontId, Ui};
+use egui::{Align2, Color32, Ui};
 
 use crate::elements::divider::rule;
 use crate::elements::eyebrow::tracked;
@@ -74,7 +74,7 @@ impl SlideTemplate for Quote {
             egui::pos2(stage.rect.min.x, stage.rect.min.y + lift),
             Align2::LEFT_TOP,
             "\"",
-            FontId::proportional(fluid.fs_display_xl()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_display_xl()),
             Color32::from_rgba_unmultiplied(tone.r(), tone.g(), tone.b(), (90.0 * alpha) as u8),
         );
 
@@ -86,7 +86,7 @@ impl SlideTemplate for Quote {
             ),
             Align2::LEFT_TOP,
             tracked(self.kicker),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             tone.gamma_multiply(alpha),
         );
 
@@ -94,7 +94,7 @@ impl SlideTemplate for Quote {
         let wrap = stage.rect.width() * 0.92;
         let galley = painter.layout(
             self.quote.to_string(),
-            FontId::proportional(fluid.fs_h1()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h1()),
             cl::ink::STRONG.gamma_multiply(alpha),
             wrap,
         );
@@ -119,14 +119,14 @@ impl SlideTemplate for Quote {
             egui::pos2(stage.rect.min.x, ay + fluid.sp_4()),
             Align2::LEFT_TOP,
             self.name,
-            FontId::proportional(fluid.fs_h4()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
             cl::ink::STRONG.gamma_multiply(alpha),
         );
         painter.text(
             egui::pos2(stage.rect.min.x, ay + fluid.sp_4() + fluid.fs_h4() * 1.2),
             Align2::LEFT_TOP,
             tracked(self.role),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             cl::ink::MUTED.gamma_multiply(alpha),
         );
 
