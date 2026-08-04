@@ -102,7 +102,7 @@ impl SlideTemplate for ChoicePoll {
             let (fill, key_ink, body_ink) = match (revealed, is_truth) {
                 (true, true) => (self.tone.color(), cl::surface::WELL, cl::surface::BASE),
                 (true, false) => (
-                    egui::Color32::from_rgba_unmultiplied(0x11, 0x14, 0x1d, 100),
+                    cl::alpha(cl::surface::RAISED, 100),
                     cl::ink::SUBTLE,
                     cl::ink::SUBTLE,
                 ),

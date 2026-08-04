@@ -157,11 +157,7 @@ impl SlideTemplate for RevealList {
                 }
                 None => {
                     // The ghost: the box holds its place, says nothing.
-                    painter.rect_filled(
-                        plate,
-                        radius,
-                        egui::Color32::from_rgba_unmultiplied(0x11, 0x14, 0x1d, 70),
-                    );
+                    painter.rect_filled(plate, radius, cl::alpha(cl::surface::RAISED, 70));
                 }
             }
         }

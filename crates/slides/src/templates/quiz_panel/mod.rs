@@ -144,11 +144,7 @@ impl SlideTemplate for QuizPanel {
                 if choice.correct {
                     (self.tone.wash(), Some(self.tone.color()), cl::ink::STRONG)
                 } else if picked {
-                    (
-                        egui::Color32::from_rgba_unmultiplied(0x11, 0x14, 0x1d, 90),
-                        None,
-                        cl::ink::SUBTLE,
-                    )
+                    (cl::alpha(cl::surface::RAISED, 90), None, cl::ink::SUBTLE)
                 } else {
                     (cl::surface::RAISED, None, cl::ink::MUTED)
                 }

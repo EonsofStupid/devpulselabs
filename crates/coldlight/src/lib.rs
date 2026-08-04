@@ -75,28 +75,22 @@ impl Tone {
     }
 }
 
-/// Surfaces — the dark stack. The WELL is the recessed content plane; chrome
-/// plates (bars, rails) sit on RAISED above it and cast diffusion into it.
-pub mod surface {
-    use egui::Color32;
-    /// The recessed content plane — everything is framed against this.
-    pub const WELL: Color32 = Color32::from_rgb(0x07, 0x09, 0x0e);
-    pub const BASE: Color32 = Color32::from_rgb(0x0a, 0x0c, 0x12);
-    pub const RAISED: Color32 = Color32::from_rgb(0x11, 0x14, 0x1d);
-    pub const OVERLAY: Color32 = Color32::from_rgb(0x18, 0x1c, 0x27);
-    pub const HAIRLINE: Color32 = Color32::from_rgb(0x23, 0x28, 0x36);
-}
+// The semantic color slots — `surface::*` and `ink::*`, the most-painted
+// colors in the app. Until 2026-08-04 these were hand-typed hex sitting
+// HERE, in the generator's own crate, bypassing the generator: ~600 curated
+// ladder colors were emitted and then the five surfaces every screen paints
+// were literals. They are now `{hue, step}` refs in tokens/slots.json,
+// resolved through the same ladder as everything else. Retune a slot by
+// editing its STEP, never by typing a color.
+include!(concat!(env!("OUT_DIR"), "/slots_gen.rs"));
 
-/// Ink — the text stack.
-pub mod ink {
-    use egui::Color32;
-    pub const STRONG: Color32 = Color32::from_rgb(0xee, 0xf2, 0xf9);
-    pub const BASE: Color32 = Color32::from_rgb(0xc2, 0xc9, 0xd6);
-    pub const MUTED: Color32 = Color32::from_rgb(0x8a, 0x93, 0xa6);
-    pub const SUBTLE: Color32 = Color32::from_rgb(0x5b, 0x64, 0x78);
-    /// The stream-annotation stroke (D3) — the old `--ink-annotate`
-    /// fallback's warm near-white, visible over every mood.
-    pub const ANNOTATE: Color32 = Color32::from_rgb(0xf8, 0xf1, 0xdd);
+/// Re-alpha a resolved color, keeping its RGB. The ONE sanctioned way to
+/// vary a token's opacity — a call site that hand-rebuilds
+/// `Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), a)` is doing this
+/// by hand and drifts the moment premultiplication or the alpha curve
+/// changes.
+pub fn alpha(color: Color32, a: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
 }
 
 /// Spacing steps. Fluid ramps (viewport-aware fns) arrive in P1;
@@ -1348,7 +1342,7 @@ fn quad(painter: &egui::Painter, rect: Rect, c: [Color32; 4]) {
 /// The gradient tint a chrome plate wears: a faint sheen from its top edge,
 /// dying out by the midline. Solid color + gradient tint — the sprite look.
 pub fn sheen(painter: &egui::Painter, rect: Rect) {
-    let lit = Color32::from_rgba_unmultiplied(0xff, 0xff, 0xff, 7);
+    let lit = alpha(Color32::WHITE, 7);
     let band = Rect::from_min_max(
         rect.min,
         egui::pos2(rect.max.x, rect.min.y + (rect.height() * 0.5).min(28.0)),
@@ -1380,13 +1374,10 @@ pub fn diffusion(painter: &egui::Painter, strip: Rect, edge: Edge, max_alpha: u8
 /// topbar seam answers the active hub's tone).
 pub fn seam(painter: &egui::Painter, content: Rect, edge: Edge, accent: Option<Tone>) {
     let lit = match accent {
-        Some(t) => {
-            let c = t.color();
-            Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 64)
-        }
-        None => Color32::from_rgba_unmultiplied(0xff, 0xff, 0xff, 12),
+        Some(t) => alpha(t.color(), 64),
+        None => alpha(Color32::WHITE, 12),
     };
-    let cut = Color32::from_rgb(0x02, 0x03, 0x05);
+    let cut = surface::CUT;
     let (lit_rect, cut_rect) = match edge {
         Edge::Top => (
             Rect::from_min_max(

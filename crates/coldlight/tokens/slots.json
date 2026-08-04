@@ -1,0 +1,20 @@
+{
+  "$comment": "The 9th authored source: the SEMANTIC COLOR SLOTS. These are the most-painted colors in the app — the dark surface stack and the text stack — and until 2026-08-04 they were hand-typed hex constants sitting INSIDE ColdLight, bypassing ColdLight's own OKLCH generator. A slot is now a REF ({hue, step}) into the generated ladder, exactly like a mood stop or a trait color. There is no rgb escape hatch on purpose: if a slot's value is wrong, change its STEP. The curve decides the spacing — that is what the curve is for. Slot ids are the same ones tokens/traits.json references by name.",
+
+  "surface": [
+    { "id": "WELL", "hue": "ink", "step": 950, "blurb": "the recessed content plane — everything is framed against this" },
+    { "id": "BASE", "hue": "ink", "step": 900, "blurb": "the default panel ground" },
+    { "id": "RAISED", "hue": "ink", "step": 800, "blurb": "chrome plates — bars and rails that sit ON the base" },
+    { "id": "OVERLAY", "hue": "ink", "step": 700, "blurb": "popovers and sheets, one plane above chrome" },
+    { "id": "HAIRLINE", "hue": "ink", "step": 600, "blurb": "the 1px separator — the lightest member of the stack" },
+    { "id": "CUT", "hue": "ink", "step": 975, "blurb": "the seam's dark cut line, below WELL" }
+  ],
+
+  "ink": [
+    { "id": "STRONG", "hue": "ink", "step": 50, "blurb": "headings and emphasis — the brightest text" },
+    { "id": "BASE", "hue": "ink", "step": 200, "blurb": "body copy" },
+    { "id": "MUTED", "hue": "ink", "step": 300, "blurb": "secondary labels" },
+    { "id": "SUBTLE", "hue": "ink", "step": 500, "blurb": "the quietest readable text — hints, disabled" },
+    { "id": "ANNOTATE", "hue": "graphite", "step": 50, "blurb": "the stream-annotation stroke (D3): a WARM near-white, deliberately off the cool stack so it stays visible over every mood" }
+  ]
+}

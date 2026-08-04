@@ -2,6 +2,34 @@
 
 Updated every pass. This file is the first read of every session.
 
+**2026-08-04 (2) — COLDLIGHT STOPS HARDCODING (operator: "are you pulling
+all of these colors from coldlight central organized or are you just
+hardcoding another matrix"):** the question caught a real flaw in the
+plan. ColdLight had **eleven hand-typed color literals in its own src** —
+`surface::WELL…HAIRLINE`, `ink::STRONG…ANNOTATE`, a seam cut, two white
+sheens — so the generator emitted ~600 curated ladder colors while the
+five surfaces every screen paints were hex. `surface::WELL` was
+byte-identical to `ink-950`: derived from the ladder once, frozen, then
+drifted. Migrating call sites onto `surface::RAISED` would have moved the
+hardcode up a level, not removed it. **Landed:** `tokens/slots.json` (the
+9th authored source — every slot a `{hue, step}` ref, NO rgb escape
+hatch) + `generate_slots` in build.rs (unknown hue / off-ladder step
+fails the build); the whole dark stack and text stack now ride ONE ladder
+(`ink`) instead of the incoherent slate/void/midnight mix they'd become;
+`cl::alpha(color, a)` as the sanctioned opacity op; the 7 copy-of-a-copy
+hex literals in slides now point at real slots; and a **hard-zero gate
+rule** — `coldlight/src` may not contain a literal color, not
+grandfathered (it immediately caught 2 sheens at lib.rs:1345/1381).
+The drift `raw-color` class was ALSO split into `raw-color` (invented
+from literals) + `alpha-op` (re-alphaing a correct token) — merging them
+had inflated slides from 7 real violations to 30. Drift 336 → 221, of
+which 7 are genuine fixes and the rest reclassification (blessed with
+`--allow-raise` + reason). Visible shift: surfaces move ΔRGB ≤7,
+HAIRLINE +27 (brighter), ink::SUBTLE −60 (dimmer) — all one-line step
+edits in slots.json if the operator's eye disagrees. Gate: `cargo green`
+✔. NEXT: operator eyeballs the slot shift; then the residency plane
+(`docs/plans/coldlight-resource-matrix.md`); then drive 221 down.
+
 **2026-08-04 — THE DRIFT RATCHET (operator: "it's just a bunch of examples
 never connected"):** the operator was right, and the audit proved it —
 `compose()`, the trait compositor, had **6 call sites in the whole

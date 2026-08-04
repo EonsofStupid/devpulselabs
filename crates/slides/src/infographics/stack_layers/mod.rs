@@ -130,18 +130,11 @@ fn column(
                 egui::StrokeKind::Inside,
             );
         } else {
-            painter.rect_filled(
-                plate,
-                radius,
-                egui::Color32::from_rgba_unmultiplied(0x11, 0x14, 0x1d, alpha(255)),
-            );
+            painter.rect_filled(plate, radius, cl::alpha(cl::surface::RAISED, alpha(255)));
             painter.rect_stroke(
                 plate,
                 radius,
-                egui::Stroke::new(
-                    1.0,
-                    egui::Color32::from_rgba_unmultiplied(0x23, 0x28, 0x36, alpha(255)),
-                ),
+                egui::Stroke::new(1.0, cl::alpha(cl::surface::HAIRLINE, alpha(255))),
                 egui::StrokeKind::Inside,
             );
             // The faint top sheen every plate wears.
@@ -149,18 +142,14 @@ fn column(
                 plate.min + egui::vec2(1.0, 1.0),
                 egui::vec2(plate.width() - 2.0, (plate.height() * 0.4).min(10.0)),
             );
-            painter.rect_filled(
-                band,
-                radius,
-                egui::Color32::from_rgba_unmultiplied(0xff, 0xff, 0xff, alpha(5)),
-            );
+            painter.rect_filled(band, radius, cl::alpha(egui::Color32::WHITE, alpha(5)));
         }
         painter.text(
             plate.center(),
             Align2::CENTER_CENTER,
             *layer,
             cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
-            egui::Color32::from_rgba_unmultiplied(0xee, 0xf2, 0xf9, alpha(255)),
+            cl::alpha(cl::ink::STRONG, alpha(255)),
         );
     }
     animating

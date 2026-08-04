@@ -137,9 +137,36 @@ through is decoration.
 
 The classes: `family-bypass` (names a stock egui family instead of
 `cl::type_id`/`cl::styled_type_id`, which is what kept the trait `font`
-axis dead) · `raw-color` (improvised `Color32` instead of
-`ramp()`/`Tone`/`ink`/`surface`) · `stock-control` (interactive widget
-outside the trait system) · `legacy-frame` (pre-trait bespoke helpers).
+axis dead) · `raw-color` (a color INVENTED from literal channels) ·
+`alpha-op` (hand-rebuilds a token's alpha instead of `cl::alpha`) ·
+`stock-control` (interactive widget outside the trait system) ·
+`legacy-frame` (pre-trait bespoke helpers).
+
+`raw-color` and `alpha-op` were one class until 2026-08-04, and merging
+them was a measurement bug worth remembering: it reported 30 violations
+in `crates/slides` where only 7 were invented colors and 23 were correct
+tokens being re-alphaed by hand. The distinction is the constructor's
+FIRST argument — literal channels vs. an existing color's `.r()/.g()/.b()`.
+
+### 7.1 ColdLight may not hardcode a color (hard zero)
+
+Separate from the ratchet and NOT grandfathered: `crates/coldlight/src`
+must contain zero literal-channel color constructions. Until 2026-08-04
+it contained eleven — `surface::WELL…HAIRLINE`, `ink::STRONG…ANNOTATE`,
+a seam cut and two white sheens — so the generator emitted ~600 curated
+ladder colors while the five surfaces every screen actually paints were
+hex typed by hand. `surface::WELL` was byte-identical to `ink-950`: these
+were derived from the ladder once and then frozen, and drifted after.
+
+They are now `{hue, step}` refs in `tokens/slots.json` (the 9th authored
+source) resolved by `generate_slots`. **A slot is retuned by changing its
+STEP, never by typing a color** — the curve owns the spacing, which is
+the entire reason the curve exists. There is deliberately no `rgb` escape
+hatch in `slots.json`.
+
+This rule is also what keeps a future non-egui emitter (CSS vars, TS
+tokens for React) honest: a value hardcoded in Rust is a value that
+silently would not export.
 
 Honesty rules, because a dishonest counter is worse than none:
 `crates/coldlight` and `xtask` are exempt (implementation and census

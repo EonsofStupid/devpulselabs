@@ -45,14 +45,20 @@ const CLASSES: &[Class] = &[
         ],
         why: "names a stock egui family; use cl::type_id / cl::styled_type_id so the trait font axis can reach it",
     },
+    // The two color classes are scanned, not needled — see `scan_colors`.
+    // A literal `from_rgb(0x11, 0x14, 0x1d)` is an INVENTED color; a
+    // `from_rgba_unmultiplied(c.r(), c.g(), c.b(), a)` is a correct token
+    // being re-alphaed by hand. Counting those as the same thing inflated
+    // slides from 7 real violations to 30 and made the number a liar.
     Class {
         id: "raw-color",
-        needles: &[
-            "Color32::from_rgb(",
-            "Color32::from_rgba_unmultiplied(",
-            "Color32::from_rgba_premultiplied(",
-        ],
-        why: "improvised color; resolve through ramp()/Tone/ink/surface instead",
+        needles: &[],
+        why: "a color invented from literal channels; resolve through ramp()/Tone/surface::/ink:: instead",
+    },
+    Class {
+        id: "alpha-op",
+        needles: &[],
+        why: "hand-rebuilds a token's alpha; use cl::alpha(color, a)",
     },
     Class {
         id: "stock-control",
@@ -117,6 +123,7 @@ fn rust_sources(dir: &Path, out: &mut Vec<PathBuf>) {
 /// ignored: test fixtures are not painted surfaces.
 fn census_file(text: &str) -> BTreeMap<&'static str, usize> {
     let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
+    let mut body = String::new();
     for line in text.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("#[cfg(test)]") || trimmed.starts_with("mod tests") {
@@ -135,8 +142,83 @@ fn census_file(text: &str) -> BTreeMap<&'static str, usize> {
                 *counts.entry(class.id).or_default() += n;
             }
         }
+        body.push_str(line);
+        body.push('\n');
+    }
+    // Colors are scanned over the whole body, not per line: these calls
+    // routinely wrap across lines in the slide painters.
+    let (raw, alpha) = scan_colors(&body);
+    if raw > 0 {
+        *counts.entry("raw-color").or_default() += raw;
+    }
+    if alpha > 0 {
+        *counts.entry("alpha-op").or_default() += alpha;
     }
     counts
+}
+
+/// `(raw-color, alpha-op)` for a source body.
+///
+/// The distinction is the FIRST argument. `from_rgb(0x11, 0x14, 0x1d)`
+/// invents a color out of literal channels — real drift. Whereas
+/// `from_rgba_unmultiplied(c.r(), c.g(), c.b(), a)` re-alphas a color that
+/// was already resolved correctly: milder, and fixed by `cl::alpha`, not by
+/// a color decision. `from_rgb` with computed channels is neither — that is
+/// blend math, and it is not counted at all.
+fn scan_colors(body: &str) -> (usize, usize) {
+    const CTORS: [(&str, bool); 3] = [
+        ("Color32::from_rgb(", false),
+        ("Color32::from_rgba_unmultiplied(", true),
+        ("Color32::from_rgba_premultiplied(", true),
+    ];
+    let (mut raw, mut alpha) = (0usize, 0usize);
+    for (ctor, is_rgba) in CTORS {
+        let mut rest = body;
+        while let Some(i) = rest.find(ctor) {
+            let after = &rest[i + ctor.len()..];
+            let first = after.trim_start();
+            let literal =
+                first.starts_with("0x") || first.starts_with(|c: char| c.is_ascii_digit());
+            if literal {
+                raw += 1;
+            } else if is_rgba {
+                alpha += 1;
+            }
+            rest = after;
+        }
+    }
+    (raw, alpha)
+}
+
+/// ColdLight may not hardcode a color. It is the generator; a literal
+/// channel value in its own source is the exact defect this whole phase
+/// exists to prevent, and it is not grandfathered — it is a hard zero.
+/// (The generated `slots_gen.rs` lives in `OUT_DIR` and is never scanned.)
+fn coldlight_is_clean() -> Result<(), String> {
+    let mut files = Vec::new();
+    rust_sources(Path::new("crates/coldlight/src"), &mut files);
+    let mut offenders = Vec::new();
+    for file in files {
+        let Ok(text) = fs::read_to_string(&file) else {
+            continue;
+        };
+        let (raw, _) = scan_colors(&text);
+        if raw > 0 {
+            offenders.push(format!(
+                "  {} — {raw} literal color(s)",
+                file.display().to_string().replace('\\', "/")
+            ));
+        }
+    }
+    if offenders.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "drift: ColdLight hardcodes {} color literal(s) — author them in \
+         tokens/slots.json as {{hue, step}} refs instead:\n{}",
+        offenders.len(),
+        offenders.join("\n")
+    ))
 }
 
 /// (crate, class) -> count, for every non-exempt crate.
@@ -210,6 +292,8 @@ pub fn drift(args: &[String]) -> Result<(), String> {
     println!("── drift ratchet ─────────────────────────────");
     let bless = args.iter().any(|a| a == "--bless");
     let allow_raise = args.iter().any(|a| a == "--allow-raise");
+
+    coldlight_is_clean()?;
 
     let totals = census();
     let baseline = read_baseline()?;
