@@ -85,6 +85,11 @@ DATA = {'structures': M['structures'], 'materials': M['materials'],
                       for a in M['ancestors']]}
 
 tpl = io.open(R + '/docs/design/mocks/_preset-bench.tpl.html', encoding='utf-8').read()
-out = tpl.replace('/*__DATA__*/null', json.dumps(DATA, ensure_ascii=False))
-io.open(R + '/docs/design/mocks/preset-bench.html', 'w', encoding='utf-8').write(out)
+# The OKLCH engine lives ONCE in _coldlight-engine.js (shared with the chat
+# mock); its 3-line header comment is for that file, not the page.
+ENGINE = io.open(R + '/docs/design/mocks/_coldlight-engine.js', encoding='utf-8').read().split('\n', 3)[3].rstrip('\n')
+out = tpl.replace('/*__ENGINE__*/', ENGINE).replace('/*__DATA__*/null', json.dumps(DATA, ensure_ascii=False))
+# newline='\n': the committed output is LF; without this, a Windows run
+# rewrote every line as CRLF and dirtied the file with no content change.
+io.open(R + '/docs/design/mocks/preset-bench.html', 'w', encoding='utf-8', newline='\n').write(out)
 print('wrote docs/design/mocks/preset-bench.html  (%.0f KB)' % (len(out)/1024))

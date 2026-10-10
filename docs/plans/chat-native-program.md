@@ -142,6 +142,23 @@ commands.
 | R27 | Work in passes; new boundaries go to the operator for input | *"we do it in passes … if new boundaries are being created we tell the operator so they can give their input or just select recommendations."* (08-03 · `providers-presence-and-the-brain.md:377-381`) |
 | R28 | Portable app; external tools are subprocesses | ADR-009 + operator 2026-10-10 (*"portable app with its deps as proper sub processes"*) |
 
+**The ORIGIN requirements, 2026-07-21. These are the earliest record, "from
+the start".** They are filed in the old app (the confirmed read-only
+reference, inventory row 4) and re-read at the cited lines on 2026-10-10:
+`D:\localdev\review-archive\devpulse labs\docs\plans\chat-agent-console-plan.md:15-25`
+and `…\docs\plans\fabric-plan.md:19-21`.
+
+| R | Requirement | Operator, verbatim (2026-07-21) |
+|---|---|---|
+| R29 | Chat is the **guided UI over the agent CLIs running in the background**, not an LLM client | *"have claude code run in the background of chat where chat is just the guided UI experience for me"* |
+| R30 | Subscriptions through the vendor CLI | *"we can literally trigger the cli for subscription"* |
+| R31 | Once activated, **click the provider's tab and see its sessions in the extended sidebar** | *"once activated I can simply click on the tab and see the session in the extended sidebar"* |
+| R32 | Built to evolve, with **additional windows** generated | *"built with the understanding it will have a ton of capabilities evolve, and have additional windows generated"* |
+| R33 | **Claude Code and Codex first**, each working well on its own; Council comes after | *"council comes after we get claude code and codex individually working well"* |
+| R34 | Tabs for grok, chatGPT(codex), claude, gemini; route awareness; scaffolded for massive design; local AI Clyffy eventually | *"…not only having claude and codex, but gemini, grok, and even my local AI clyffy … The chat system must be able to have route awareness, and needs to be fully scaffolded for massive design. It will have tabs … for grok, chatGPT(codex), claude, gemini…"* |
+| R35 | **It must feel optimized**: memory and load speed | the stated worry that the app *"does not feel optimized — the memory, the way things load."* |
+| R36 | **No reward hacking in pre-release**: install or patch for real | *"If we need to install or patch we are in pre-release do not reward hack"* (2026-10-10) |
+
 ### 4.2 Shape — two in-repo families (R11, R18, R19, R10)
 
 ```
@@ -218,7 +235,8 @@ The mock covers:
 - the status-bar trigger;
 - the peer window at real sizes;
 - **one-click provider selection** with in-chat sign-in (R7);
-- a connected provider's sessions, shaped by **Q2**;
+- a connected provider's **tab**, which opens its sessions in the
+  **extended sidebar** (R31; answers Q2);
 - the composer, where Enter sends;
 - the command typeahead `/route /model /routines` (R20);
 - route-aware context (R3);
@@ -255,10 +273,11 @@ real-exe proof at real window sizes, a rebuilt exe and a STATE update.
 |---|---|---|
 | **C0** | Clean ground: park and discard the 10-09 placebo work; mark the superseded docs; apply external-reach answers; **stand up the depot on this machine** | Tree clean; `cargo green` on Windows; depot resolves codex + grok |
 | **C1** | Chat mock + experience inventory for chat | Operator approves the mock |
-| **C2** | `ai/core` + `ai/host` + **Codex individual** (version gate fixed, server requests answered, turn timeout, depot-only presence/sign-in) | A pilot scenario **sends a real turn and asserts an assistant reply** (none exists today) |
+| **G1** | **Gate truth (R36):** the `#[ignore]`d drills that only lacked a tool run against the depot instead of PATH: pdftoppm rasterize, ffmpeg+chromium guide export, browser drill. Remove the PATH fallbacks (inventory rows 16, 17, 19). Install the depot on both estate runners so the gate runs them on both OSes. | Those drills run inside `cargo green` on Windows and Linux; none is still ignored for a missing tool |
+| **C2** | `ai/core` + `ai/host` + **Codex individual**. **Real, not fitted (R36):** the depot moves to the operator's CURRENT codex (0.160.x/0.162.x, not the 0.145-alpha that only satisfies a stale gate); the vendored schema is regenerated from that exact binary; the version gate is set to the real range; server requests are answered; there is a turn timeout; presence and sign-in are depot-only | A real turn on this machine with the operator's login: send, then the assistant text arrives, with log and screenshot. CI cannot hold a vendor login; whether a runner gets credentials is the operator's call, and a mock provider is never presented as that proof |
 | **C3** | `chat/store` + `chat/model` + window core to the mock: select provider, sign in, converse, Enter sends, persisted, all chats in one list | Restart the app and the conversation is still there; vendor history in the same list |
-| **C4** | **Grok individual** onto the same path (retire the Grok-only host path); device-code login in the system browser | Grok real-turn scenario green |
-| **C5** | **Claude individual**; **Gemini individual** (transport probe first) | Real-turn scenarios per provider |
+| **C4** | **Claude Code individual** (R33: Codex and Claude Code first). `claude` CLI with stream-json, in the depot, presence and sign-in through the depot | Claude real turn on this machine |
+| **C5** | **Grok individual** onto the same path (retire the Grok-only host path; device-code login in the system browser); **Gemini individual**, with its Node runtime **installed into the depot** (R36: install, don't skip; inventory row 57) | Real turns per provider |
 | **C6** | Route awareness, `/route /model /routines` with guided values, popup and task windows | Pilot scenarios per command; window minimize/restore proof |
 | **C7** | Platform reach: platform-wide activation, Assist blanket acknowledgement, chat content actions (Q5) | A non-chat surface runs a turn; content action round-trip proof |
 | **C8** | Grok image/video mode + drafts + 30-day flush consent (R4; Q3 decides the API key) | Draft previewed, kept or ignored; flush prompt proven |
@@ -295,8 +314,8 @@ Others:
 
 | Q | Question | Recommendation |
 |---|---|---|
-| Q1 | Providers and order. You named **Grok, ChatGPT, Claude, Gemini**. Cursor/Antigravity have no mandate: drop them? | Grok + ChatGPT first (proven transports), then Claude, then Gemini. Drop Cursor/Antigravity until you ask. |
-| Q2 | A connected provider's sessions: **its own tab** (07-29) or a **sidebar that extends down** with general + per-project sessions (08-03, on the unmerged branch)? | Mock both in C1; you pick on the mock. |
+| Q1 | Providers and order. You named **Grok, ChatGPT, Claude, Gemini**. Cursor/Antigravity have no mandate: drop them? | **CORRECTED 2026-10-10 by R33:** Codex, then Claude Code, each working well on its own; then Grok, then Gemini; Council last. The first draft's "Grok + ChatGPT first" contradicted the origin words. Drop Cursor/Antigravity until you ask. |
+| Q2 | A connected provider's sessions: **its own tab** (07-29) or a **sidebar that extends down** (08-03, unmerged)? | **ANSWERED by R31:** both, as one gesture. The provider's tab opens its sessions in the extended sidebar. C1 mocks that single shape. |
 | Q3 | API keys: subscription-only, or API keys too? (ADR-011 already uses `XAI_API_KEY` for imagine; 08-03 unmerged: *"the API all stays"*) | Subscriptions for chat; the xAI key only for R4 image/video; nothing else until you say. |
 | Q4 | Clyffy: confirm R16 as the whole spec for now (no fine-tune, no group-chat presence)? | Yes; C9. |
 | Q5 | Chat content actions under Assist: blanket, or a tap on destructive/irreversible ones? | Blanket for reversible; a tap for destructive (R24). |
@@ -318,7 +337,7 @@ Others:
 | `chat/runtime` + `seam.rs` (`ProviderRuntime`, `qualified_capabilities`) | `ai/core` / `ai/host` | Absorb: the seam is the one contract |
 | `providers/codex` (app-server transport, activation, env allowlist, history decoder, usage, schema-pin tests) | `ai/providers/codex` | Absorb and fix: version gate, server-request answering, turn timeout, depot presence |
 | `providers/grok` (ACP runtime, retry, terminal, device-code) | `ai/providers/grok` + `ai/host` (retry) | Absorb onto the one path; delete the Grok-only host path and dead `GrokRuntimeSeam` |
-| `providers/claude` (history + usage decoders) | `ai/providers/claude` | Absorb; runtime built in C5 |
+| `providers/claude` (history + usage decoders) | `ai/providers/claude` | Absorb; runtime built in C4 (R33) |
 | `providers/gemini` (descriptor) | `ai/providers/gemini` | Rebuilt in C5 |
 | `providers/cursor` (descriptor) | — | Retire per Q1 |
 | `chat/store` (read-only vendor history) | `chat/store` | Absorb as the vendor-index half; the own-store half is new |
@@ -346,6 +365,11 @@ Others:
 
 ## 6. Proof (every pass)
 
+- **No reward hacking (R36).** A check that passes because it is skipped,
+  stale, or fed an old binary is a failure to report, not a pass. No new
+  `#[ignore]` for a missing tool: install the tool. No mock provider standing
+  in for a real turn. No screenshot of an authored fixture presented as live
+  behaviour. Any remaining gap is named in the pass's §8.
 - `cargo green` locally, then **both** CI lanes complete and green before
   merge (`gh pr checks <n> --watch`).
 - A **real-turn pilot scenario per provider**: send, then assert that the
