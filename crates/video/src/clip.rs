@@ -5,7 +5,10 @@
 //! backdrop law, not a clip law). Duration comes from `ffmpeg -i`'s
 //! own stderr banner — no ffprobe dependency.
 
-use crate::{ffmpeg_program, DECODE_H, DECODE_W, FRAME_BYTES};
+use crate::{
+    activate_ffmpeg_capability, ffmpeg_program, idle_ffmpeg_capability, DECODE_H, DECODE_W,
+    FRAME_BYTES,
+};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -280,6 +283,10 @@ impl Drop for ClipPlayer {
 /// gets its poster frame — the pipe died looking like a missing
 /// ffmpeg. One frame always escapes; THEN the kill wins.
 fn read_clip(shared: &ClipShared, path: &Path, start: f32, grade: &PipeGrade) {
+    if activate_ffmpeg_capability().is_err() {
+        shared.ended.store(true, Ordering::Release);
+        return;
+    }
     let mut cmd = Command::new(ffmpeg_program());
     cmd.args(clip_pipe_args(path, start, grade))
         .stdin(Stdio::null())
@@ -287,6 +294,7 @@ fn read_clip(shared: &ClipShared, path: &Path, start: f32, grade: &PipeGrade) {
         .stderr(Stdio::null());
     let child = dpl_proc::quiet(&mut cmd).spawn();
     let Ok(mut child) = child else {
+        let _ = idle_ffmpeg_capability();
         shared.ended.store(true, Ordering::Release);
         return;
     };
@@ -307,11 +315,13 @@ fn read_clip(shared: &ClipShared, path: &Path, start: f32, grade: &PipeGrade) {
         if shared.stop.load(Ordering::Acquire) {
             let _ = child.kill();
             let _ = child.wait();
+            let _ = idle_ffmpeg_capability();
             return;
         }
     }
     // EOF (or a dead pipe): the clip is over.
     let _ = child.wait();
+    let _ = idle_ffmpeg_capability();
     shared.ended.store(true, Ordering::Release);
 }
 

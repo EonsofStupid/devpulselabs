@@ -16,7 +16,31 @@ pub mod controls;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Stdio};
+use std::sync::{Mutex, OnceLock};
+
+use dpl_proc::{ProcessManager, ProcessSpec, ReadyCheck, RestartPolicy};
+
+static LOTTIE_PROC_MANAGER: OnceLock<Mutex<ProcessManager>> = OnceLock::new();
+
+fn lottie_proc_manager() -> &'static Mutex<ProcessManager> {
+    LOTTIE_PROC_MANAGER.get_or_init(|| {
+        let mut manager = ProcessManager::new();
+        manager.register(ProcessSpec {
+            id: "lottie-render".to_string(),
+            binary: helper_path().to_string_lossy().into_owned(),
+            args: Vec::new(),
+            cwd: None,
+            env: Vec::new(),
+            lazy: true,
+            auto_start: false,
+            ready_check: ReadyCheck::Immediate,
+            idle_timeout: std::time::Duration::from_secs(30),
+            restart_policy: RestartPolicy::OnFailure,
+        });
+        Mutex::new(manager)
+    })
+}
 
 /// The render helper's binary name.
 fn helper_name() -> &'static str {
@@ -42,6 +66,18 @@ pub fn helper_path() -> PathBuf {
         }
     }
     PathBuf::from(helper_name())
+}
+
+pub fn activate_lottie_capability() -> Result<(), String> {
+    let mut manager = lottie_proc_manager().lock().expect("lottie proc manager");
+    manager.activate("lottie-render").map_err(|err| err.to_string())?;
+    Ok(())
+}
+
+pub fn idle_lottie_capability() -> Result<(), String> {
+    let mut manager = lottie_proc_manager().lock().expect("lottie proc manager");
+    manager.idle("lottie-render").map_err(|err| err.to_string())?;
+    Ok(())
 }
 
 /// One rendered frame — packed RGBA8, row-major (upload as an egui texture
@@ -88,8 +124,13 @@ impl Player {
         h: u32,
         fonts: Option<&Path>,
     ) -> Result<Self, String> {
-        let mut cmd = Command::new(helper_path());
-        dpl_proc::quiet(&mut cmd);
+        activate_lottie_capability().map_err(|e| format!("lottie capability activate: {e}"))?;
+        let mut cmd = {
+            let manager = lottie_proc_manager().lock().expect("lottie proc manager");
+            manager
+                .prepare_command("lottie-render")
+                .map_err(|e| format!("lottie capability: {e}"))?
+        };
         cmd.arg("serve")
             .arg(lottie)
             .arg(w.to_string())
@@ -102,7 +143,10 @@ impl Player {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("spawn lottie helper: {e}"))?;
+            .map_err(|e| {
+                let _ = idle_lottie_capability();
+                format!("spawn lottie helper: {e}")
+            })?;
 
         let stdin = child.stdin.take().ok_or("helper stdin")?;
         let mut stdout = BufReader::new(child.stdout.take().ok_or("helper stdout")?);
@@ -111,8 +155,15 @@ impl Player {
         stdout
             .read_line(&mut header)
             .map_err(|e| format!("read READY: {e}"))?;
-        let (width, height, fps, total) =
-            parse_ready(&header).ok_or_else(|| format!("bad READY header: {header:?}"))?;
+        let (width, height, fps, total) = match parse_ready(&header) {
+            Some(parsed) => parsed,
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = idle_lottie_capability();
+                return Err(format!("bad READY header: {header:?}"));
+            }
+        };
 
         Ok(Self {
             child,
@@ -163,6 +214,7 @@ impl Drop for Player {
         // Ask the serve loop to quit, then reap.
         let _ = writeln!(self.stdin, "q");
         let _ = self.child.wait();
+        let _ = idle_lottie_capability();
     }
 }
 
@@ -189,8 +241,13 @@ pub fn export_sequence_with_fonts(
     out_dir: &Path,
     fonts: Option<&Path>,
 ) -> Result<String, String> {
-    let mut cmd = Command::new(helper_path());
-    dpl_proc::quiet(&mut cmd);
+    activate_lottie_capability().map_err(|e| format!("lottie capability activate: {e}"))?;
+    let mut cmd = {
+        let manager = lottie_proc_manager().lock().expect("lottie proc manager");
+        manager
+            .prepare_command("lottie-render")
+            .map_err(|e| format!("lottie capability: {e}"))?
+    };
     cmd.arg("export")
         .arg(lottie)
         .arg(w.to_string())
@@ -200,15 +257,18 @@ pub fn export_sequence_with_fonts(
     if let Some(dir) = fonts {
         cmd.arg("--fonts").arg(dir);
     }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("spawn lottie export: {e}"))?;
+    let out = cmd.output().map_err(|e| {
+        let _ = idle_lottie_capability();
+        format!("spawn lottie export: {e}")
+    })?;
     if !out.status.success() {
+        let _ = idle_lottie_capability();
         return Err(format!(
             "lottie export failed: {}",
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
+    let _ = idle_lottie_capability();
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 

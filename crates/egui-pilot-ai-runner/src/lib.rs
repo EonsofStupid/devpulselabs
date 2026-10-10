@@ -5,6 +5,7 @@
 //! Callers never pass executable paths, environment variables, shell strings,
 //! or artifact destinations through the control protocol.
 
+use dpl_proc::{ProcessManager, ProcessSpec, ReadyCheck, RestartPolicy};
 use egui_pilot_ai_protocol as protocol;
 use egui_pilot_ai_transport::{read_frame, write_frame, TransportError};
 use protocol::{
@@ -21,8 +22,63 @@ use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+static EGUI_PILOT_RUNNER_PROC_MANAGER: OnceLock<Mutex<ProcessManager>> = OnceLock::new();
+
+fn egui_pilot_runner_proc_manager() -> &'static Mutex<ProcessManager> {
+    EGUI_PILOT_RUNNER_PROC_MANAGER.get_or_init(|| Mutex::new(ProcessManager::new()))
+}
+
+fn prepare_target_command(
+    executable: &Path,
+    workspace: &Path,
+    profile: &Profile,
+    fixture: Option<&Fixture>,
+) -> Result<Command, RunnerError> {
+    let mut manager = egui_pilot_runner_proc_manager()
+        .lock()
+        .expect("egui pilot runner proc manager");
+    let args = profile
+        .arguments
+        .iter()
+        .cloned()
+        .chain(fixture.into_iter().flat_map(|fixture| fixture.arguments.iter().cloned()))
+        .collect::<Vec<_>>();
+    let env = profile
+        .environment
+        .iter()
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .chain(
+            fixture
+                .into_iter()
+                .flat_map(|fixture| fixture.environment.iter().map(|(key, value)| (key.clone(), value.clone()))),
+        )
+        .collect::<Vec<_>>();
+    manager.register(ProcessSpec {
+        id: "egui-pilot-ai-target".to_string(),
+        binary: executable.to_string_lossy().into_owned(),
+        args,
+        cwd: Some(workspace.to_path_buf()),
+        env,
+        lazy: true,
+        auto_start: false,
+        ready_check: ReadyCheck::Immediate,
+        idle_timeout: Duration::from_secs(30),
+        restart_policy: RestartPolicy::OnFailure,
+    });
+    manager
+        .prepare_command("egui-pilot-ai-target")
+        .map_err(|error| {
+            RunnerError::Io(format!(
+                "failed to prepare process capability for {}: {}",
+                executable.display(),
+                error
+            ))
+        })
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -279,11 +335,8 @@ impl ProcessSession {
         } else {
             workspace.join(&profile.executable)
         };
-        let mut command = Command::new(&executable);
+        let mut command = prepare_target_command(&executable, workspace, profile, fixture)?;
         command
-            .current_dir(workspace)
-            .args(&profile.arguments)
-            .envs(&profile.environment)
             .env("EGUIPILOTAI_STDIO", "1")
             .env("EGUIPILOTAI_SESSION", &session.0)
             .env("EGUIPILOTAI_NONCE", &nonce)
@@ -291,9 +344,6 @@ impl ProcessSession {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if let Some(fixture) = fixture {
-            command.args(&fixture.arguments).envs(&fixture.environment);
-        }
         // Last, so an explicitly requested size wins over anything a fixture
         // asked for.
         if let Some(window) = window {

@@ -23,6 +23,8 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use xcap::{Frame, Monitor, VideoRecorder};
 
+use dpl_proc::{ProcessManager, ProcessSpec, ReadyCheck, RestartPolicy};
+
 #[derive(Serialize, Clone)]
 pub struct CaptureResult {
     pub ok: bool,
@@ -62,21 +64,79 @@ fn err(m: impl Into<String>) -> CaptureResult {
 /// (app: verified `dptools-deps`; capture-cli: explicit exe-adjacent input).
 /// An uninjected engine fails honestly and never searches PATH.
 static FFMPEG: OnceLock<PathBuf> = OnceLock::new();
+static ENGINE_CAPTURE_PROC_MANAGER: OnceLock<Mutex<ProcessManager>> = OnceLock::new();
 const MISSING_FFMPEG: &str = "__devpulse_embedded_ffmpeg_not_configured__";
+
+fn capture_proc_manager() -> &'static Mutex<ProcessManager> {
+    ENGINE_CAPTURE_PROC_MANAGER.get_or_init(|| {
+        let mut manager = ProcessManager::new();
+        manager.register(ProcessSpec {
+            id: "engine-capture-ffmpeg".to_string(),
+            binary: ffmpeg_program().to_string_lossy().into_owned(),
+            args: Vec::new(),
+            cwd: None,
+            env: Vec::new(),
+            lazy: true,
+            auto_start: false,
+            ready_check: ReadyCheck::Immediate,
+            idle_timeout: Duration::from_secs(30),
+            restart_policy: RestartPolicy::OnFailure,
+        });
+        Mutex::new(manager)
+    })
+}
 
 /// Idempotent: the first caller wins; later calls are ignored.
 pub fn set_ffmpeg_path(p: PathBuf) {
+    let p_for_manager = p.clone();
     let _ = FFMPEG.set(p);
+    let mut manager = capture_proc_manager()
+        .lock()
+        .expect("engine capture proc manager");
+    manager.register(ProcessSpec {
+        id: "engine-capture-ffmpeg".to_string(),
+        binary: p_for_manager.to_string_lossy().into_owned(),
+        args: Vec::new(),
+        cwd: None,
+        env: Vec::new(),
+        lazy: true,
+        auto_start: false,
+        ready_check: ReadyCheck::Immediate,
+        idle_timeout: Duration::from_secs(30),
+        restart_policy: RestartPolicy::OnFailure,
+    });
+}
+
+fn ffmpeg_program() -> PathBuf {
+    FFMPEG
+        .get()
+        .cloned()
+        .unwrap_or_else(|| PathBuf::from(MISSING_FFMPEG))
+}
+
+fn activate_ffmpeg_capability() -> Result<(), String> {
+    let mut manager = capture_proc_manager()
+        .lock()
+        .expect("engine capture proc manager");
+    manager
+        .activate("engine-capture-ffmpeg")
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn idle_ffmpeg_capability() -> Result<(), String> {
+    let mut manager = capture_proc_manager()
+        .lock()
+        .expect("engine capture proc manager");
+    manager
+        .idle("engine-capture-ffmpeg")
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// The one Command factory every ffmpeg spawn in this crate goes through.
 fn ffmpeg_cmd() -> Command {
-    let mut cmd = Command::new(
-        FFMPEG
-            .get()
-            .map(PathBuf::as_path)
-            .unwrap_or_else(|| Path::new(MISSING_FFMPEG)),
-    );
+    let mut cmd = Command::new(ffmpeg_program());
     // The quiet-spawn law (W8): no ffmpeg child ever pops a console.
     dpl_proc::quiet(&mut cmd);
     cmd
@@ -374,6 +434,7 @@ fn record_monitor(
         return Err("zero output size".into());
     }
 
+    activate_ffmpeg_capability()?;
     let mut ff = ffmpeg_cmd()
         .args([
             "-y",
@@ -398,7 +459,10 @@ fn record_monitor(
         .stdin(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("ffmpeg spawn failed ({}): {e}", ffmpeg_display()))?;
+        .map_err(|e| {
+            let _ = idle_ffmpeg_capability();
+            format!("ffmpeg spawn failed ({}): {e}", ffmpeg_display())
+        })?;
     let mut stdin = ff.stdin.take().ok_or("ffmpeg stdin")?;
 
     let (recorder, rx) = mon
@@ -449,6 +513,7 @@ fn record_monitor(
     recorder.stop().ok();
     drop(stdin);
     let _ = ff.wait();
+    let _ = idle_ffmpeg_capability();
     Ok(frames)
 }
 
@@ -462,10 +527,14 @@ fn primary_monitor() -> Result<Monitor, String> {
 
 /// Best-effort poster = first frame of the clip.
 fn write_poster(mp4: &str, poster: &str) {
+    if activate_ffmpeg_capability().is_err() {
+        return;
+    }
     let _ = ffmpeg_cmd()
         .args(["-y", "-i", mp4, "-frames:v", "1", "-q:v", "3", poster])
         .stderr(Stdio::null())
         .status();
+    let _ = idle_ffmpeg_capability();
 }
 
 fn prepare(episode_id: &str, name: &str) -> Result<(PathBuf, String), CaptureResult> {
@@ -1172,6 +1241,9 @@ fn audio_input_args(audio: &str, device: Option<&str>) -> Result<Option<Vec<Stri
 /// returns an empty list rather than erroring when the probe fails.
 #[cfg(target_os = "windows")]
 pub fn list_audio_devices() -> Vec<String> {
+    if activate_ffmpeg_capability().is_err() {
+        return Vec::new();
+    }
     let out = ffmpeg_cmd()
         .args([
             "-hide_banner",
@@ -1185,6 +1257,7 @@ pub fn list_audio_devices() -> Vec<String> {
         .stderr(Stdio::piped())
         .stdout(Stdio::null())
         .output();
+    let _ = idle_ffmpeg_capability();
     let Ok(out) = out else {
         return Vec::new();
     };
@@ -1220,9 +1293,13 @@ pub fn list_audio_devices() -> Vec<String> {
     // so the app never shells out to pactl — the last PATH dependency is gone.
     // Output lines theme like:  "alsa_output.pci-….monitor [Monitor of Built-in] (monitor)"
     // and may land on stdout or stderr depending on the build; scan both.
+    if activate_ffmpeg_capability().is_err() {
+        return Vec::new();
+    }
     let out = ffmpeg_cmd()
         .args(["-hide_banner", "-sources", "pulse"])
         .output();
+    let _ = idle_ffmpeg_capability();
     let Ok(out) = out else {
         return Vec::new();
     };
@@ -1339,12 +1416,16 @@ fn record_monitor_ctl(
     while rx.try_recv().is_ok() {}
     recorder.start().map_err(|_| "recorder start failed")?;
 
+    activate_ffmpeg_capability()?;
     let mut ff = ffmpeg_cmd()
         .args(&args)
         .stdin(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("ffmpeg spawn failed ({}): {e}", ffmpeg_display()))?;
+        .map_err(|e| {
+            let _ = idle_ffmpeg_capability();
+            format!("ffmpeg spawn failed ({}): {e}", ffmpeg_display())
+        })?;
     let mut stdin = ff.stdin.take().ok_or("ffmpeg stdin")?;
 
     let frame_dur = Duration::from_millis(33);
@@ -1398,6 +1479,7 @@ fn record_monitor_ctl(
     // DXGI duplication. Just release the registry lock (at scope end) + ffmpeg.
     drop(stdin);
     let _ = ff.wait();
+    let _ = idle_ffmpeg_capability();
     Ok(frames)
 }
 

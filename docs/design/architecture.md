@@ -149,6 +149,21 @@ the audit, same commit, with the reason.
 - **ADR-009**: external capability = subprocess/service behind a seam
   (ffmpeg, pdftoppm, aerender, ThorVG, ComfyUI). `-sys` FFI links are
   allowed in exactly one leaf: `dpl-lottie-render`.
+- **Pre-release organization**: during pre-release, sibling code should be
+  laid out in clean subfolders by concern and ownership; sidecars,
+  helper binaries, runtime adapters, and process leaves MUST not remain
+  floating in the app root or cross-linked by ad-hoc imports. A family
+  larger than ~3 crates gets a grouped folder (e.g. `chat/*`, `hubs/*`);
+  a helper that exists for one external capability is named by its role,
+  never by a convenience alias. This keeps the dependency graph honest and
+  makes the next refactor cheap.
+- **Errors surface, they are not hidden**: pre-release is the period for
+  import and boundary errors to be honest and fixable. We do not add
+  silent re-export shims, blanket compatibility modules, or broad
+  fallback imports in order to keep the app booting. When an import is
+  wrong, the compiler should fail in place so the owner can fix the edge
+  in the same pass. The gate stays strict; "making it compile" by hiding
+  the seam is a regression, not a speedup.
 - **Surfaces paint ColdLight only**: color from tones/ramps, size from
   Fluid, no blur, hard shadows (doctrine.md owns the mechanics).
 - **Signals**: mutations publish on the ONE fabric, stamp-at-publish,

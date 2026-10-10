@@ -14,10 +14,12 @@ pub mod clip;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+use dpl_proc::{ProcessManager, ProcessSpec, ReadyCheck, RestartPolicy};
 
 /// Decode size — 16:9, cover-cropped by ffmpeg (`force_original_aspect_ratio
 /// =increase` + center crop), so every frame is exactly this many pixels.
@@ -28,17 +30,63 @@ pub(crate) const FRAME_BYTES: usize = DECODE_W * DECODE_H * 4;
 const RETRY_COOLDOWN: Duration = Duration::from_secs(10);
 
 static FFMPEG: OnceLock<PathBuf> = OnceLock::new();
+static VIDEO_PROC_MANAGER: OnceLock<Mutex<ProcessManager>> = OnceLock::new();
+
+fn video_proc_manager() -> &'static Mutex<ProcessManager> {
+    VIDEO_PROC_MANAGER.get_or_init(|| {
+        let mut manager = ProcessManager::new();
+        manager.register(ProcessSpec {
+            id: "video-ffmpeg".to_string(),
+            binary: ffmpeg_program().to_string_lossy().into_owned(),
+            args: Vec::new(),
+            cwd: None,
+            env: Vec::new(),
+            lazy: true,
+            auto_start: false,
+            ready_check: ReadyCheck::Immediate,
+            idle_timeout: Duration::from_secs(30),
+            restart_policy: RestartPolicy::OnFailure,
+        });
+        Mutex::new(manager)
+    })
+}
 
 /// The managed ffmpeg binary (same injection contract as the capture
 /// engine). An uninjected player fails honestly and never searches PATH.
 pub fn set_ffmpeg_path(p: PathBuf) {
+    let p_for_manager = p.clone();
     let _ = FFMPEG.set(p);
+    let mut manager = video_proc_manager().lock().expect("video proc manager");
+    manager.register(ProcessSpec {
+        id: "video-ffmpeg".to_string(),
+        binary: p_for_manager.to_string_lossy().into_owned(),
+        args: Vec::new(),
+        cwd: None,
+        env: Vec::new(),
+        lazy: true,
+        auto_start: false,
+        ready_check: ReadyCheck::Immediate,
+        idle_timeout: Duration::from_secs(30),
+        restart_policy: RestartPolicy::OnFailure,
+    });
 }
 
 /// Whether an ffmpeg path was injected — surfaces use this to tell
 /// "still decoding" apart from "this install has no media engine".
 pub fn ffmpeg_available() -> bool {
     FFMPEG.get().is_some()
+}
+
+pub fn activate_ffmpeg_capability() -> Result<(), String> {
+    let mut manager = video_proc_manager().lock().expect("video proc manager");
+    manager.activate("video-ffmpeg").map_err(|err| err.to_string())?;
+    Ok(())
+}
+
+pub fn idle_ffmpeg_capability() -> Result<(), String> {
+    let mut manager = video_proc_manager().lock().expect("video proc manager");
+    manager.idle("video-ffmpeg").map_err(|err| err.to_string())?;
+    Ok(())
 }
 
 pub(crate) fn ffmpeg_program() -> PathBuf {
@@ -160,15 +208,25 @@ impl Drop for Player {
 /// a cooldown; reap on stop.
 fn reader_loop(shared: &Shared, path: &Path) {
     while !shared.stop.load(Ordering::Acquire) {
-        let mut cmd = Command::new(ffmpeg_program());
+        if activate_ffmpeg_capability().is_err() {
+            cooldown(shared);
+            continue;
+        }
+        let mut cmd = {
+            let manager = video_proc_manager().lock().expect("video proc manager");
+            manager
+                .prepare_command("video-ffmpeg")
+                .expect("video ffmpeg capability registered")
+        };
         cmd.args(pipe_args(path))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        let child = dpl_proc::quiet(&mut cmd).spawn();
+        let child = cmd.spawn();
         let mut child: Child = match child {
             Ok(c) => c,
             Err(_) => {
+                let _ = idle_ffmpeg_capability();
                 // No ffmpeg — sleep out the cooldown in small stoppable steps.
                 cooldown(shared);
                 continue;
@@ -202,8 +260,10 @@ fn reader_loop(shared: &Shared, path: &Path) {
         }
         let _ = child.kill();
         let _ = child.wait();
+        let _ = idle_ffmpeg_capability();
         cooldown(shared);
     }
+    let _ = idle_ffmpeg_capability();
 }
 
 fn cooldown(shared: &Shared) {

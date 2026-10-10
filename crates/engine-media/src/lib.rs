@@ -12,7 +12,10 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
+
+use dpl_proc::{ProcessManager, ProcessSpec, ReadyCheck, RestartPolicy};
 
 pub mod ink;
 
@@ -27,11 +30,61 @@ pub const ANIM_FPS: u32 = 24;
 pub const ANIM_QUALITY: u32 = 70;
 
 static FFMPEG: OnceLock<PathBuf> = OnceLock::new();
+static ENGINE_MEDIA_PROC_MANAGER: OnceLock<Mutex<ProcessManager>> = OnceLock::new();
+
+fn media_proc_manager() -> &'static Mutex<ProcessManager> {
+    ENGINE_MEDIA_PROC_MANAGER.get_or_init(|| {
+        let mut manager = ProcessManager::new();
+        manager.register(ProcessSpec {
+            id: "engine-media-ffmpeg".to_string(),
+            binary: ffmpeg_program().to_string_lossy().into_owned(),
+            args: Vec::new(),
+            cwd: None,
+            env: Vec::new(),
+            lazy: true,
+            auto_start: false,
+            ready_check: ReadyCheck::Immediate,
+            idle_timeout: Duration::from_secs(30),
+            restart_policy: RestartPolicy::OnFailure,
+        });
+        Mutex::new(manager)
+    })
+}
 
 /// Managed ffmpeg injection — same contract as the other engines. An
 /// uninjected engine fails honestly and never searches PATH.
 pub fn set_ffmpeg_path(p: PathBuf) {
+    let p_for_manager = p.clone();
     let _ = FFMPEG.set(p);
+    let mut manager = media_proc_manager().lock().expect("engine media proc manager");
+    manager.register(ProcessSpec {
+        id: "engine-media-ffmpeg".to_string(),
+        binary: p_for_manager.to_string_lossy().into_owned(),
+        args: Vec::new(),
+        cwd: None,
+        env: Vec::new(),
+        lazy: true,
+        auto_start: false,
+        ready_check: ReadyCheck::Immediate,
+        idle_timeout: Duration::from_secs(30),
+        restart_policy: RestartPolicy::OnFailure,
+    });
+}
+
+fn activate_ffmpeg_capability() -> Result<(), String> {
+    let mut manager = media_proc_manager().lock().expect("engine media proc manager");
+    manager
+        .activate("engine-media-ffmpeg")
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn idle_ffmpeg_capability() -> Result<(), String> {
+    let mut manager = media_proc_manager().lock().expect("engine media proc manager");
+    manager
+        .idle("engine-media-ffmpeg")
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 fn ffmpeg_program() -> PathBuf {
@@ -278,14 +331,17 @@ pub fn write_poster(src: &Path, out: &Path) -> Result<(), String> {
 }
 
 fn run_ffmpeg(args: Vec<String>) -> Result<(), String> {
+    activate_ffmpeg_capability()?;
     let mut cmd = Command::new(ffmpeg_program());
     cmd.args(&args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    let status = dpl_proc::quiet(&mut cmd)
-        .status()
-        .map_err(|e| format!("ffmpeg spawn: {e}"))?;
+    let status = dpl_proc::quiet(&mut cmd).status().map_err(|e| {
+        let _ = idle_ffmpeg_capability();
+        format!("ffmpeg spawn: {e}")
+    })?;
+    let _ = idle_ffmpeg_capability();
     if status.success() {
         Ok(())
     } else {

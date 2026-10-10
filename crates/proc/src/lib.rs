@@ -9,6 +9,13 @@
 //! containing `Command::new` must import this helper or carry an
 //! explicit `// spawn-audit: exempt(<reason>)` marker.
 
+mod process_manager;
+
+pub use process_manager::{
+    ProcessError, ProcessHandle, ProcessManager, ProcessSpec, ProcessState, ReadyCheck,
+    RestartPolicy,
+};
+
 use std::process::Command;
 
 /// Suppress the child's console window on Windows (CREATE_NO_WINDOW,

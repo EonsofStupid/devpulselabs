@@ -2771,6 +2771,7 @@ dependencies = [
 name = "egui-pilot-ai-runner"
 version = "0.1.0"
 dependencies = [
+ "dpl-proc",
  "egui-pilot-ai-protocol",
  "egui-pilot-ai-transport",
  "image",
