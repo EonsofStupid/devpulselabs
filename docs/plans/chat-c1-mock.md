@@ -2,6 +2,49 @@
 
 Program: `docs/plans/chat-native-program.md` §4.7, pass C1. Authored 2026-10-10.
 
+### Resume amendment — 2026-10-18
+
+The operator requested subscription sign-in and shared state between frontier
+AIs, then said **"resume"**. Resume this docs/mock cut in the supplied checkout
+`D:\localdev\devpulselabs`. Commit `c071f8d` records C1 paused behind D0;
+the reason for that dependency is not documented here. This resume changes
+the active priority; it does not claim D0 is complete or touch another clone.
+
+Grounding confirmed that presence still uses PATH, Codex runtime uses the
+depot, conversations remain in memory, and shared context has no implemented
+contract. The mock is a review artifact, never proof of subscription access.
+
+Numbered work queue for this cut:
+1. Ground the existing implementation and record R37 in the native program.
+2. Complete the existing C1 stages below, plus a clearly proposed context
+   handoff: named recipient, preview of conversation/context being shared,
+   explicit continue action, and retained source provenance. Switching a
+   provider tab only browses that provider; it does not transmit context.
+3. Generate using authored ColdLight hues, traits, fluid values and local
+   fonts; inspect both required viewport sizes and exercise the sample flows.
+4. Record evidence, experience inventory, implementation gaps and NEXT in the
+   resume pack. Operator review of the concrete mock gates native window work.
+
+The default interpretation of R37 is conversation/context continuity between
+providers; simultaneous council work is already C10 and remains distinct.
+The user was asked to clarify this interpretation while independent C1 work
+continues. No credentials, vendor-private state or unselected project files
+are part of a handoff. Exact shared-context runtime design is a subsequent
+plan, with durable storage (C3) and two working adapters (C2/C4) as prerequisites.
+
+Tooling amendment: this session has Node available; the Python launcher
+returns no interpreter/version. Use `_chat-mock.gen.mjs` for the docs-only
+generator in place of the proposed `.py`. No new production language or
+dependency is introduced. All product implementation remains Rust.
+
+Gap review additions: include R15's separate Providers control/popup/summary
+stage, the R5 Assist acknowledgement, busy/cancel states, approval expiry,
+and visible provider/account/model/workspace/permission identity before Send.
+R37 extends this plan's original R1–R36 scope. Shared-context preview must
+name the saved revision and source, respect the selected project, and show
+an honest refusal when the recipient cannot accept the selection or it is
+too large. The proposed future runtime must never truncate or share silently.
+
 ## 1. Context
 
 Two operator laws gate any chat UI:
@@ -155,3 +198,31 @@ None in code. Docs and mock assets only.
 ## 8. Evidence
 
 Filled as the pass runs.
+
+### 2026-10-18/19 — review-ready, not approved or landed
+
+- Generated `docs/design/mocks/chat-mock.html` from its template with
+  `node docs/design/mocks/_chat-mock.gen.mjs`. Authored hue/trait/font refs and
+  generated JavaScript syntax validate. Production Rust files are untouched.
+- Ten screenshots: ready/connect/handoff/providers/approval at **1100×700**
+  and **1600×1000**, using the staged Chromium 150.0.7871.129.
+- Browser audit of those captured states: zero script exceptions, horizontal
+  overflow, missing visible control tooltips, or controls below 64px height.
+  Dynamic controls carry native-widget mappings. These are browser design
+  checks, not real-app proof.
+- **19 sample interaction checks pass**: tab isolation; Enter/send/cancel;
+  preview actual added conversation text; oversized/unsupported refusals;
+  explicit handoff preserves original and selected context; sign-in wait,
+  cancel and tab addition; approval decline/expiry; task minimize/restore;
+  Assist; guided model selection; history filter; provider summary.
+- Visual review corrected compact transcript height and moved modal actions
+  into a fixed footer. Review also removed an unmandated Cursor sample and
+  replaced a fixed handoff transcript with the actual frozen selection.
+- Detail + replay scripts: `docs/proof/chat-mock-2026-10-18/REPORT.md`.
+- Foundation gaps disclosed in the mock: Inter Tight is absent (explicit
+  Space Grotesk substitution); clay still authors blur extents (mock maps
+  them to zero-blur scatter; tokens unchanged); native PilotClock remains
+  future implementation. Provider monograms are sample glyphs.
+- **Still open:** operator review/approval, native implementation, live vendor
+  sign-in/turns, restart persistence, real cross-provider handoff, `cargo green`,
+  PR and CI. This cut does not qualify any production provider launch.

@@ -2640,3 +2640,5 @@ is DELETED. Memory: `chat-is-a-peer-window`.
 - Work lands via PR. The operator's exe rebuild + this file's update are
   part of DONE. Pushes can be slow — background them; commit is what counts.
 - Old app reference: `C:\localdev\devpulse labs` (READ-ONLY).
+
+**2026-10-18/19 — CHAT SUBSCRIPTIONS + SHARED STATE RESUMED (C1 review-ready, not native implementation):** Operator request recorded as R37. Interactive token-driven chat mock now covers sign-in, provider sessions, approvals and selected-context handoff; proposed C4a follows persistence and Claude. Ten browser captures at 1100x700/1600x1000 and 19 sample interaction checks pass. Runtime PATH/depot parity, real sign-in/replies, persistence and cross-provider context remain open. No production code, native rebuild or CI in this cut. Evidence: docs/proof/chat-mock-2026-10-18/REPORT.md. Journal: docs/journal/2026-10-19-chat-subscriptions-resume.md. Current resume pack supersedes older paused-C1 instructions; operator mock review remains required.

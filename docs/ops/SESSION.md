@@ -1,10 +1,35 @@
 ---
 dirty: false
-active_lane: coach-seam
-updated: 2026-08-10
+active_lane: chat-native
+updated: 2026-10-19
 ---
 
 # Ops session ledger
+
+## Current cut — chat subscriptions and shared state, 2026-10-18/19
+
+Operator requested subscription sign-in and shared state between frontier AIs,
+then **resume**. Working checkout is the supplied `D:\localdev\devpulselabs`,
+branch `wip/c1-paused`, starting at `c071f8d`. Its C1/D0 pause is retained as
+history; no claim that D0 was completed. Other checkout untouched.
+
+C1 now has a generated interactive design preview, ten browser captures and
+19 passing sample-flow checks. **Native sign-in, persistence and shared state
+are not newly implemented.** R37 and a proposed C4a handoff cut are recorded
+in `chat-native-program.md`; sequential handoff is the stated assumption,
+with the user's clarification question still unanswered.
+
+NEXT: operator reviews `docs/design/mocks/chat-mock.html` under C1/R26.
+Then follow the native program's G1/C2 delivery gates; C2 must fix depot
+identity parity, actual-version/schema qualification, approvals, timeouts and
+supervision. C3 owns persistence, C4 Claude, proposed C4a shared context.
+Proof: `docs/proof/chat-mock-2026-10-18/REPORT.md`.
+Journal: `docs/journal/2026-10-19-chat-subscriptions-resume.md`.
+Open PR check found #265 dependencies and #222 loss-recovery, no chat lane.
+No commit, push, PR, native rebuild, `cargo green` or CI run in this cut.
+
+The older lane sections below are historical snapshots; CURRENT.md's newest
+section is the resume truth.
 
 Living index for agent default operations (Cursor Session OS + Claude
 milestone-loop). The RESUME truth is `docs/ops/resume/CURRENT.md`.

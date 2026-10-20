@@ -1,0 +1,24 @@
+{
+  "passed": [
+    "Provider tabs do not transfer messages",
+    "Enter sends one sample turn and exposes cancel",
+    "Cancel ends sample busy state",
+    "Handoff previews actual added content and source",
+    "Oversize selection refuses continuation",
+    "Unsupported route refuses continuation",
+    "Deselecting unsupported route allows transcript handoff",
+    "Explicit continuation preserves original and selected payload",
+    "Sign-in has waiting state",
+    "Cancelling sign-in adds no connected tab",
+    "Completed sample sign-in adds own provider tab",
+    "Decline answers sample approval",
+    "Expiry answers sample approval",
+    "Task minimizes to restore control",
+    "Task restores",
+    "Assist acknowledgement applies",
+    "Guided model selection updates identity",
+    "History search filters records",
+    "Provider thumbnail opens named summary"
+  ],
+  "errors": []
+}

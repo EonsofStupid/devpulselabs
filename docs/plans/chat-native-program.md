@@ -159,6 +159,21 @@ and `…\docs\plans\fabric-plan.md:19-21`.
 | R35 | **It must feel optimized**: memory and load speed | the stated worry that the app *"does not feel optimized — the memory, the way things load."* |
 | R36 | **No reward hacking in pre-release**: install or patch for real | *"If we need to install or patch we are in pre-release do not reward hack"* (2026-10-10) |
 
+**2026-10-18 requirement addition:**
+
+| R | Requirement | Operator, verbatim |
+|---|---|---|
+| R37 | Subscription sign-in and shared state between frontier AIs | *"we need to make sure this is getting built so I can properly sign in to my subscriptions and share state between frontierAI"* (2026-10-18, current session; followed by *"resume"*) |
+
+R37 requires more than a combined history list. Proposed first delivery:
+persist the conversation and selected route context in the chat-owned store,
+then let the operator preview and continue that context with a named second
+provider, retaining message provenance. Vendor logins remain independent.
+Provider tab selection alone never shares data. Multi-provider council remains
+C10; sequential context handoff needs its own cut after C3/C4, with a real
+Codex-to-Claude continuation and restart proof. Scope clarification is pending;
+this proposal is shown in C1 for review, not described as shipped behavior.
+
 ### 4.2 Shape — two in-repo families (R11, R18, R19, R10)
 
 ```
@@ -277,6 +292,7 @@ real-exe proof at real window sizes, a rebuilt exe and a STATE update.
 | **C2** | `ai/core` + `ai/host` + **Codex individual**. **Real, not fitted (R36):** the depot moves to the operator's CURRENT codex (0.160.x/0.162.x, not the 0.145-alpha that only satisfies a stale gate); the vendored schema is regenerated from that exact binary; the version gate is set to the real range; server requests are answered; there is a turn timeout; presence and sign-in are depot-only | A real turn on this machine with the operator's login: send, then the assistant text arrives, with log and screenshot. CI cannot hold a vendor login; whether a runner gets credentials is the operator's call, and a mock provider is never presented as that proof |
 | **C3** | `chat/store` + `chat/model` + window core to the mock: select provider, sign in, converse, Enter sends, persisted, all chats in one list | Restart the app and the conversation is still there; vendor history in the same list |
 | **C4** | **Claude Code individual** (R33: Codex and Claude Code first). `claude` CLI with stream-json, in the depot, presence and sign-in through the depot | Claude real turn on this machine |
+| **C4a (proposed, R37)** | **Shared conversation context:** operator previews and continues selected saved context with a named second provider; separate native session ids, retained source/provider/revision, project scope, bounded payload, explicit unsupported/oversize outcomes | Real Codex → Claude continuation uses the selected context; switching tabs alone sends nothing; restart preserves source, destination and handoff provenance. Plan the runtime after review of C1; this is not postponed to Council |
 | **C5** | **Grok individual** onto the same path (retire the Grok-only host path; device-code login in the system browser); **Gemini individual**, with its Node runtime **installed into the depot** (R36: install, don't skip; inventory row 57) | Real turns per provider |
 | **C6** | Route awareness, `/route /model /routines` with guided values, popup and task windows | Pilot scenarios per command; window minimize/restore proof |
 | **C7** | Platform reach: platform-wide activation, Assist blanket acknowledgement, chat content actions (Q5) | A non-chat surface runs a turn; content action round-trip proof |
@@ -328,6 +344,27 @@ Others:
 | Q12 | `chat-window-product-vision.md` / `chat-architecture.md` stop being canonical (AGENTS.md:26-29 points at them)? | Yes; §4.1 replaces them. |
 
 ## 5. Wiring
+
+### Subscription and shared-state acceptance ledger — 2026-10-18
+
+These are delivery gates, not claims that old completed presence milestones
+proved the current product end to end.
+
+| Outcome | Owner | Current evidence / gap | Required proof |
+|---|---|---|---|
+| Sign-in and Send use the same provider installation | C2, then C4/C5 | `app/src/presence.rs` uses bare programs; Codex activation uses the depot | Same verified binary identity for status, sign-in and runtime; missing tool cannot masquerade as signed out |
+| Signed in means the subscription login was confirmed | Each provider | Partial activation coordinators; no new live qualification this cut | Vendor-owned login completes and a fresh status probe confirms it; cancellation/expiry remain recoverable |
+| Ready means a turn can run | C2/C4 | Presence and conversation readiness are separate; Codex schema/version and approval gaps remain | Real assistant reply with the approved depot version; approval decline/expiry and turn timeout terminate cleanly |
+| Conversations survive closing the app | C3 | Runtime events are in memory; store currently indexes vendor history read-only | Quit/relaunch retains messages, provider attribution, route context and failed/interrupted outcomes |
+| A second AI receives the selected state | C4a proposed | Not implemented; one combined history list is insufficient | Preview exact selected revision/project/recipient; real continuation; persisted provenance; unsupported/oversize refuses visibly |
+| Vendor identity stays with its provider | All passes | Runtime ADR forbids credential handling | No credential copying or private-session-state import; handoff contains only reviewed app-owned conversation/context |
+
+For C4a, provider-native sessions remain provider-owned. DevPULSE owns the
+conversation record and links the two native session ids; it sends a bounded
+context snapshot through the destination adapter's normal turn contract.
+Previous tool outputs are context, not executable tool requests. A workspace
+change or revision change invalidates the preview and requires a fresh review.
+The exact types, size limits and recovery semantics belong in C4a's code plan.
 
 ### 5.1 Disposition of today's code — every element, no silent drops (confirm per row)
 

@@ -1,0 +1,1573 @@
+{
+  "report": [
+    {
+      "stage": "ready",
+      "modal": null,
+      "title": "Chat · ColdLight design preview",
+      "width": 1100,
+      "height": 700,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 263.15625,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 153.125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 142.5,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 94.1875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 117.078125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 228.15625,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 155.515625,
+          "height": 64
+        },
+        {
+          "label": "Preview ↗",
+          "title": true,
+          "width": 110.375,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 605.3125,
+          "height": 64
+        },
+        {
+          "label": "More",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 96,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1039.71875,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "connect",
+      "modal": null,
+      "title": "Chat · ColdLight design preview",
+      "width": 1100,
+      "height": 700,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 263.15625,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 153.125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 142.5,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 94.1875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 117.078125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 228.15625,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Open Codex",
+          "title": true,
+          "width": 332.390625,
+          "height": 64
+        },
+        {
+          "label": "Open Claude Code",
+          "title": true,
+          "width": 332.40625,
+          "height": 64
+        },
+        {
+          "label": "Simulate sign-in",
+          "title": true,
+          "width": 332.390625,
+          "height": 64
+        },
+        {
+          "label": "See what is missing",
+          "title": true,
+          "width": 332.40625,
+          "height": 64
+        },
+        {
+          "label": "Review update",
+          "title": true,
+          "width": 332.390625,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1039.71875,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "handoff",
+      "modal": "handoff",
+      "title": "Chat · ColdLight design preview",
+      "width": 1100,
+      "height": 700,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 263.15625,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 153.125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 142.5,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 94.1875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 117.078125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 228.15625,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 155.515625,
+          "height": 64
+        },
+        {
+          "label": "Preview ↗",
+          "title": true,
+          "width": 110.375,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 605.3125,
+          "height": 64
+        },
+        {
+          "label": "More",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 96,
+          "height": 64
+        },
+        {
+          "label": "×",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Claude Code · Sample Claude subscription",
+          "title": true,
+          "width": 782.875,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Review refusal cases",
+          "title": true,
+          "width": 782.875,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Cancel",
+          "title": true,
+          "width": 89.78125,
+          "height": 64
+        },
+        {
+          "label": "Continue with Claude Code",
+          "title": true,
+          "width": 246.140625,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1039.71875,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "providers",
+      "modal": "providers",
+      "title": "Chat · ColdLight design preview",
+      "width": 1100,
+      "height": 700,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 263.15625,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 153.125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 142.5,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 94.1875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 117.078125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 228.15625,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 155.515625,
+          "height": 64
+        },
+        {
+          "label": "Preview ↗",
+          "title": true,
+          "width": 110.375,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 605.3125,
+          "height": 64
+        },
+        {
+          "label": "More",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 96,
+          "height": 64
+        },
+        {
+          "label": "×",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample subscription",
+          "title": true,
+          "width": 387.375,
+          "height": 119.28125
+        },
+        {
+          "label": "✳Claude CodeReady · sample subscription",
+          "title": true,
+          "width": 387.390625,
+          "height": 119.28125
+        },
+        {
+          "label": "✧GeminiSigned out · connect to use",
+          "title": true,
+          "width": 387.375,
+          "height": 119.28125
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1039.71875,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "approval",
+      "modal": null,
+      "title": "Chat · ColdLight design preview",
+      "width": 1100,
+      "height": 700,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 263.15625,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 153.125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 142.5,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 94.1875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 135.28125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 117.078125,
+          "height": 67.46875
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 228.15625,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 228.15625,
+          "height": 73.140625
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 228.15625,
+          "height": 93.4375
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 155.515625,
+          "height": 64
+        },
+        {
+          "label": "Approve once",
+          "title": true,
+          "width": 145.109375,
+          "height": 64
+        },
+        {
+          "label": "Decline",
+          "title": true,
+          "width": 94.25,
+          "height": 64
+        },
+        {
+          "label": "Preview expiry",
+          "title": true,
+          "width": 148.53125,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 605.3125,
+          "height": 64
+        },
+        {
+          "label": "More",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 96,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1039.71875,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "ready",
+      "modal": null,
+      "title": "Chat · ColdLight design preview",
+      "width": 1600,
+      "height": 1000,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 280,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 165.203125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 166.703125,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 112.296875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 126.953125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 306.375,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 167.734375,
+          "height": 64
+        },
+        {
+          "label": "Preview ↗",
+          "title": true,
+          "width": 119.84375,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 1068.375,
+          "height": 83.25
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 100.78125,
+          "height": 83.25
+        },
+        {
+          "label": "⌖ Editor ×",
+          "title": true,
+          "width": 108.390625,
+          "height": 64
+        },
+        {
+          "label": "Assist",
+          "title": true,
+          "width": 81.65625,
+          "height": 64
+        },
+        {
+          "label": "/ Commands",
+          "title": true,
+          "width": 132.9375,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1533.34375,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "connect",
+      "modal": null,
+      "title": "Chat · ColdLight design preview",
+      "width": 1600,
+      "height": 1000,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 280,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 165.203125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 166.703125,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 112.296875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 126.953125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 306.375,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Open Codex",
+          "title": true,
+          "width": 531.1875,
+          "height": 64
+        },
+        {
+          "label": "Open Claude Code",
+          "title": true,
+          "width": 531.1875,
+          "height": 64
+        },
+        {
+          "label": "Simulate sign-in",
+          "title": true,
+          "width": 531.1875,
+          "height": 64
+        },
+        {
+          "label": "See what is missing",
+          "title": true,
+          "width": 531.1875,
+          "height": 64
+        },
+        {
+          "label": "Review update",
+          "title": true,
+          "width": 531.1875,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1533.34375,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "handoff",
+      "modal": "handoff",
+      "title": "Chat · ColdLight design preview",
+      "width": 1600,
+      "height": 1000,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 280,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 165.203125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 166.703125,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 112.296875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 126.953125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 306.375,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 167.734375,
+          "height": 64
+        },
+        {
+          "label": "Preview ↗",
+          "title": true,
+          "width": 119.84375,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 1068.375,
+          "height": 83.25
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 100.78125,
+          "height": 83.25
+        },
+        {
+          "label": "⌖ Editor ×",
+          "title": true,
+          "width": 108.390625,
+          "height": 64
+        },
+        {
+          "label": "Assist",
+          "title": true,
+          "width": 81.65625,
+          "height": 64
+        },
+        {
+          "label": "/ Commands",
+          "title": true,
+          "width": 132.9375,
+          "height": 64
+        },
+        {
+          "label": "×",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Claude Code · Sample Claude subscription",
+          "title": true,
+          "width": 873.21875,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Review refusal cases",
+          "title": true,
+          "width": 873.21875,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "Cancel",
+          "title": true,
+          "width": 98.015625,
+          "height": 64
+        },
+        {
+          "label": "Continue with Claude Code",
+          "title": true,
+          "width": 263.75,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1533.34375,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "providers",
+      "modal": "providers",
+      "title": "Chat · ColdLight design preview",
+      "width": 1600,
+      "height": 1000,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 280,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 165.203125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 166.703125,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 112.296875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 126.953125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 306.375,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 167.734375,
+          "height": 64
+        },
+        {
+          "label": "Preview ↗",
+          "title": true,
+          "width": 119.84375,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 1068.375,
+          "height": 83.25
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 100.78125,
+          "height": 83.25
+        },
+        {
+          "label": "⌖ Editor ×",
+          "title": true,
+          "width": 108.390625,
+          "height": 64
+        },
+        {
+          "label": "Assist",
+          "title": true,
+          "width": 81.65625,
+          "height": 64
+        },
+        {
+          "label": "/ Commands",
+          "title": true,
+          "width": 132.9375,
+          "height": 64
+        },
+        {
+          "label": "×",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample subscription",
+          "title": true,
+          "width": 431.28125,
+          "height": 131.71875
+        },
+        {
+          "label": "✳Claude CodeReady · sample subscription",
+          "title": true,
+          "width": 431.28125,
+          "height": 131.71875
+        },
+        {
+          "label": "✧GeminiSigned out · connect to use",
+          "title": true,
+          "width": 431.28125,
+          "height": 131.71875
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1533.34375,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    },
+    {
+      "stage": "approval",
+      "modal": null,
+      "title": "Chat · ColdLight design preview",
+      "width": 1600,
+      "height": 1000,
+      "overflow": false,
+      "controls": [
+        {
+          "label": "S2 · Ready conversationS1 · Status-bar launcherS3 ",
+          "title": true,
+          "width": 280,
+          "height": 64
+        },
+        {
+          "label": "Review notes ↓",
+          "title": true,
+          "width": 165.203125,
+          "height": 64
+        },
+        {
+          "label": "Providers",
+          "title": true,
+          "width": 166.703125,
+          "height": 64
+        },
+        {
+          "label": "All chats",
+          "title": true,
+          "width": 112.296875,
+          "height": 64
+        },
+        {
+          "label": "−",
+          "title": true,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "label": "◎CodexReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "✳Claude CodeReady · sample",
+          "title": true,
+          "width": 219.3125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ Connect",
+          "title": true,
+          "width": 126.953125,
+          "height": 72.90625
+        },
+        {
+          "label": "+ New chat",
+          "title": true,
+          "width": 306.375,
+          "height": 64
+        },
+        {
+          "label": "A place to thinkToday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Explain a new ideaYesterday · General",
+          "title": true,
+          "width": 306.375,
+          "height": 79.375
+        },
+        {
+          "label": "Episode 3 · opening2 min ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Library motion study1 hr ago · D:/localdev/devpuls",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "A clearer first frameYesterday · D:/localdev/devpu",
+          "title": true,
+          "width": 306.375,
+          "height": 100.625
+        },
+        {
+          "label": "Continue with…",
+          "title": true,
+          "width": 167.734375,
+          "height": 64
+        },
+        {
+          "label": "Approve once",
+          "title": true,
+          "width": 156.578125,
+          "height": 64
+        },
+        {
+          "label": "Decline",
+          "title": true,
+          "width": 102.75,
+          "height": 64
+        },
+        {
+          "label": "Preview expiry",
+          "title": true,
+          "width": 160.34375,
+          "height": 64
+        },
+        {
+          "label": "",
+          "title": true,
+          "width": 1068.375,
+          "height": 83.25
+        },
+        {
+          "label": "Send ↑",
+          "title": true,
+          "width": 100.78125,
+          "height": 83.25
+        },
+        {
+          "label": "⌖ Editor ×",
+          "title": true,
+          "width": 108.390625,
+          "height": 64
+        },
+        {
+          "label": "Assist",
+          "title": true,
+          "width": 81.65625,
+          "height": 64
+        },
+        {
+          "label": "/ Commands",
+          "title": true,
+          "width": 132.9375,
+          "height": 64
+        },
+        {
+          "label": "Native mapping, requirements & honest limits",
+          "title": true,
+          "width": 1533.34375,
+          "height": 64
+        }
+      ],
+      "fonts": [
+        true,
+        true
+      ]
+    }
+  ],
+  "errors": []
+}

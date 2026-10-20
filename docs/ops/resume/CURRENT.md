@@ -1,5 +1,70 @@
 # Resume pack — CURRENT
 
+## Session 2026-10-18/19 — CHAT SIGN-IN + SHARED STATE: C1 ready for review
+
+**Read this first.** Operator: "we need to make sure this is getting built so
+I can properly sign in to my subscriptions and share state between frontierAI",
+then "resume". Working directory `D:\localdev\devpulselabs`, branch
+`wip/c1-paused`, base `c071f8d`; changes in this cut are uncommitted.
+
+**Done in this cut:**
+- Reconciled stale resume state against code and the later paused-C1 commit.
+  C1 was paused behind unspecified D0; this resume restores chat priority,
+  without asserting D0 complete or touching `D:\projects\devpulselabs`.
+- Recorded exact quote R37 in `chat-native-program.md`, plus delivery gates
+  for consistent sign-in identity, real readiness, persistence and cross-AI
+  context. Added **proposed C4a**, after Codex/store/Claude and before Council.
+- Built `_chat-mock.tpl.html` + dependency-free `_chat-mock.gen.mjs` →
+  `chat-mock.html`. Includes subscriptions, tabs/extended sidebar, history,
+  approvals, commands, tasks, recovery, Providers, Assist, and context preview.
+- Shared context freezes actual displayed conversation text with author,
+  source/session/revision/project; confirmation uses the selected snapshot.
+  Switching provider tabs sends nothing. All behavior is simulated, labeled,
+  in-page only; this is **not native functionality** or a live subscription test.
+- Ten Chromium screenshots at 1100×700 / 1600×1000; 19 interaction checks
+  pass. No JS exceptions, horizontal overflow, missing visible control tips
+  or controls below the 64px height target in captured states. Compact layout
+  and fixed modal confirmation footer corrected after visual review.
+
+**Current code gaps, verified this cut:**
+`app/src/presence.rs` still uses PATH while Codex runtime uses the depot;
+Codex version gate remains `>=0.145,<0.146`; server requests are unanswered;
+chat events remain memory-only; Claude lacks live conversation transport;
+no shared-context runtime exists; `crates/ai` is absent. The executable was
+not rebuilt and none of these gaps is claimed fixed by the mock.
+
+**Next:**
+1. Operator review of the concrete mock, required by `chat-c1-mock.md` §6
+   and native program R26. C1 is **review-ready, not approved/landed**.
+2. After review, continue the program's G1/C2 gates; plan the actual Codex
+   supervisor/sign-in/approval/version work before code. C3 persists chats;
+   C4 makes Claude work; proposed C4a proves Codex → Claude selected-context
+   continuation and restart preservation. Council remains C10.
+3. Clarification pending: shared state means sequential handoff, simultaneous
+   multi-provider conversation, or both? Default proposal shown is sequential
+   handoff. Do not silently treat that assumption as an operator ruling.
+
+**Files / commands:**
+- Plan: `docs/plans/chat-c1-mock.md` (2026-10-18 resume amendment).
+- Generate: `node docs/design/mocks/_chat-mock.gen.mjs`.
+- Review: `docs/design/mocks/chat-mock.html` (`#connect`, `#handoff`).
+- Evidence/rerun instructions: `docs/proof/chat-mock-2026-10-18/REPORT.md`.
+- Journal: `docs/journal/2026-10-19-chat-subscriptions-resume.md`.
+- `git diff --check`; `git status --short` before continuing.
+
+**Landmines:** Python launcher returned no interpreter; use Node for this
+docs generator only. Bundled Chromium renderer timed out in the sandbox;
+proof ran with approved escalation. No dependency installs. Existing clay
+blur metadata is mapped to no-blur scatter in the mock and disclosed; tokens
+unchanged. Inter Tight absent; explicit Space Grotesk body choice. PR list
+contained only #265 dependencies and #222 loss-recovery. No new PR/commit,
+Rust tests, native screenshots, `cargo green`, or CI claimed in this cut.
+
+---
+
+Historical resume entries follow; current Q2 is settled by R31 (provider tab
+opens its sessions in the extended sidebar), and the ledger now includes R37.
+
 ## Session 2026-10-10 — CHAT NATIVE PROGRAM: C0 landed. READ THIS FIRST.
 
 **The governing ruling (operator, 2026-10-10):**
