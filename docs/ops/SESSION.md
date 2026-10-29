@@ -1,10 +1,78 @@
 ---
 dirty: false
-active_lane: chat-native
-updated: 2026-10-19
+active_lane: portable-storage
+updated: 2026-10-28
 ---
 
 # Ops session ledger
+
+## Current cut — PC1a delivery, 2026-10-28
+
+Full local gate and native A/B/A/restart passed at both sizes. Committed
+`0b0468a` in isolated `feat/chat-project-storage`; pushed after the full gate.
+PR 305 merged as `bfc8e33` after exact-head double-green; integrated gate1268 pass.
+Release app+Lottie rebuilt exit0; exe stamp `bfc8e33 · 2026-10-29 01:11z`
+and mtime01:14:10UTC verified. PC1a delivery complete; PC1b and ST5b remain.
+See CURRENT.md and the worktree proof report. PC1b remains separately qualified.
+
+## Current cut — R292 PC1a implementation, 2026-10-27
+
+Operator resume authorized the reviewed implementation. Storage owner, runtime
+archives, native project controls and bounded provider probes drafted in the
+isolated worktree; project owner initial tests passed. Host integration and
+full verification in progress. PC1b native resume/standalone remains separately
+qualified. See CURRENT.md; do not repeat implementation approval questions.
+
+## Current cut — R292 resumed qualification, 2026-10-27
+
+Concrete PC1a/PC1b plan ready in isolated `feat/chat-project-storage` from
+`e60c140` (ST5a). Official-provider/code grounding and gap review complete;
+docs-status and diff checks passed. No code or host changes. New profile/link
+implementation awaits review under session-os; standalone product scope is
+already confirmed. Detailed handoff: `docs/journal/2026-10-27-chat-project-storage-grounding.md`.
+
+## Current clarification — portable project chat, 2026-10-27
+
+Recorded R292 and a grounded §4.7 draft in the existing chat program, plus
+external-reach rows 62/63, in the isolated worktree. No implementation or
+host link mutations. Scope confirmed: supported standalone AI clients too;
+project-based organization is offered by default and saves automatically once
+enabled for the chosen workspace. Existing delivery order retained.
+See CURRENT.md for the current code gaps and draft locations.
+
+## Current cut — ST2 follow-through, 2026-10-27
+
+The user's execute instruction is active. Upstream already contains ST2a/b
+(#300/#301, main `050bdee`, both CI lanes successful). Isolated branch
+`feat/portable-storage-st2` in `.worktrees/portable-storage-st1` fixes two
+grounded persistence gaps, commit `87e767c`: failed Chrome saves retry and
+estate API writes check the library guard. Full cargo green passed (1,212
+tests, six existing ignored drills, release and renderer smoke). Push gate
+passed. PR #302 merged as `45ac4f2` after Linux (1m32s) and Windows (6m16s)
+CI completed successfully. Isolated-main release rebuild passed; exe mtime
+2026-10-27 17:35:22 UTC and embedded stamp `45ac4f2 · 2026-10-27 17:33z`
+verified. Delivery journal: `docs/journal/2026-10-27-portable-storage-st2-delivery.md`.
+ST2 complete; ST5 Locations is next. No task processes remain.
+See CURRENT.md for logs and exact next steps. Primary checkout untouched.
+
+## Current cut — portable storage ST1 delivered, 2026-10-26
+
+ST approval is confirmed on cached origin/main (`530dd17`), but its
+detailed plan is untracked in the other checkout according to the latest
+journals. This workspace remains on `wip/c1-paused` (`118d8b8`).
+Access authorized by the user's **yes**. Approved plan read and copied to
+`.worktrees/portable-storage-st1`; implementation on branch
+`feat/portable-storage-st1` from `530dd17`. ST1 is committed as `0312847`.
+Final cargo green passed (1,187 tests, six existing live-tool drills ignored),
+release smoke passed, twelve captures were inspected, and the real setup
+button opened the main app in the same process. The pre-push gate passed
+and PR #297 is open: https://github.com/EonsofStupid/devpulselabs/pull/297.
+Both Windows/Linux checks passed; PR #297 merged as `9ab0c8a`. The isolated
+worktree is detached at that commit; its main release rebuild passed, with
+the exe mtime advanced to 2026-10-26 13:18:33 UTC and the build stamp naming
+`9ab0c8a`. NEXT product pass: ST2, live disconnect/reconnect. The source
+checkout remains untouched. Final handoff:
+`docs/journal/2026-10-26-portable-storage-st1-delivery.md`.
 
 ## Current cut — chat subscriptions and shared state, 2026-10-18/19
 

@@ -1,5 +1,219 @@
 # Resume pack — CURRENT
 
+## Session 2026-10-28 — PC1a delivered (#305); isolated release verified
+
+PR #305 merged as `bfc8e33dc45bd20c063506619f9fe40bc89b48a0`, after verified
+completed-success Windows and Linux lanes on exact PR head `0015536` (run
+40787504593). Integrated pre-push full gate passed:1268 tests,0 failed,6 ignored.
+Worktree is detached at merged `bfc8e33`; release app+Lottie helper rebuilt with
+exit0 (`target/pc1a-merged-release.log`, 2m36s). Exe mtime advanced to
+2026-10-29T01:14:10.5416911Z; embedded stamp verified directly from binary:
+`bfc8e33 · 2026-10-29 01:11z`. Product worktree has no tracked changes; only
+preserved Microsoft/ and provisional setup PNG remain untracked. No active task
+builds or UI processes. PC1a delivery is complete. PC1b native resume/standalone
+links and storage ST5b remain separate subsequent cuts, not delivered claims.
+
+### Prior delivery detail
+
+Commit `0b0468a` on isolated `feat/chat-project-storage` contains the complete
+PC1a cut and four final native proof captures. Full cargo green passed: 1,265
+tests, zero failed, six existing ignored. Feature window53 and host11 passed.
+Native1440×900 and1100×700 proved A/B/A, restart, separate drafts, offline
+transcripts and main-hidden operation. Both native-discovered issues are fixed.
+No task-owned GUI processes remain. Evidence is worktree
+`docs/proof/chat-project-storage/README.md`. Preserve provisional
+`setup-1440x900.png` and unrelated `Microsoft/`, both untracked and excluded.
+
+Push completed successfully after mandatory pre-push cargo green, log
+`target/pc1a-push.log`. PR: https://github.com/EonsofStupid/devpulselabs/pull/305.
+Main advanced to `855f674` (#304) during delivery. GitHub reported a status-page
+conflict; resolved preserving both PC1a and ST5a′. Merge commit `0015536` now
+includes current main; integrated push is running through full gate, exec21503,
+log `target/pc1a-integrated-push.log`. Source merged cleanly; both location watcher
+and independent peer project service remain. Next: confirm this push and watch both CI lanes
+to completed SUCCESS before merge, rebuild isolated release. Parent checkout
+remains bookkeeping only. Primary checkout/provider homes remain untouched.
+PC1b native provider resume and standalone profile links remain unqualified.
+
+## Earlier handoff — final native fixes under test (superseded above)
+
+User explicitly requested **resume and push**. Keep delivering authorized PC1a
+on `.worktrees/portable-storage-st1`, `feat/chat-project-storage`, base e60c140.
+No overlapping PR exists (only Dependabot268–275 at latest check). All changes
+still uncommitted/unpushed; exclude pre-existing untracked Microsoft/.
+Storage19, runtime19, window52, host10, proc5, Codex49, Grok30, presence12 tests
+passed before native follow-up. Full green first failed only test-fixture
+zombie_processes lint; fixed, proc/presence tests + app/proc clippy passed.
+Native1440×900 setup ran with real scratch IO + authored provider data.
+It exposed hidden-root polling freeze and provider-blocked transcript hiding.
+Both source fixes are now implemented; root is running window+host tests and
+debug feature build (exec session5955). Logs target/pc1a-{window-test,host-test,
+dev-build}.log. Next rerun native and cargo green, review/commit/push/PR,
+both CI lanes must complete SUCCESS before merge, rebuild isolated release.
+No operator provider home/credential/library changes.
+
+Native fixture target/pc1a-native-20261028 has project A with marker+archive,
+machine registry and saved synthetic draft "PC1A native proof: project A draft
+retained." PID75708 exited gracefully. Launch script target/pc1a-launch-proof.ps1
+uses explicit private env roots and --chat-authored --chat-proof projects or
+projects-compact, dimensions1440×900/1100×700. Must test main HIDDEN as well as
+visible: service_project now runs at root AND independent peer boundaries.
+Existing docs/proof/chat-project-storage/setup-1440x900.png is PRE-final-fix
+evidence; final artifact needs new captures. Do not delete it or claim final
+proof yet. UI-control app approval initially timed out, retry succeeded.
+Computer Use skill read/initialized with node_repl @oai/sky; all UI actions use
+that JS API, NOT PowerShell UIA. node global pcApps/pcWindow/pcMain/pcState hold
+old process windows, so refresh list_apps after next launch. Never use stale IDs.
+
+PC1a includes immutable checkpoint/delta archive, stale writer rejection,
+exclusive Save a copy recovery, offline close/send guards, ReadOnly restored
+native sessions and bounded status/version probes. Native resume/standalone
+profile links remain PC1b and must not be advertised as available.
+
+
+## Session 2026-10-27 — R292 PC1a implementation authorized and underway
+
+Operator **resume** directly approved the concrete reviewed PC1a/PC1b design.
+Do not ask for approval or standalone-app scope again. Continue implementation
+in `.worktrees/portable-storage-st1`, branch `feat/chat-project-storage`, base
+`e60c140`. Parent checkout remains bookkeeping only; primary checkout untouched.
+Plan: worktree `docs/plans/chat-project-storage.md`. Storage owner, runtime
+archive, native project controls and bounded provider probes are drafted.
+14 project owner tests passed. Checkpoints and stale-writer protection are
+being added; app host integration is in progress. Full gate/native proof/PR
+remain pending. No host profiles, links or credentials modified.
+PC1a saves and reads project chats; PC1b must separately prove native provider
+resume and standalone launch before those capabilities are enabled.
+Agents: pc1_projects owns storage crate; pc1_runtime_archive owns runtime/window;
+pc1_presence now owns app host integration. Root owns review, docs and delivery.
+Preserve untracked `Microsoft/`; never stage parent `.worktrees/`.
+
+
+## Session 2026-10-27 — R292 implementation proposal ready for review
+
+User resumed. Latest main `e60c140` includes ST5a (#303), no open chat-storage
+PR. Authorized isolated worktree `.worktrees/portable-storage-st1` now uses
+`feat/chat-project-storage` from that main, preserving the three R292 drafts.
+Concrete plan: worktree `docs/plans/chat-project-storage.md`, PC1a/PC1b.
+It is linked from chat-native-program and README; reach rows 62–64 identify
+the new profile/storage paths. Status reflects planning only. All six docs
+remain uncommitted. No product code or host profile/link changes.
+
+Official provider docs and code grounding completed; independent gap review
+found no remaining blocking contradiction in the proposal. Docs-status passed
+(21 rows) and diff whitespace passed. No build/feature proof is claimed.
+Exact design: project-owned `.devpulse/chat`, separate machine-local provider
+profiles, stable per-project conversation links, consistent profile for probe/
+login/runtime/standalone, leases, and Codex native list/resume plus a named
+standalone project entry. Generic existing shortcuts are not silently changed.
+Full native footprint and fresh-profile/moved-project resume must qualify.
+
+NEXT: operator review of the newly concrete profile/link design, per the
+session-os explicit approval gate. Standalone-app product scope is ALREADY
+confirmed and must not be re-asked. R290 storage-first queue remains intact
+(ST5b next storage cut). Read the plan before implementation.
+Handoff: `docs/journal/2026-10-27-chat-project-storage-grounding.md` here.
+No active task processes. Pre-existing untracked `Microsoft/` untouched.
+
+## Session 2026-10-27 — machine-aware, portable project chat clarification
+
+New user requirement after ST2 delivery: detect Windows/Linux and installed
+AI on the current computer; offer portable chat setup that saves chats to
+the working project through a switchable link, leaving prior projects
+resumable. This is captured verbatim as R292 in the isolated worktree's
+`docs/requirements.md`; proposed design in `chat-native-program.md` §4.7;
+external reaches 62/63 recorded. These three docs are local uncommitted
+changes on detached merged-main `45ac4f2`. No product code, host links,
+provider folders or credentials changed. `git diff --check` passed.
+
+Current-vs-requested grounding: provider status probes exist but use PATH;
+runtime launches use qualified depot executables. Provider workspace is
+process CWD, histories read host folders, and no active project-chat binding
+exists. Runtime drafts/events are in memory; Codex session loading/resume is
+not implemented. A link alone cannot provide native provider resume.
+
+Scope is now answered explicitly: **include supported standalone AI apps**.
+The operator wants project organization offered by default, with work saved
+automatically to the selected workspace once enabled. The exact clarification
+is recorded under R292; §4.7 and external-reach row 63 reflect it. Do not ask
+this scope question again. The proposed proof now includes conversations
+started in a standalone client, A → B → A, restart/resume and concurrent
+project attribution. Exact provider storage/resume mechanisms and safe link
+paths still need qualification before implementation; no host changes made.
+Preserve R290's order (storage, then AgentHub); this did not reorder ST5.
+Continue from the three uncommitted canonical doc drafts rather than repeating ST2.
+
+## Session 2026-10-27 — execute ST2 follow-through
+
+User said **execute**. Fetching main revealed ST1b (#299), ST2a (#300) and
+ST2b (#301) already merged, latest `050bdee`. Both ST2 PRs completed Windows
+and Linux SUCCESS before merge. Do not repeat those implementations.
+
+The authorized isolated worktree `.worktrees/portable-storage-st1` is now on
+`feat/portable-storage-st2`, commit `87e767c`. Grounding found and fixed two
+remaining ST2 gaps: failed Chrome preference saves no longer advance the
+saved snapshot; the shared estate receives a per-instance write guard and
+refuses rebased paths against old database handles. Four regression tests
+added. Full local cargo green passed (1,212 tests, zero failures, six existing
+live-tool drills ignored, release build, real renderer smoke). No UI layout
+changed; no new physical USB or native reconnect drill is claimed.
+
+The mandatory pre-push gate passed and push completed, log
+`target/st2-followthrough-push.log` in the worktree. PR **#302** is open:
+https://github.com/EonsofStupid/devpulselabs/pull/302. Both CI lanes passed
+(run 40538948499: Linux 1m32s, Windows 6m16s). #302 merged as
+`45ac4f2f99044da5aaaa5e4e5891e6eac24d1427`. The worktree is detached at that
+commit, whose source tree matches tested `87e767c`. Final release rebuild
+passed (`target/st2-main-build.log`), mtime 2026-10-27 17:35:22.7842784 UTC,
+embedded stamp `45ac4f2 · 2026-10-27 17:33z`. No task processes remain.
+Delivery: `docs/journal/2026-10-27-portable-storage-st2-delivery.md` in this
+parent checkout. ST2 follow-through is complete; NEXT product pass is ST5
+Locations. Do not repeat ST1/ST2. The only untracked
+worktree directory is pre-existing `Microsoft/`; never stage it. Detailed
+plan/evidence: worktree `docs/plans/portable-storage.md` and
+`docs/journal/2026-10-27-portable-storage-st2-followthrough.md`.
+
+The operator's primary checkout/library/release remain untouched. Parent
+checkout remains `wip/c1-paused`, bookkeeping only. ST5 Locations is next
+after this correctness follow-through; operator migration is still their tap.
+
+## Session 2026-10-25/26 — portable storage ST1 delivered
+
+The operator confirms storage is approved and next. This checkout remains
+`wip/c1-paused` at `118d8b8`; at grounding, `origin/main` at `530dd17` recorded
+the approved ST rulings and order ST1 -> ST2 -> ST5 -> ST3 -> ST4.
+The detailed plan is absent here and from cached Git history. The newer
+journals identify it as untracked in `D:/projects/devpulselabs`.
+
+The user answered **yes**: read the other checkout's approved plan and
+implement in an isolated checkout here. Do not re-ask for access or ST
+approval. The plan was read and copied; the source checkout is untouched.
+ST1 is committed as `0312847` in `.worktrees/portable-storage-st1`, branch
+`feat/portable-storage-st1`, base `530dd17`. Final local cargo green passed
+(1,187 tests, zero failures, six existing live-tool drills ignored), release
+smoke passed, twelve debug/release captures were inspected, and native UIA
+invoked the actual setup button and proved the same-process main-window
+handoff. The mandatory pre-push gate passed, and PR **#297** is open:
+https://github.com/EonsofStupid/devpulselabs/pull/297. Push log:
+`target/st1-push.log` in the worktree. CI watching requires GitHub CLI's
+configuration outside the sandbox; `gh pr checks` now has an approved prefix.
+Both CI lanes passed (run 40326238132: Linux 2m5s, Windows 12m7s).
+PR #297 was merged as **9ab0c8a**. The isolated worktree is now detached at
+that merged-main commit. Its release rebuild **passed**, log
+`target/st1-main-build.log`; the exe mtime advanced to 2026-10-26 13:18:33 UTC
+and the build stamp names `9ab0c8a`. No task processes remain active.
+NEXT: ST2 is the next product pass; ST1 must not be repeated. Read that worktree's
+`docs/plans/portable-storage.md` section 4c for the grounded queue and
+`docs/status.md` for current product state. The parent checkout holds
+only this session's bookkeeping; product edits are in the worktree.
+Grounding: `docs/journal/2026-10-25-portable-storage-grounding.md`.
+Final delivery: `docs/journal/2026-10-26-portable-storage-st1-delivery.md`.
+Existing untracked `.claude/settings.local.json` is untouched.
+The parent checkout's `.worktrees/` entry is untracked; do not stage it or
+push the unrelated `wip/c1-paused` branch. Product changes are merged via #297.
+
+The older chat entry below is historical context, not the current task.
+
 ## Session 2026-10-18/19 — CHAT SIGN-IN + SHARED STATE: C1 ready for review
 
 **Read this first.** Operator: "we need to make sure this is getting built so

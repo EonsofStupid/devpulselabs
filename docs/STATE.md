@@ -2642,3 +2642,11 @@ is DELETED. Memory: `chat-is-a-peer-window`.
 - Old app reference: `C:\localdev\devpulse labs` (READ-ONLY).
 
 **2026-10-18/19 — CHAT SUBSCRIPTIONS + SHARED STATE RESUMED (C1 review-ready, not native implementation):** Operator request recorded as R37. Interactive token-driven chat mock now covers sign-in, provider sessions, approvals and selected-context handoff; proposed C4a follows persistence and Claude. Ten browser captures at 1100x700/1600x1000 and 19 sample interaction checks pass. Runtime PATH/depot parity, real sign-in/replies, persistence and cross-provider context remain open. No production code, native rebuild or CI in this cut. Evidence: docs/proof/chat-mock-2026-10-18/REPORT.md. Journal: docs/journal/2026-10-19-chat-subscriptions-resume.md. Current resume pack supersedes older paused-C1 instructions; operator mock review remains required.
+
+**2026-10-28 — PC1a project chat delivered (#305, bfc8e33):**
+- Operator requested resume and push. Project chat archives, drafts, active-project selection and bounded machine/provider discovery implemented in the authorized isolated worktree.
+- Full integrated local gate passed: 1,268 tests, zero failed, six existing ignored. Feature window53 and host11 passed. Native A/B/A, restart, independent drafts, offline transcript reading and hidden-main operation passed at 1440x900 and1100x700; four committed captures in docs/proof/chat-project-storage/.
+- Main's ST5a-prime (#304) integrated with only a status-header conflict; both product implementations preserved. Exact PR head0015536 passed completed-success green-windows and green-linux in run40787504593 before squash merge to bfc8e33.
+- Isolated release app and Lottie helper rebuilding from merged main. Primary checkout, operator library, provider homes and credentials untouched. PC1b native provider resume and standalone links remain separately qualified.
+- Delivery journal: docs/journal/2026-10-28-chat-project-storage-delivery.md. Current resume pack is authoritative for final rebuild evidence.
+- PC1a close-out: isolated merged release rebuilt exit0; binary stamp bfc8e33 / 2026-10-29 01:11z and mtime 2026-10-29T01:14:10.5416911Z verified. Product tracked tree clean; no task processes remain.
