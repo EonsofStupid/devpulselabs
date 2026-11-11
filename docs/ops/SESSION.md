@@ -1,10 +1,114 @@
 ---
 dirty: false
-active_lane: portable-storage
-updated: 2026-10-28
+active_lane: guided-workflow-review
+updated: 2026-11-02
 ---
 
 # Ops session ledger
+
+## Completed implementation - GF1b recorder correctness, 2026-11-02
+
+F2/F7 delivered in guided-workflow-review: generation/barrier ordering, durable
+source retention, retryable publication, source leases and interrupted recovery;
+native Stop/Save acknowledgement UI and guarded async indexing. 155 affected
+tests passed (one existing ignored), clippy including app targets, fmt, structure,
+docs-status and actual disk recovery/publication example passed. No live capture,
+pixels, Linux or performance qualification. Source checkpoint storage optimization
+remains open. No commit/push/merge. CURRENT points to the worktree evidence and
+F3 Coach boundary as NEXT, followed by F4-F6 matching/scope.
+
+## Completed implementation — GF1a preservation, 2026-11-02
+
+Resume delivered F1 source-guide revision safety in guided-workflow-review.
+Originals/metadata/media retained; unsafe inputs and unfinished artifacts refuse;
+Composer/root-identity/index/thumbnail readers integrated. 113 affected tests,
+clippy, fmt, structure, docs-status and actual disk example passed (one existing
+PDF test ignored). Flat source-guide scope; other eleven review findings open.
+No commit/push/live capture or app screenshot. CURRENT points to evidence and
+the next F2/F7 recorder Stop/Save correctness cut.
+
+## Completed implementation — GF0 mapping, 2026-11-02
+
+Operator execute delivered the isolated Rust `dpl-workflow-interop` crate in
+`.worktrees/guided-workflow-review`. Both native media workflows round-trip;
+three UI mappings expose actual gaps; pinned Open Workflow/Arazzo schema checks
+pass. 25 tests, clippy, fmt, docs-status and actual CLI positive/refusal cases
+passed. Evidence and handoff are under that worktree's
+`docs/proof/ui-procedure-mapping/` and newest journal. No live UI execution,
+endpoint, license change, outside contact, commit or push. See CURRENT.
+
+## Completed research — R296 standards adoption, 2026-11-02
+
+Evidence-backed assessment saved in guided-workflow-review worktree; see CURRENT.
+Open Workflow/Arazzo overlap narrows new scope; independent implementer economics,
+local reusable-license prerequisite and formal MCP lifecycle now grounded.
+Both researchers fact-checked. Docs checks passed. No implementation/outreach,
+licensing change, standard publication or commit/push performed.
+
+## Clarification — R295, 2026-11-02
+
+Turnkey guided authoring and progressive advanced UI recorded in the review
+worktree. `docs/research/scripted-ui-events-brief.md` separates the research
+scope for A2UI-triggered typed commands, state-checked execution and efficient
+outcome signals; initial A2UI/SCXML/CloudEvents comparison grounded. Docs only,
+diff check passed. See CURRENT.
+
+## Completed cut — guided workflow review, 2026-11-01
+
+R294 review/research completed in `.worktrees/guided-workflow-review`, branch
+`review/guided-workflow-standard`, baseline main711fc72 (ST5b merged).
+Report `docs/research/guided-workflow-standard-review.md` records twelve static
+code findings, current capability map, primary-source prior art, MCP/A2UI
+bindings and a proposed shared watch/follow/execute procedure. Recorded and
+live AI demonstration are both preserved. Broad first-ever claim is unsupported.
+No code fixes, fresh app qualification, live capture, commit/push or publication.
+Independent code auditors reviewed the draft. R294, doc map, status and journal
+are updated in the worktree. Next recommended cut is correctness/preservation
+before the new native vertical slice. Existing public setup complete; chat and
+remaining storage work separate. See CURRENT for exact handoff.
+
+## Completed cut — public repository setup, 2026-10-30
+
+R293 authorizes public visibility and proper setup. Repository is PUBLIC;
+estate runner registrations removed, verified zero. Actions restored after
+first setup push. Private reporting, secret scanning/push
+protection, dependency alerts/security updates enabled; all external fork
+workflows require approval. Main protection applied (PRs, both green checks,
+resolved conversations, admins included, no force push/delete). Isolated
+`.worktrees/public-repository`, branch `chore/public-repository-setup`, commit
+ea13c14 pushed after1268tests/release/renderer smoke passed. Docs correction
+86d12e7 pushed and PR311 opened. Concurrent main#310 caused conflicts; plan
+amended, merge494d3cd preserves main-only one-day uploads plus hosted runners.
+All three local gates and hosted double-green run41113590024 PASSED. PR311
+MERGED to bbac4f5. Public worktree detached at exactmain; local release rebuild
+PASSED (appmtime22:30:27Z). Main run41137993171 PASSED both lanes and Windows
+upload. Downloaded artifact13019171608 contains exactly app+helper; one-day
+retention verified. Both hosted caches saved on main (API verified).
+No active task processes. Post-merge settings verified. Public setup complete;
+separate follow-ups: dependency306/307 (nine alerts, one critical), chat
+qualification308 and storage309. See CURRENT.
+Draft308 and ST5b309 remain independent. CURRENT contains the transition state.
+
+## Current cut — PC1b implementation continuation, 2026-10-30
+
+User implement. Archived listing + gated named console entry added to draft308.
+Windows tree cleanup explicitly unconfirmed after dependency source review;
+Unix terminal launch refused. No support promotion/sign-in/provider turn.
+Committed/pushed950eb5a to draft308; full local+pre-push gate1307passed,6ignored,
+release/renderer+real CLI help/refusal passed. Linux CI SUCCESS. Windows code
+gate passed but artifact upload FAILED from GitHub storage quota. Not
+double-green; no merge. Worktree tracked clean, no active processes. See latest
+CURRENT for qualification/supervisor gaps, pending sign-in and CI blocker.
+
+## Current cut — PC1b execution, 2026-10-29
+
+Authorized execute. Isolated branch feat/chat-native-project-resume frombfc8e33;
+foundation implemented; full gate passed1296 tests. Committed/pushed85df66e;
+draft PR308 open, both Windows/Linux CI completedSUCCESS. No merge until real
+qualification. No task processes remain; tracked product tree clean.
+Exact signed0.163 synthetic native probes passed resume/recovery but no real
+conversation turn. User isolated sign-in question pending; native/standalone
+support remains disabled. See CURRENT and worktree qualification report.
 
 ## Current cut — PC1a delivery, 2026-10-28
 

@@ -2650,3 +2650,69 @@ is DELETED. Memory: `chat-is-a-peer-window`.
 - Isolated release app and Lottie helper rebuilding from merged main. Primary checkout, operator library, provider homes and credentials untouched. PC1b native provider resume and standalone links remain separately qualified.
 - Delivery journal: docs/journal/2026-10-28-chat-project-storage-delivery.md. Current resume pack is authoritative for final rebuild evidence.
 - PC1a close-out: isolated merged release rebuilt exit0; binary stamp bfc8e33 / 2026-10-29 01:11z and mtime 2026-10-29T01:14:10.5416911Z verified. Product tracked tree clean; no task processes remain.
+
+**2026-10-29 — PC1b foundation drafted (#308,85df66e), NOT qualified support:**
+- Execute authorized after PC1a. Added exact Codex native response contracts, bounded list/resume history, profile candidate links/leases, consistent explicit home and draft-preserving gated host actions.
+- Full local and pre-push gates passed1296 tests,0failed,6ignored. Both Windows/Linux CI completedSUCCESS on exact85df66e in run40917971257. Draft PR308 remains unmerged; native qualification is false and standalone launcher is not implemented.
+- Signed Windows0.163 disposable synthetic resume/archive/fresh-profile/moved-path probes passed. Both turns/items pages for injected history are empty; no real turn proof claimed. User isolated sign-in choice pending; Linux artifact and real standalone/process-tree/offline qualification remain.
+- Product tracked tree clean, unrelated untracked files retained, no task probe/build processes. Journal: docs/journal/2026-10-29-chat-native-project-execution.md. CURRENT has next required input and exact paths.
+
+## 2026-10-30 — PC1b continuation pushed as draft308
+
+User implement. Added archived session paging and the gated named Codex project
+entry, existing-only registry reads, fixed permissions and lifecycle refusal.
+Pushed950eb5a after1307 local tests plus release/renderer checks; pre-push gate
+also passed. Linux CI success. Windows cargo green passed but artifact upload
+failed because GitHub storage quota is full; not double-green, no merge.
+Native/standalone support remains disabled pending corrected safe supervision,
+Unix terminal ownership and signed-in real native storage/history qualification.
+See docs/ops/resume/CURRENT.md and journal2026-10-30-chat-native-project-continuation.
+
+## 2026-10-30 � public repository setup
+R293 explicitly authorizes public visibility and proper setup. Repository now public, both estate registrations removed first. Main protection and security settings verified. Isolated public-repository branch ea13c14 in local pre-push gate; Actions paused pending hosted PR. See CURRENT for live next steps.
+
+
+## 2026-10-30 — Public repository setup complete
+
+R293 authorized publication and proper setup. Removed only this repository's
+idle runner registrations before publication, restored Actions for hosted CI,
+and verified public anonymous access. Enabled secret scanning/push protection,
+private vulnerability reporting, dependency alerts/security updates and approval
+for every external fork contributor. Main requires PRs, both green checks,
+resolved conversations and up-to-date branches, including admins; force pushes
+and deletion disabled. Read-only default workflow tokens cannot approve PRs.
+
+PR311 merged to bbac4f50854114bf43dce9bf1936f0d675dc2591 after exact-head
+hosted double-green run41113590024. It preserves concurrent PR310's main-only,
+one-day Windows artifact policy. Three local gates passed1268tests,6ignored,
+release and real-renderer smoke. Actionlint and independent reviews passed.
+Main run41137993171 succeeded on both hosted platforms and uploaded artifact
+13019171608. Download inspection verified exactly app+Lottie helper; retention
+and both saved build caches were verified through APIs. Local merged-main app
+rebuilt at22:30:27Z in isolated public worktree; operator checkout untouched.
+License, contribution policy and feature drafts preserved. No active processes.
+
+Public setup is complete. Nine baseline dependency alerts (one critical) remain
+in separate update PRs306/307. Chat qualification308 and storage309 remain
+independent. Final evidence: https://github.com/EonsofStupid/devpulselabs/pull/311
+
+## 2026-11-02 — GF0 executable standards mappings
+
+Operator execute following R296. Isolated guided-workflow-review worktree now
+contains dpl-workflow-interop: bounded native workflow round-trip, strict JSON,
+three UI gap assessments and pinned Open Workflow/Arazzo checks. 25 tests,
+clippy, fmt, docs-status21 and actual CLI cases passed. Evidence and newest
+journal live in that worktree. No live UI qualification, product runtime,
+license change, external contact, commit or push. CURRENT owns resume truth.
+## 2026-11-02 — GF1a immutable guide revisions
+
+Resume completed F1 in guided-workflow-review: source-guide Apply creates a new
+revision, preserves originals/media/raw metadata, validates references/schema,
+and keeps pending output out of discovery/export. Writer guard and cached
+first-kept thumbnails integrated. 113 tests (one existing ignored), clippy,
+format, structure, docs-status and actual disk example passed. No commit/push,
+operator capture or application screenshot. CURRENT links exact evidence.
+
+## 2026-11-02 - GF1b recorder Stop/Save complete locally
+
+Resume delivered F2/F7 in guided-workflow-review. 155 tests passed, one existing PDF ignored; clippy/app type-check, fmt, structure, docs-status and disk recovery example passed. Sources and failed drafts preserved, Stop/Save acknowledged asynchronously, restart recovery exclusive and retryable. No live capture/Linux/pixels/performance claim or commit/push. Evidence and limits: .worktrees/guided-workflow-review/docs/proof/recorder-stop-save/README.md. NEXT F3 Coach devtools boundary, then F4-F6 matching/scope. Parent/operator code and other lanes preserved.

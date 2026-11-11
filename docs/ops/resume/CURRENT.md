@@ -1,5 +1,315 @@
 # Resume pack — CURRENT
 
+## GF1b implemented 2026-11-02 - recorder Stop/Save and recovery
+
+User resume continued F2/F7 in .worktrees/guided-workflow-review, branch
+review/guided-workflow-standard, baseline main711fc72. Plan:
+docs/plans/recorder-stop-save.md. Handoff:
+docs/journal/2026-11-02-recorder-stop-save.md. Evidence:
+docs/proof/recorder-stop-save/README.md and drill.json (all in that worktree).
+
+Bounded generation-tagged work; ordered Start/Stop events and truthful capture
+barrier; checkpoints before count; source-preserving Save/Archive with prepared
+receipts, exclusive OS leases, stopped restart recovery and partial discovery.
+ViziWiz Stop/Save run off the paint thread, preserve failed drafts, lock prepared
+metadata and expose recovery. Async indexing uses the actual saved path and
+library generation. Existing recorder drill waits both acknowledgements.
+
+155 affected tests passed; one existing PDF test ignored. Clippy (including
+native app targets), fmt, structure, docs-status and diff checks passed. Actual
+Rust disk recovery/publication example passed, including native guide loading
+and restart duplicate refusal. Independent review incorporated. No live recording,
+app screenshots, Linux run or performance qualification. Full checkpoint snapshots
+still retain quadratic metadata; native capture/encode errors remain untyped.
+No commit/push/merge/release rebuild. GF0/GF1a and earlier research remain local.
+
+NEXT: ground F3 Coach overlay production/devtools boundary, then F4-F6
+predicate/locator/scope correctness; F8-F12 remain open. Do not claim completed
+watch/follow/execute or a standard from these fixes. Preserve parent/operator
+checkouts and other lanes; Microsoft/Windows/PowerShell/ModuleAnalysisCache
+is tool cache and must not be staged.
+
+
+## GF1a implemented 2026-11-02 — guide editing preserves originals
+
+User resume continued correctness work in the same guided-workflow-review
+worktree/branch. Plan `docs/plans/guide-edit-preservation.md`; journal
+`docs/journal/2026-11-02-guide-edit-preservation.md`; actual evidence
+`docs/proof/guide-edit-preservation/README.md` and drill.json, all in that worktree.
+
+F1 addressed for flat source guides: immutable sibling revisions; source/media/
+raw extension metadata preserved; old/new references, duplicate JSON, identities
+and session events validated. Pending marker excludes unfinished output from
+inbox/Location scans, direct guide loading and session export. Composer applies
+roots writable/rebase, selects/indexes new revision, retains failed edits.
+Index caches first-kept guide poster; Gallery backfills legacy missing posters
+once at load. Existing exports/nested attachments refuse with source-edit advice.
+
+113 affected library tests passed; one existing PDF test ignored. Final thumbnail
+backfill test rerun passed. Clippy, format, structure and docs-status passed.
+Actual Rust disk example passed; no operator content, recording, UI screenshot
+or Linux execution. Independent review fixes incorporated. No commit/push/merge;
+GF0 and prior research remain local alongside this cut. Ignore Microsoft cache.
+
+NEXT: F2 Stop/session generation/barrier together with F7 pending-save recovery;
+other F3–F12 defects remain. Do not claim complete guided execution or standards
+adoption from these fixes. Preserve parent/operator checkouts and other lanes.
+
+## GF0 implemented 2026-11-02 — executable mappings
+
+The operator said execute after R296. Isolated worktree
+`D:/localdev/devpulselabs/.worktrees/guided-workflow-review`, branch
+`review/guided-workflow-standard`, baseline main711fc72. Plan:
+`docs/plans/ui-procedure-mapping-spike.md`; result:
+`docs/research/ui-procedure-mapping.md`; handoff:
+`docs/journal/2026-11-02-ui-procedure-mapping.md`.
+
+New pure Rust `dpl-workflow-interop`: bounded native WorkflowDoc↔Open Workflow
+mapping, strict JSON, three source-grounded UI assessments, pinned schemas,
+Arazzo comparison and runnable offline example. No app dependency or executor.
+25 tests passed; clippy warnings denied, fmt and docs-status21 passed; eight
+actual CLI cases passed. Outputs: `docs/proof/ui-procedure-mapping/`.
+Current UI mappings remain unsupported by media WorkflowDoc, with partial
+EguiPilot primitives. Durable persistence, job correlation and shared
+human/automation outcome guarantees remain explicit gaps. No runtime/pixel or
+performance qualification. Twelve earlier defects remain unfixed.
+
+Next recommended implementation: correctness/preservation fixes, then qualify
+the existing Rust outcome path for watch/follow/execute. Independent adoption
+and reusable licensing remain later gates. No commit/push/merge or licensing
+change. Preserve all prior research and unrelated lanes. The untracked
+Microsoft/Windows/PowerShell/ModuleAnalysisCache in the worktree is tool cache,
+not product content; do not stage it. Parent and operator checkout code untouched.
+
+## Research completed 2026-11-02 — R296 standards adoption
+
+User rejected paraphrase and requested a researched senior engineering path to
+actual adoption. Deliverable in existing guided-workflow-review worktree:
+`docs/research/ui-procedure-standard-adoption.md`; journal
+`docs/journal/2026-11-02-standard-adoption-research.md`. R296 appended verbatim,
+map/status/brief linked. Docs-only, no commit/push or external action.
+
+Independent overlap/adoption research plus root verification and both draft
+reviews. Recommendation: bounded UI-procedure profile, not new workflow/event
+grammar. Open Workflow tagged1.0.3 and Arazzo1.1.0 already cover much execution;
+prove mappings first, keep internal Rust workflow/fabric authoritative and no
+arbitrary script/shell/container execution. Missing-interoperability hypothesis:
+capability/target identity, evidence, human/automation outcome equivalence.
+
+Real local prerequisite: current LICENSE explicitly read-only; separately
+licensed reusable standards/SDK package needed for outside reuse. No license
+change performed. Formal MCP Beta official-SDK reference; Stable independent
+client/server interoperability, real-use list, conformance for observable behavior.
+Current Skills/Tasks Beta; Final SEP != Stable. LSP/MCP Apps/OpenTelemetry case
+studies support integration-cost reduction, existing-partner convergence and
+incremental migration. No interviews or confirmed partner interest.
+
+Next concrete research/engineering: map three procedures into existing standard
+and internal structure, then minimal kit and independent implementer evaluation;
+fix prior12 audited product defects before claiming runtime reliability. Gates,
+benchmarks vs conventional scripts and stop conditions in assessment. No
+prototype or benchmarks were fabricated. Docs-status21, diff and local links
+passed. Keep previous review/code baseline and standing lanes intact.
+
+## Clarification 2026-11-02 — R295 guided authoring and event standards
+
+Recorded exact operator clarification in the same guided-workflow-review
+worktree. New `docs/research/scripted-ui-events-brief.md` specifies turnkey
+Record/Describe/Review/Try/Use-or-publish UX, progressive advanced inspector
+over the same artifact, and focused A2UI-triggered procedure/event standards
+research. Grounded local signal doctrine plus official A2UI Actions, W3C SCXML
+and CloudEvents. Distinguishes commands from outcome facts; dynamic trigger
+generation is validated before activation. No implementation, new repo or
+standard publication. Docs map/status/parent report/plan updated; diff check
+passed. Next standards artifact: gap matrix, draft semantics/traces and guided
+authoring mockups; correctness findings and native proof remain owed.
+
+## Session 2026-11-01 — guided workflow review complete
+
+Newest request is R294: properly review EguiPilot, ViziWiz/PixVix, recording to
+reusable procedures, hosted efficient guides, passive/guided learning and live
+AI demonstration, cheap execution with small JSON feedback, prior art and how
+MCP/A2UI could carry a new interoperable profile. It replaces public setup as
+the active task; public setup remains completed below.
+
+Worktree: `D:\localdev\devpulselabs\.worktrees\guided-workflow-review`.
+Branch `review/guided-workflow-standard`, base main711fc72; plan
+`docs/plans/guided-workflow-standard-review.md`; deliverable
+`docs/research/guided-workflow-standard-review.md`; journal
+`docs/journal/2026-11-01-guided-workflow-review.md`. Uncommitted docs only.
+No push or PR requested for this research cut. Original/operator checkout
+untouched. ST5b309 is now merged; don't repeat the stale pending status below.
+
+Three independent read-only audits and root standards review are done.
+DocWizards2005, AgentRR2025, Tango and WalkMe materially overlap; cannot claim
+first-ever. Potential contribution is interoperable semantics/conformance,
+not a new compact UI syntax. Current sources: MCP2026-07-28, Skills/Tasks,
+A2UI0.9.1 current and1.0 candidate; Oct27 Express work already reduces UI
+inference verbosity. Report includes sources, draft contract and delivery order.
+
+Twelve static findings remain unfixed. Prioritize guide-edit previous-manifest
+path deletion, capture stop/session queue barrier, failed-save recovery and
+preservation, Coach hidden/mis-scoped conditions and locator constraint loss,
+normal CoachHub's devtools-only overlay launch, capture-event fidelity and
+guide export round-trip/performance/privacy. No fresh runtime/test/pixel proof;
+do not promote static findings into a tested exploit or universal ship claims.
+Report reviewed by both code auditors; live AI demonstration added explicitly.
+
+Next recommendation: focused correctness/preservation plan and fault tests,
+then one native record→reviewed procedure→watch/live demonstrate/follow/execute
+vertical slice. Respect existing workflow registry/doctrine and production
+process boundaries. No implicit authorization for recording host activity,
+uploading training data, contacting standards maintainers or publishing a draft.
+
+## Session 2026-10-30 — public repository setup complete
+
+User explicitly requested public publication and proper setup. Repository
+EonsofStupid/devpulselabs is now PUBLIC, API verified. Both idle self-hosted
+runner registrations (26,27) were removed first; verified total_count=0.
+Actions was restored after ea13c14 passed the pre-push gate and was pushed.
+Worktree `.worktrees/public-repository`, branch `chore/public-repository-setup`
+from main bfc8e33. Plan `docs/plans/public-repository-setup.md` there. Drafts
+308 (PC1b) and 309 (ST5b) remain independent. Public CI/docs changes are
+now committed: ea13c14 and docs correction86d12e7 pushed. Local
+1,268 tests passed (six ignored), full release and renderer smoke passed.
+Security/main protection applied and verified: scanning/push protection,
+private reporting, dependency alerts/updates, all-external fork approval,
+readonly tokens, PRs+bothgreen+resolved conversations+admins, no force/delete.
+Anonymous public access verified, zero open secret alerts at check. Existing
+9 baseline dependency alerts are covered by separate existing zip/rustls PRs
+307/306; do not conflate those with public setup. PR311 is MERGED:
+https://github.com/EonsofStupid/devpulselabs/pull/311. Initial CI did not start
+because concurrent main e3f8c8b (#310 main-only artifact uploads, one-day
+retention) conflicted. Plan amended before merge; merge494d3cd preserves that
+policy plus hosted runners/security. actionlint and independent merge review
+pass. All three local gates passed1268tests/release/renderer smoke. Exact PR
+head494d3cde36aa2bb4e4d720187d2b58e9f577346e completed hosted double-green in
+run41113590024 (Windows35m59, Linux49m41). gh pr checks --watch returned0.
+PR311 merged to main bbac4f50854114bf43dce9bf1936f0d675dc2591 at22:25:07Z.
+Public worktree now detached at exact mergedmain. Main hosted run41137993171
+completed SUCCESS (Windows47m47, Linux48m7), watch exit0. No active task
+processes remain. Logs: target/public-main-checks.log. Main upload succeeded:
+artifact13019171608,27,839,142bytes, expires2026-10-31T23:10:45Z. Downloaded to
+target/public-main-artifact-bbac4f5 and verified exactly app70,355,456bytes +
+Lottie helper1,515,520bytes. Artifact SHA256:
+72fe6ca1c6bfffcbb1f68f710dd7b812285e08165f52e577dfe2db9d62fa03ff.
+Both hosted caches verified on main via API: Windows1,968,763,253bytes,
+Linux2,446,557,026bytes, created after the successful gates.
+Local main release rebuild PASSED; log target/public-main-release.log. App
+mtime2026-10-30T22:30:27Z, size70,336,512bytes; helper1,515,520bytes exists.
+Tracked worktree clean at exactmain; original operator checkout untouched.
+Post-merge API verified public/security/protection/forkapproval/runners0 all
+correct; public visibility/runners0 rechecked at delivery. Merged PR311 body
+records final CI and artifact evidence. Public setup is complete. Separate
+next work remains dependency PRs306/307 (nine alerts still open, one critical)
+and existing chat qualification draft308 / storage309. Preserve
+license, contribution policy, estate files and all artifacts/history. No new
+provider qualification or sign-in work belongs to this public setup cut.
+
+## Session 2026-10-30 — PC1b continuation pushed; draft and qualification gaps retained
+
+User **implement** continues draft308 in `.worktrees/portable-storage-st1`,
+branch `feat/chat-native-project-resume`, base/head before this cut85df66e.
+Added active+archived listing with one-use generation/page continuations;
+named console entry `devpulse-codex-project` (explicit bin target,
+src/bin/devpulse_codex_project.rs), existing-only registry open, fixed modes,
+candidate command flags and retained lease. Public qualification remains false
+before discovery/spawn. No auth/sign-in/provider turns or new GUI controls.
+
+Important source evidence: pinned process-wrap10.0.1 std JobObject has no
+kill-on-close and its wait_on_job ignores completion identity. Backend signals
+the Windows job and boundedly reaps the direct child, then explicitly returns
+tree-cleanup-unconfirmed. CodexStandalone Drop retains a cloned profile/lease
+for launcher lifetime on error. Unix interactive spawn refuses until terminal
+foreground handoff and lifetime supervision exist. Do NOT enable this backend
+or claim whole-tree/parent-crash qualification. Earlier bounded worker draft
+was removed after source review; no worker remains. Dependency uses std and
+job-object features only. Download resolved via escalated cargo check; retain
+minimal Cargo.lock additions (process-wrap,nix and Codex edge), no unrelated
+dependency rewires. Agent's interrupted cargo-info approval was interrupted
+by root; no actual operator sign-in answer arrived.
+
+Verification: projects27 passed; earlier focused Codex68+CLI2 passed before
+the stricter cleanup-error revision. Full green attempts fixed unsafe inner
+access (now safe direct inner_mut borrow) and bin filename convention.
+Full gate PASSED:1,307 tests,0 failed,6 ignored; release and renderer smoke
+passed (`target/pc1b-standalone-green-verified.log`). Release CLI help exit0,
+qualified-launch refusal exit1, no registry created; proof in
+`target/pc1b-standalone-exe-proof.json`. Main isolated exe mtime04:14:41Z.
+Committed/pushed950eb5a76079b6444d7fa960a6b7e4ce4ab47d6b,14 files. Mandatory
+pre-push full gate PASSED (`target/pc1b-standalone-push.log`); isolated main exe
+mtime advanced to2026-10-30T04:52:38Z. Draft308 title/body updated from
+`target/pc1b-pr-standalone.md`; exact remote head verified. Tracked worktree clean.
+CI run41005311351: Linux completed SUCCESS (job123898767608). Windows cargo
+green passed tests/release/renderer smoke, but job123898767964 FAILED at
+upload-artifact because GitHub artifact storage quota is full. This is NOT
+double-green; no merge. No artifacts deleted or checks weakened. PR body records
+the blocker. Next: corrected safe process supervisor + Unix terminal ownership,
+operator-signed-in isolated real history/footprint qualification, then remaining
+native proofs; infrastructure artifact capacity must also be resolved before
+Windows CI can finish green. Pending login question remains unanswered.
+No task build/probe/GUI processes remain; exec8290 completed exit0.
+Agents history/lifetime complete; no agents editing.
+Preserve untracked Microsoft/ and provisional PC1a PNG. Primary checkout stays
+untouched. Native/standalone real qualification and isolated user sign-in remain
+pending; no merge. Current source changes/new files are all in worktree.
+
+## Session 2026-10-29 — PC1b execute; foundation built, live qualification pending
+
+User said **execute** after PC1a delivery. Authorized next PC1b scope is being
+implemented in `.worktrees/portable-storage-st1`, new branch
+`feat/chat-native-project-resume` from merged main `bfc8e33`. No overlapping PR.
+Foundation committed/pushed as `85df66e`; draft PR308 is open:
+https://github.com/EonsofStupid/devpulselabs/pull/308. Both Windows and Linux CI
+completed SUCCESS on this exact head (run40917971257); PR remains draft.
+Pre-push gate passed (`target/pc1b-push.log`). Product tracked tree clean; no
+scratch Codex processes remain. Preserve unrelated
+Microsoft/ and provisional PC1a PNG.
+Plan: worktree `docs/plans/chat-project-native-execution.md`, supplementing
+approved `chat-project-storage.md`. Report:
+`docs/research/chat-project-native-qualification.md`.
+
+Implemented: project-owned candidate profiles (immutable generations, fixed
+sessions/archive links, shared OS leases/exclusive setup), explicit candidate
+CODEX_HOME for version/status/login/runtime, exact native response schemas and
+structural contract checks, bounded correlated/paged native list+resume,
+transactional SessionLoaded, host explicit resume/refresh with preserved drafts
+and IDs. Production `native_sessions_qualified()` deliberately false. Ordinary
+start(candidate) routes through that gate; no public launch bypass. No automatic
+candidate setup, standalone launcher or supported capability published yet.
+
+Real signed Windows depot0.163 artifact copied/hashed to scratch
+`target/pc1b-qualification-20261029`. Generated exact schemas, ran isolated
+app-server probes with fresh homes, cleared env and file-auth override; no
+existing profiles/credentials read, no model turn sent. Empty thread resume
+refused no-rollout. Synthetic inject_items then list/resume/archive/unarchive
+passed; sessions-only copy to fresh profile+changedworkspace also passed.
+BUT injected items have zero returned conversational turns/items, so no genuine
+history proof. New thread_history_1.sqlite store observed; full footprint still
+under qualification. Windows request verbatim drive prefix was stripped in both
+response cwd fields; narrow adapter normalization now tested (no UNC guess).
+
+User sign-in question remains PENDING via async input: can they complete a
+provider-owned login in an isolated test profile, or continue with support
+disabled? No answer yet. Do not read/copy old auth or treat silence as approval.
+Exact Linux artifact absent locally; standalone child-tree lifecycle and live
+Windows/Linux fresh-profile/turn/standalone/unplug drills still required.
+
+Focused results: Codex60, runtime20, profile7 (real Windows links), featurehost18,
+window54 passed; tested owners clippy clean. Review fixed stale load retry queue,
+empty native history wiping saved transcript, candidate ordinary-start bypass.
+Full green first failed one redundant closure in a host test; fixed. Final
+`cargo green` PASSED:1296 tests,0 failed,6 ignored; release+renderer smoke green.
+Log `target/pc1b-green-final.log`; docs-status and diff rechecked clean afterwards.
+Next required input: operator response to the pending isolated Codex sign-in
+question. Then continue real conversation/storage qualification and standalone
+implementation from the plan. Hold support disabled
+until required real qualification. Do not claim PC1b done or merge this draft.
+Agents complete: projects owns profile foundation; runtime_archive owns Codex
+native adapter/seam; presence owns app/window/native host. No agent editing now.
+No active task build/probe processes; do not merge draft308 merely because CI is
+green. Draft body is target/pc1b-pr.md. Parent STATE/SESSION/journal updated.
+
 ## Session 2026-10-28 — PC1a delivered (#305); isolated release verified
 
 PR #305 merged as `bfc8e33dc45bd20c063506619f9fe40bc89b48a0`, after verified

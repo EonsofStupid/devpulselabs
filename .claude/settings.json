@@ -1,4 +1,18 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(git fetch *)",
+      "Bash(sh .claude/ledger/emit.sh milestone.targeted ci-artifact-quota \"scope=PR runs stop uploading the Windows exe; main keeps it 1 day \\(operator ruled 2026-10-30\\)\")",
+      "Bash(git switch *)",
+      "Bash(python -c \"import yaml,sys; d=yaml.safe_load\\(open\\('.github/workflows/green.yml',encoding='utf-8'\\)\\); s=[x for x in d['jobs']['green-windows']['steps'] if x.get\\('name'\\)=='upload the windows exe'][0]; print\\(s['if'], s['with']['retention-days']\\)\")",
+      "Bash(sh .claude/ledger/emit.sh plan.built ci-artifact-quota \"path=docs/plans/ci-exe-upload.md\")",
+      "Bash(sh .claude/ledger/emit.sh work.progress ci-artifact-quota \"step=1-2 workflow if + retention 1, runbook bullet\")",
+      "Bash(sh .claude/ledger/emit.sh work.progress ci-artifact-quota \"step=3 #310 merged on double-green \\(run 41081620853, upload skipped\\)\")",
+      "Bash(git rebase *)",
+      "Bash(awk '{p+=$4; f+=$6} END {print \"passed\", p, \"failed\", f}')",
+      "Bash(grep -n \"^pub\\\\|^fn\\\\|^const\\\\|^static\\\\|^///\\\\|^//!\" crates/roots/src/migrate.rs)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
