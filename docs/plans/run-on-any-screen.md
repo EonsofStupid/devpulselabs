@@ -243,21 +243,45 @@ goes is decided by the displays, and the teleprompter opens beside the app.
 
 ### 4.6 A clean second copy (RS2)
 
-| Shared resource | What the second copy does |
+| Shared resource | What the second copy does (as built) |
 |---|---|
-| Estate (locked) | Opens a temporary estate of its own, so everything works but nothing is kept, and shows a quiet bar: "Another DevPULSE window has this library open. This window won't remember its place." |
-| Seam port 7341 | Binds a free port, and the status shows which one. 7341 stays the first copy's. |
-| Index | Every write takes a lock shared between processes, in the same style as the chat projects' leases (`crates/chat/projects/src/disk.rs`). An index another copy is using is never quarantined: a busy or locked error waits and retries, briefly. |
-| AI stores (`accounts.db`, `provider-profiles.db`) | The same lock. |
-| Capture shortcuts | One copy owns them, decided by a lock file. The other says: "Snip shortcuts are active in the other window." |
-| Signal ledger | Segment files carry the copy's id, so two copies never write the same file. |
+| Estate (locked) | `Estate::open` now says why it failed (`OpenError::InUse` for fjall's `Locked`). The second copy opens an estate of its own in the system temp folder (not kept), and the library banner says: "Another DevPULSE window has this library open. This one works fully, but won't remember where you were, and the Snip shortcuts stay with the other window." A library reconnect keeps that state. |
+| Seam port 7341 | Binds a free port, and logs which one; 7341 stays the first copy's, so an AI using the usual port reaches the first window. The shell shows no seam port, so nothing on screen changes. |
+| Index | Every operation takes the database's turn (`dpl_roots::turn`): an exclusive lock on `index.db.lock`, waited for up to 3 s, then "busy". A busy index is never set aside as `.corrupt`. |
+| AI stores (`accounts.db`, `provider-profiles.db`) | The same turn, taken in their `connect`. |
+| Capture shortcuts | Every window installs the hook (Steps recording needs the clicks), but the chords belong to the first window to claim `devpulselabs-shortcuts.lock` in the system temp folder. When it closes, the next chord pressed in another window claims them. |
+| Signal ledger | Each segment is claimed with `create_new`, so a name another writer took moves on to the next number; the naming readers expect is kept. |
+
+### 4.6b Windows and ARM Linux (R315, RS2)
+
+- **A `green-linux-arm` lane:** `cargo green` on the hosted
+  `ubuntu-24.04-arm` runner, the same steps as `green-linux`, on every PR and
+  every `main` commit. Merges still go on the local gate (R304); a red ARM
+  lane is the next work.
+- **The show finds its display on Linux.** On Windows, winit and xcap both
+  number displays in `EnumDisplayMonitors` order. On Linux they do not: xcap
+  lists `RRGetMonitors`, winit lists CRTCs (`GetScreenResources`), or Wayland
+  outputs.
+  - So after the show window opens, the app reads where it landed: the
+    display's size from the window's `monitor_size` and scale, and its
+    position when the system reports one.
+  - If that is not the chosen display, it steps to the next winit index, and
+    so on through every display, then keeps the best match.
+  - On Windows the first index is right, so nothing moves.
+  - Two identical displays with no position reported (Wayland) cannot be
+    told apart; the app keeps the first match.
+- **Locks between copies** use the standard library's file locks
+  (`File::try_lock`), which behave the same on Windows and Linux.
 
 ### 4.7 The Providers list (RS2)
 
-- **Order:** signed in first, then installed, then the rest under **More AIs
-  (N)**, folded.
-- **Scrolling:** the list scrolls, with its height capped at the space above
-  the status bar, so it never leaves the window.
+- **Order:** signed in, signing in, signed out, unavailable; then every AI
+  not installed here under **More AIs (N)**, folded. Catalog order within
+  each.
+- **Scrolling:** the list scrolls, its height capped at the room above the
+  status bar. An `Area`'s content only gets last frame's size, so the list
+  uses `min_scrolled_height`, or it would clamp and never grow (found by a
+  scenario: the fold was clipped).
 
 ## 5. Wiring
 
@@ -288,7 +312,9 @@ goes is decided by the displays, and the teleprompter opens beside the app.
   - `crates/index` and the AI stores (lock, no quarantine while busy);
   - `crates/engine-steps` or `crates/viziwiz` (shortcut ownership);
   - `crates/ledger` (segment names);
-  - `crates/shell` (Providers list).
+  - `crates/shell` (Providers list);
+  - `.github/workflows/green.yml` (the `green-linux-arm` lane, R315);
+  - `crates/hubs/present` (the show finds its display on Linux, R315).
 - **`docs/design/architecture.md`:**
   - `dpl-hub-present → dpl-engine-capture` is a hub-to-engine edge, which is
     allowed;
@@ -361,6 +387,27 @@ goes is decided by the displays, and the teleprompter opens beside the app.
     `lessons-layout-1100`. The `lessons-layout` pair crashed before this
     milestone.
   - **Episodes:** `episodes-clone`, `episodes-edit`, `episodes-lessons`.
-- **Not proven here:** this laptop reports one display (`\\.\DISPLAY5`,
+- **Not proven here (RS1):** this laptop reports one display (`\\.\DISPLAY5`,
   2560 × 1440), and a real Run takes its whole screen. The real-display check
   is owed on the operator's setup (§6).
+
+**RS2 (2026-11-30, `feat/rs2-clean-second-copy`):**
+- **Two copies of the release exe on one scratch library:** the second
+  logged no warning and no error. It kept its own estate
+  (`devpulselabs-second-window/estate-40684`), and its seam took port 5391
+  while 7341 stayed with the first. Its window showed the banner, and the
+  first copy kept running.
+- **Unit tests:**
+  - `a_second_opener_hears_in_use` (estate);
+  - `a_taken_port_falls_back_to_a_free_one` (seam);
+  - `one_window_at_a_time` (`dpl_roots::turn`);
+  - `another_windows_turn_is_busy_never_corrupt` (index);
+  - `the_chords_belong_to_one_window_at_a_time` (steps);
+  - `two_writers_never_share_a_segment` (ledger);
+  - `the_roster_shows_this_computers_ais_first` (shell);
+  - `a_window_knows_which_display_it_landed_on` and
+    `the_show_finds_its_display_by_looking` (R315).
+- **Scenarios:** `providers-modal` passes, with the fold visible. It had
+  failed since #329, and moved to a chat-free setup. `rs-two-screens`,
+  `rs-three-screens`, `rl-make`, `rl-run` (+1100) still pass.
+- **ARM:** the `green-linux-arm` lane's first run is on this PR.

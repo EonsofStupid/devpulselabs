@@ -2,7 +2,7 @@ name: green
 
 # Public-repository CI runs only on disposable GitHub-hosted machines.
 # Estate registrations must stay removed; see docs/runbook/ci-runners.md.
-# Both platforms run the full cargo green gate; the local pre-push hook runs
+# Every lane (Windows, Linux x86_64, Linux aarch64) runs the full cargo green gate; the local pre-push hook runs
 # only formatting and clippy (R295).
 # rust-toolchain.toml pins the compiler, clippy, rustfmt and wasm target.
 
@@ -107,6 +107,41 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: green-linux-24.04
+          cache-all-crates: "true"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: cargo green (the xtask gate)
+        run: cargo green
+
+  # R315: the operator runs DevPULSE on an ARM Linux machine (GB10), so the
+  # full gate also runs on aarch64, on the hosted ubuntu-24.04-arm runner.
+  green-linux-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Same native development dependencies as nightly and the Linux bootstrap;
+      # never register or connect an estate runner from this public workflow.
+      - name: install Linux build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential cmake pkg-config ffmpeg libssl-dev \
+            libegl1-mesa-dev libgl1-mesa-dev libwayland-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libx11-dev libxcursor-dev libxrandr-dev \
+            libxi-dev libxtst-dev libxdo-dev libudev-dev libevdev-dev \
+            libasound2-dev libpipewire-0.3-dev libdbus-1-dev libgtk-3-dev \
+            libgbm-dev libxcb1-dev \
+            libpango1.0-dev libcairo2-dev libglib2.0-dev libv4l-dev \
+            clang libclang-dev llvm-dev
+          pkg-config --exists egl
+          ffmpeg -version
+      - name: activate the pinned Rust toolchain
+        run: rustc -vV
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: green-linux-arm-24.04
           cache-all-crates: "true"
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: cargo green (the xtask gate)

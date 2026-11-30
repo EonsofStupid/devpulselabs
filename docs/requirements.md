@@ -2668,3 +2668,18 @@ where Settings lives:
   window; the teleprompter stays a separate window beside the app, as today.
 - **No new Settings page.** The remembered two-screen answer is changed or
   reset where the existing work is: the Present page, and the ask links there.
+
+### R315 · 2026-11-29
+
+> this should run on windows and darm as i run it on one of my gb10
+
+Source: operator session, 2026-11-29, while RS2 was starting. "darm" is read
+as ARM: the GB10 is NVIDIA's Grace Blackwell machine, which runs Linux on
+aarch64.
+
+Note: until now only the manual nightly built for Linux aarch64
+(`nightly-linux-arm64`, build only, no tests, last run 2026-11-09). The gate
+ran on Windows and Linux x86_64. RS2 adds a `green-linux-arm` lane, so every
+PR and every `main` commit runs `cargo green` on aarch64. It also makes the
+show land on the right display on Linux, where winit and xcap number displays
+differently (see [run on any screen](plans/run-on-any-screen.md)).

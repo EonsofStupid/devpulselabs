@@ -345,8 +345,7 @@ fn flush_segment(
     let date = utc_date_today();
     let dir = root.join("events").join(format!("date={date}"));
     fs::create_dir_all(&dir).map_err(|e| format!("ledger: mkdir {}: {e}", dir.display()))?;
-    let index = next_segment_index(&dir, domain)?;
-    let path = dir.join(format!("{domain}-{index:06}.parquet"));
+    let (path, file) = claim_segment(&dir, domain)?;
 
     // Cap a single file.
     let chunk = if rows.len() > SEGMENT_MAX_ROWS {
@@ -354,8 +353,30 @@ fn flush_segment(
     } else {
         rows
     };
-    write_parquet(&path, chunk, dropped)?;
+    write_parquet(&path, file, chunk, dropped)?;
     Ok(())
+}
+
+/// Claim the next segment file for `domain`, never one another writer has
+/// (R314: two DevPULSE windows may write the same ledger). The name comes
+/// from the folder, and the file is created only if absent; a name taken
+/// meanwhile moves on to the next.
+fn claim_segment(dir: &Path, domain: &str) -> Result<(PathBuf, File), String> {
+    let mut index = next_segment_index(dir, domain)?;
+    loop {
+        let path = dir.join(format!("{domain}-{index:06}.parquet"));
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && index < u32::MAX => {
+                index += 1;
+            }
+            Err(e) => return Err(format!("ledger: create {}: {e}", path.display())),
+        }
+    }
 }
 
 fn next_segment_index(dir: &Path, domain: &str) -> Result<u32, String> {
@@ -392,7 +413,7 @@ fn arrow_schema() -> Schema {
     ])
 }
 
-fn write_parquet(path: &Path, rows: &[LedgerRow], dropped: u64) -> Result<(), String> {
+fn write_parquet(path: &Path, file: File, rows: &[LedgerRow], dropped: u64) -> Result<(), String> {
     let n = rows.len();
     let seq: Vec<u64> = rows.iter().map(|r| r.seq).collect();
     let ms: Vec<u64> = rows.iter().map(|r| r.ms).collect();
@@ -418,16 +439,17 @@ fn write_parquet(path: &Path, rows: &[LedgerRow], dropped: u64) -> Result<(), St
     )
     .map_err(|e| format!("ledger: record batch: {e}"))?;
 
-    let file = File::create(path).map_err(|e| format!("ledger: create {}: {e}", path.display()))?;
     let props = WriterProperties::builder()
         .set_compression(Compression::SNAPPY)
         .build();
     let mut writer = ArrowWriter::try_new(file, batch.schema(), Some(props))
-        .map_err(|e| format!("ledger: arrow writer: {e}"))?;
+        .map_err(|e| format!("ledger: arrow writer {}: {e}", path.display()))?;
     writer
         .write(&batch)
-        .map_err(|e| format!("ledger: write: {e}"))?;
-    writer.close().map_err(|e| format!("ledger: close: {e}"))?;
+        .map_err(|e| format!("ledger: write {}: {e}", path.display()))?;
+    writer
+        .close()
+        .map_err(|e| format!("ledger: close {}: {e}", path.display()))?;
     Ok(())
 }
 
@@ -1030,9 +1052,24 @@ mod tests {
                 class: String::new(),
             },
         ];
-        write_parquet(&path, &rows, 0).unwrap();
+        write_parquet(&path, File::create(&path).unwrap(), &rows, 0).unwrap();
         let back = read_parquet_rows(&path).unwrap();
         assert_eq!(back, rows);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// R314: two windows writing one ledger never take the same segment —
+    /// a name already taken moves on to the next.
+    #[test]
+    fn two_writers_never_share_a_segment() {
+        let dir = std::env::temp_dir().join(format!("dpl-ledger-claim-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (first, _a) = claim_segment(&dir, "shell").unwrap();
+        let (second, _b) = claim_segment(&dir, "shell").unwrap();
+        assert_ne!(first, second);
+        assert!(first.ends_with("shell-000001.parquet"));
+        assert!(second.ends_with("shell-000002.parquet"));
         let _ = fs::remove_dir_all(&dir);
     }
 

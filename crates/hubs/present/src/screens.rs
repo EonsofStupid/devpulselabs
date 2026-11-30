@@ -141,6 +141,49 @@ pub fn follow(displays: &[Display], identity: &str, here: usize) -> (usize, bool
     }
 }
 
+/// Which display a window landed on, from what the window can see of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Landing {
+    /// This display, and no other, matches.
+    On(usize),
+    /// Several displays match and nothing tells them apart.
+    Ambiguous,
+    /// No display matches what the window sees.
+    Unknown,
+}
+
+/// Which display a full-screen window is on (R315): the one whose size is
+/// the window's display size (system pixels, within 2), told apart by the
+/// window's corner when the system reports one. On Linux, winit and xcap
+/// number displays differently, so the show looks where it landed.
+pub fn landed_on(displays: &[Display], size: [f32; 2], corner: Option<[f32; 2]>) -> Landing {
+    let near = |a: f32, b: u32| (a - b as f32).abs() <= 2.0;
+    let sized: Vec<usize> = displays
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| near(size[0], d.width) && near(size[1], d.height))
+        .map(|(i, _)| i)
+        .collect();
+    match sized.as_slice() {
+        [] => Landing::Unknown,
+        [only] => Landing::On(*only),
+        several => {
+            let Some([x, y]) = corner else {
+                return Landing::Ambiguous;
+            };
+            let at: Vec<usize> = several
+                .iter()
+                .copied()
+                .filter(|&i| displays[i].contains(x + 1.0, y + 1.0))
+                .collect();
+            match at.as_slice() {
+                [one] => Landing::On(*one),
+                _ => Landing::Ambiguous,
+            }
+        }
+    }
+}
+
 /// Where the remembered answers are kept: app state, per machine (R289).
 pub fn answers_file() -> PathBuf {
     dpl_roots::userdata_root().join("present.json")
@@ -307,6 +350,29 @@ mod tests {
         forget(&file, "LAPTOP").unwrap();
         assert_eq!(remembered(&file, "LAPTOP", &two), None);
         let _ = std::fs::remove_file(&file);
+    }
+
+    /// R315: a full-screen window is on the display of its size; two of one
+    /// size are told apart by the window's corner, or not at all.
+    #[test]
+    fn a_window_knows_which_display_it_landed_on() {
+        let two = laptop_and_tv();
+        assert_eq!(landed_on(&two, [3840.0, 2160.0], None), Landing::On(1));
+        assert_eq!(
+            landed_on(&two, [1920.0, 1081.0], Some([0.0, 0.0])),
+            Landing::On(0)
+        );
+        assert_eq!(landed_on(&two, [800.0, 600.0], None), Landing::Unknown);
+        let twins = parse("Left:1920x1080@0,0*;Right:1920x1080@1920,0").unwrap();
+        assert_eq!(
+            landed_on(&twins, [1920.0, 1080.0], Some([1920.0, 0.0])),
+            Landing::On(1)
+        );
+        assert_eq!(
+            landed_on(&twins, [1920.0, 1080.0], None),
+            Landing::Ambiguous,
+            "Wayland reports no corner: twins cannot be told apart"
+        );
     }
 
     /// A show follows its display when the list reshuffles, and comes home

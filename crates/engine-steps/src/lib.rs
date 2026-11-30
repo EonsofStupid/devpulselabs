@@ -221,6 +221,60 @@ pub enum Hotkey {
 /// repaint; never do real work here (a slow global hook lags the desktop).
 pub type HotkeySink = Arc<dyn Fn(Hotkey) + Send + Sync>;
 
+/// Who owns the OS-wide capture chords on this computer (R314). Every
+/// DevPULSE window installs the hook (its Steps recording needs the clicks),
+/// but a chord belongs to ONE window: the first to claim this lock. Another
+/// window's chords are ignored while the owner runs; when the owner closes,
+/// the next chord pressed claims them.
+pub struct ShortcutClaim {
+    path: PathBuf,
+    held: Mutex<Option<std::fs::File>>,
+}
+
+impl ShortcutClaim {
+    pub fn at(path: PathBuf) -> Self {
+        Self {
+            path,
+            held: Mutex::new(None),
+        }
+    }
+
+    /// The chords are this window's — claiming them when free.
+    pub fn ours(&self) -> bool {
+        let mut held = self
+            .held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if held.is_some() {
+            return true;
+        }
+        let Ok(file) = std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(&self.path)
+        else {
+            // Cannot tell: the chords keep working rather than go dead.
+            return true;
+        };
+        match file.try_lock() {
+            Ok(()) => {
+                *held = Some(file);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+}
+
+/// This computer's claim on the capture chords, in its temp folder.
+pub fn shortcuts() -> &'static ShortcutClaim {
+    static CLAIM: OnceLock<ShortcutClaim> = OnceLock::new();
+    CLAIM
+        .get_or_init(|| ShortcutClaim::at(std::env::temp_dir().join("devpulselabs-shortcuts.lock")))
+}
+
 /// Pure chord map — unit-testable without OS events.
 fn chord_hotkey(key: rdev::Key, ctrl: bool, shift: bool) -> Option<Hotkey> {
     if !(ctrl && shift) {
@@ -431,5 +485,22 @@ mod tests {
             None,
             "off-window click rejected"
         );
+    }
+
+    /// R314: the capture chords belong to one window at a time; the other
+    /// takes them once the first lets go.
+    #[test]
+    fn the_chords_belong_to_one_window_at_a_time() {
+        let path =
+            std::env::temp_dir().join(format!("dpl-shortcuts-test-{}.lock", std::process::id()));
+        let first = super::ShortcutClaim::at(path.clone());
+        let second = super::ShortcutClaim::at(path.clone());
+        assert!(first.ours(), "the first window claims them");
+        assert!(first.ours(), "and keeps them");
+        assert!(!second.ours(), "the second window does not get them");
+        drop(first);
+        assert!(second.ours(), "free again: the next chord claims them");
+        drop(second);
+        let _ = std::fs::remove_file(&path);
     }
 }

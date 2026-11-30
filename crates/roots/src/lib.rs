@@ -15,6 +15,7 @@ mod migrate;
 mod model;
 mod setup;
 mod switch;
+pub mod turn;
 
 pub use copy::MoveProgress;
 pub use discovery::candidates_on_roots;

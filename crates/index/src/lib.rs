@@ -155,10 +155,13 @@ impl Index {
         PathBuf::from(os)
     }
 
-    /// One index operation at a time in this process (ST5b). Each opens its
-    /// own connection, and a second writer meanwhile fails "database is
-    /// locked" — which `open` used to take for corruption, setting the live
-    /// index aside while an indexing thread wrote to it.
+    /// One index operation at a time in this process (ST5b), and across
+    /// processes (R314). Each opens its own connection, and a second writer
+    /// meanwhile fails "database is locked" — which `open` used to take for
+    /// corruption, setting the live index aside while an indexing thread
+    /// wrote to it. A second DevPULSE window on the same library takes turns
+    /// through the lock file beside the index; still held after the wait,
+    /// the error says "busy", which `open` never takes for corruption.
     fn run<T>(
         &self,
         op: impl std::future::Future<Output = Result<T, String>>,
@@ -166,6 +169,7 @@ impl Index {
         let _turn = ONE_AT_A_TIME
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _window = dpl_roots::turn::take(&self.path)?;
         self.rt.block_on(op)
     }
 
@@ -1154,6 +1158,35 @@ pub fn record_for_capture(path: &Path, root: &Path, kind: &str, source: &str) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R314: while another DevPULSE window has its turn on the index, this
+    /// window waits, then hears "busy" — and the live index is never set
+    /// aside as `.corrupt` for it.
+    #[test]
+    fn another_windows_turn_is_busy_never_corrupt() {
+        let root = scratch("other-window");
+        let db = root.join("index.db");
+        let ix = Index::open(&db).unwrap();
+        ix.upsert(&Record {
+            rel_path: "inbox/kept.png".into(),
+            location: "inbox".into(),
+            kind: "image".into(),
+            name: "kept".into(),
+            ..Record::default()
+        })
+        .unwrap();
+        drop(ix);
+        let other_window = dpl_roots::turn::take(&db).unwrap();
+        let error = Index::open(&db).err().expect("busy while held");
+        assert!(error.contains("busy"), "{error}");
+        assert!(
+            !db.with_extension("db.corrupt").exists(),
+            "another window's turn is not corruption"
+        );
+        drop(other_window);
+        let ix = Index::open(&db).unwrap();
+        assert_eq!(ix.list(None, None).unwrap().len(), 1, "the row survived");
+    }
 
     #[test]
     fn pending_guide_revision_is_hidden_from_inbox_and_location_scans() {

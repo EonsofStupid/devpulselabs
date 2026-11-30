@@ -1031,6 +1031,9 @@ struct App {
     /// The estate every holder shares, kept here so a reconnect can reopen
     /// it in place (ST2b).
     estate: Option<std::sync::Arc<dpl_estate::Estate>>,
+    /// Another DevPULSE window had this library open first (R314): this
+    /// window's estate is its own and not kept, and the banner says so.
+    second_window: bool,
     /// Where the library was when the app opened, and how many times a
     /// library had opened then: a new count means it came back (ST2b).
     library_at: Option<std::path::PathBuf>,
@@ -1218,6 +1221,9 @@ impl App {
         }
         // Ring-0 estate (Fjall+Moka): durable shell route + WiredFRONT
         // lastComp for the agent seam. Open failure never kills the app.
+        // A second DevPULSE window on this library (R314) finds it held: it
+        // keeps an estate of its own, not saved, and says so.
+        let mut second_window = false;
         let estate: Option<std::sync::Arc<dpl_estate::Estate>> =
             match dpl_estate::Estate::open_guarded(
                 &dpl_roots::userdata_root().join("estate"),
@@ -1236,6 +1242,27 @@ impl App {
                         );
                     }
                     Some(std::sync::Arc::new(e))
+                }
+                Err(dpl_estate::OpenError::InUse(held)) => {
+                    second_window = true;
+                    let own = std::env::temp_dir()
+                        .join("devpulselabs-second-window")
+                        .join(format!("estate-{}", std::process::id()));
+                    let _ = std::fs::remove_dir_all(&own);
+                    match dpl_estate::Estate::open(&own) {
+                        Ok(e) => {
+                            tracing::info!(
+                                held = %held.display(),
+                                own = %own.display(),
+                                "another DevPULSE window has this library open — this window keeps its own estate, not saved"
+                            );
+                            Some(std::sync::Arc::new(e))
+                        }
+                        Err(e) => {
+                            tracing::warn!(%e, "second window's own estate failed — durable seam state disabled");
+                            None
+                        }
+                    }
                 }
                 Err(e) => {
                     tracing::warn!(%e, "estate open failed — durable seam state disabled");
@@ -1437,6 +1464,9 @@ impl App {
             shell_jobs_rx,
             shell_providers_rx,
         );
+        if second_window {
+            shell.set_library_notice(Some(dpl_shell::LibraryNotice::SecondWindow));
+        }
         shell
             .register_window_accessory(dpl_shell::status::WindowAccessory {
                 key: dpl_chat_window::WINDOW_KEY,
@@ -1564,6 +1594,7 @@ impl App {
         Self {
             shell,
             estate,
+            second_window,
             library_at: dpl_roots::library(),
             library_opened: dpl_roots::generation(),
             library_watch: None,
@@ -1730,12 +1761,21 @@ impl App {
             self.library_watch = None;
             let now = dpl_roots::library();
             if now == self.library_at {
-                if let Some(estate) = &self.estate {
-                    if let Err(error) = estate.reopen(&dpl_roots::userdata_root().join("estate")) {
-                        tracing::warn!(%error, "estate could not reopen after the library came back");
+                // A second window's estate is its own, outside the library:
+                // nothing to reopen, and it is still the second window.
+                if self.second_window {
+                    self.shell
+                        .set_library_notice(Some(dpl_shell::LibraryNotice::SecondWindow));
+                } else {
+                    if let Some(estate) = &self.estate {
+                        if let Err(error) =
+                            estate.reopen(&dpl_roots::userdata_root().join("estate"))
+                        {
+                            tracing::warn!(%error, "estate could not reopen after the library came back");
+                        }
                     }
+                    self.shell.set_library_notice(None);
                 }
-                self.shell.set_library_notice(None);
                 tracing::info!(library = %label, "library back; kept edits saving");
             } else {
                 let place = now

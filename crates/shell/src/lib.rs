@@ -164,6 +164,10 @@ impl Shell {
         }
         let roster = self.fabric.provider_roster();
         let width = 320.0;
+        // The room above the status bar, under the top bar, less the
+        // popup's own frame and heading: the list scrolls inside it (R314).
+        let top = cl::Fluid::of(ui.ctx().content_rect()).topbar_height();
+        let max_height = (status.min.y - 12.0 - top - 16.0 - 2.0 * 14.0 - 32.0).max(120.0);
         let area = egui::Area::new(egui::Id::new("dpl_providers_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(
@@ -179,7 +183,11 @@ impl Shell {
                 .inner_margin(egui::Margin::same(14))
                 .stroke(egui::Stroke::new(1.0, cl::surface::RAISED))
                 .show(ui, |ui| {
-                    providers::ProvidersPopup { providers: &roster }.show(ui)
+                    providers::ProvidersPopup {
+                        providers: &roster,
+                        max_height,
+                    }
+                    .show(ui)
                 })
                 .inner
         });
@@ -833,6 +841,9 @@ pub enum LibraryNotice {
     /// point at the old place, so the app offers Restart now (ruled
     /// 2026-10-27).
     Moved { label: String, place: String },
+    /// Another DevPULSE window already has this library open (R314: a second
+    /// copy is allowed, if it runs cleanly — and says what it is).
+    SecondWindow,
 }
 
 /// The open library, for the status bar's Library cell (ST3; ruled
@@ -1447,6 +1458,10 @@ impl Shell {
                         LibraryNotice::Moved { label, place } => format!(
                             "Your library '{label}' is back at {place}, and your work is saved there. Restart to keep working from there."
                         ),
+                        LibraryNotice::SecondWindow => "Another DevPULSE window has this library open. \
+                            This one works fully, but won't remember where you were, \
+                            and the Snip shortcuts stay with the other window."
+                            .to_owned(),
                     };
                     let line = ui.label(
                         RichText::new(&text)
