@@ -92,6 +92,7 @@ named first and the others are marked **P2**: they merge into it during
 | [`plans/control-shelf-button.md`](plans/control-shelf-button.md) | Control shelf (not yet built). |
 | [`plans/entity-inspector-scaffold.md`](plans/entity-inspector-scaffold.md) | Entity inspector (not yet built). |
 | [`design/slide-type-checklist.md`](design/slide-type-checklist.md) | Slide-type checklist (draft). **P2**. |
+| [`plans/run-on-any-screen.md`](plans/run-on-any-screen.md) | R314, proposed: Run on whatever displays the system reports (the ask, the picker, Settings › Presenting), one key and click map for both windows, and a clean second copy (RS1, RS2). |
 
 ## Chat and AI
 

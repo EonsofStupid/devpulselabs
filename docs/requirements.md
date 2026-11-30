@@ -2612,3 +2612,47 @@ Asked which "Factory" the devtools should work with:
 - **Grouping today's flat crate families:** "After code context".
 - **Now:** an honest account of what is done and what works, every PR merged
   on green, and a build the operator can run.
+
+### R314 · 2026-11-29
+
+> take a moment, why are these not working properly?  A second launch is okay to run a new instance of the application as long as its cleanly doing it.  We want to understand that this is DevPULSE labs.  There is one editing section for raw, then that gets saved and used where the second round of editing allows us to easily create visual slides for our streaming that takes advantage of my touchscreen that large and will be directly behind me running this.  If possible we want to have it understand when a second screen is connected we want to be able to launch the lesson/show where I can then interact drag and drop components that our slides present to us, have moments that will play on tap and then turn into a modal for us to interact and drill down on and have cues for context appear on taps and triggers via my keyboard via assigned keys i.e left and right arrow key and wsad will parallel the directional keys.  We will also left and right clicks move forward and backwards for the active slide event.
+
+Source: operator session, 2026-11-29, after the truth-and-build report.
+"these" are the failures and known-broken items that report listed.
+
+**Operator ruling 2026-11-29:** a second launch may run a second copy of
+the app, provided it runs cleanly. This replaces R221's "bring the existing
+one to the surface" (2026-08-05).
+
+Note: "one editing section for raw" is WiredFRONT's editor; "the second
+round of editing" is the Workbench, where slides are made. The touchscreen
+is the 75" one of R1 and R288.
+
+Asked what should come first, the screens and keys or the moments:
+
+> it should not matter just be aware of a second screen big screen should not be hard coded we should be understanding that a second monitor can be hdmi, can be wireless attached but we just want to ride off the systems hardware be smart about this thats all.  so when not available it just works off its default display.  we basically have the default behavior, if launching a lesson/show to run the script becoems available for the teleprompter, and if two screens are available UI will prompt the user launch show on second screen?  leaving the app to be available on the primary display and then if more then two it provides a UI that lets the user pick and then launch
+
+Asked what Run should do when a second screen is connected:
+
+> UI will default to ask each time with checkbox to remember my answer which will be for two screens only with a deep link under the properly grouped configuration settings to allow them to reset or change it
+
+Asked how keyboard keys should trigger stage cues:
+
+> skipp the number keys we have it just be left and right clicks to advance or can be assigned to keys where its just trigger a specific event/ui toggle but we will have that be separate where we have later a module that works with OBS that allows us to have this also help manage the stream
+
+**Operator rulings 2026-11-29:**
+- **Displays come from the system's hardware**, however they are attached
+  (HDMI, wireless); nothing names or hardcodes a "big screen".
+- **One display:** the show runs on the default display, and the script is
+  available for the teleprompter.
+- **Two displays:** the app asks whether to launch the show on the second
+  screen, and stays on the primary display itself.
+- **More than two:** the app shows a way to pick the display, then launches.
+- **The two-display ask** has a "remember my answer" checkbox (two displays
+  only). A deep link goes to grouped configuration settings, where the answer
+  is changed or reset.
+- **Stage cues advance with left and right clicks**, not number keys.
+- **Keys assigned to trigger an event or a UI toggle come later**, as a
+  separate module that works with OBS to help manage the stream.
+
+Planning artifact: [run on any screen](plans/run-on-any-screen.md).
