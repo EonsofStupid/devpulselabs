@@ -76,6 +76,10 @@ pub trait Hub {
     /// The library came back after being unplugged (ST2b): save again what
     /// a refused save kept in memory. Most hubs keep nothing.
     fn library_back(&mut self) {}
+    /// This hub's own OS windows and asks, drawn EVERY frame whatever the
+    /// route — a show running on another display must keep running while
+    /// the operator works elsewhere in the app (R314). Most hubs have none.
+    fn windows(&mut self, _ctx: &egui::Context) {}
 }
 
 /// P0-ONLY shared surface. Every hub renders through this until its real

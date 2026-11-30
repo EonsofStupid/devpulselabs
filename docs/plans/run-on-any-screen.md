@@ -127,21 +127,24 @@ window.
 
 ### 4.1 Displays, from the system
 
-- **Where the list comes from:** `dpl-engine-capture` gains `displays()`.
-  - It returns every display the system reports: id, friendly name, position,
-    size, scale, primary, and built-in.
+- **Where the list comes from:** `dpl-engine-capture`'s one display list,
+  `list_monitors()`, gains each display's position, friendly name and
+  built-in flag (built: one list, not a second function beside it).
+  - It returns every display the system reports, in the system's order, and
+    never drops one whose field fails to read (a gap would shift every index
+    after it).
   - It is read from xcap (`EnumDisplayMonitors` on Windows, XRandR on Linux,
     CoreGraphics on macOS).
   - A display shows up however it is connected (HDMI, DisplayPort, USB-C, or
     a wireless display the system extends to).
-  - The existing `list_monitors()` folds into it: one list, not two.
 - **How it is read:**
   - once when Run is pressed;
   - every 2 seconds while a show runs, so a display that disappears is
     noticed.
   - It is never read in the background when no show is starting or running.
-- **Each display's identity** for remembering is its friendly name, size and
-  position, not the system's id, which can change between plugs.
+- **Each display's identity** for remembering is its friendly name and size,
+  not the system's id, which can change between plugs, nor its position,
+  which changes when the displays are rearranged.
 
 ### 4.2 Run
 
@@ -174,12 +177,18 @@ goes is decided by the displays, and the teleprompter opens beside the app.
     the app's display, never lost off screen, with a quiet note on the
     teleprompter: "The other screen went away — the show is here now."
   - **Leaving the show** closes its window and the teleprompter's.
-- **Placing the window:**
-  - It opens at the chosen display's position, then goes full screen. On
-    Windows, borderless full screen fills the display the window is on.
-  - Positions are converted from the system's pixels to egui points with that
-    display's own scale, so mixed scales (a 4K laptop and a 1080p TV) land
-    right.
+- **Placing the window (as built):** egui-winit 0.36 puts a window full
+  screen on a display by its index (`ViewportBuilder::with_monitor`, and
+  `ViewportCommand::SetMonitor` when the index changes). winit and xcap both
+  number displays in `EnumDisplayMonitors` order on Windows, so the list's
+  index is the window's display. No position is converted, so mixed scales
+  (a 4K laptop and a 1080p TV) cannot misplace it; Swap and a display going
+  away are one index change.
+- **Every frame, whatever the route.** The app draws only the active hub, so
+  a new optional `Hub::windows(ctx)` (the `library_back` pattern) runs every
+  hub's own windows each frame. The Present hub drains Run asks, asks its
+  question, watches the displays, and draws the show and the teleprompter
+  there, so the show keeps running while the operator works elsewhere.
 
 ### 4.3 Remembering
 
@@ -190,10 +199,9 @@ goes is decided by the displays, and the teleprompter opens beside the app.
   pair of displays is asked again.
 - **Where it is changed (no Settings page, ruled 2026-11-29):** the Present
   page, above the shows, has one quiet line:
-  - "Two screens: Ask each time", with **Show on the other screen** and
-    **Show here** to remember one;
-  - or "Two screens: always <the other screen>", with **Ask each time** to
-    forget it.
+  - "With two screens: Run asks where to show it";
+  - or "With two screens: Run always shows on <name>", with **Ask each time**
+    to forget it. Remembering again is the next ask's checkbox.
   - The ask's link opens this page.
 
 ### 4.4 Keys and clicks: one map, both windows
@@ -207,24 +215,30 @@ goes is decided by the displays, and the teleprompter opens beside the app.
 | G | navigator |
 | H | hide or show the show's controls |
 | **P** | ink on or off (moved from A, which is now "back") |
-| Esc | leave ink; a second Esc asks to leave the show |
-| **Left click** on the stage | forward |
-| **Right click** on the stage | back |
+| Esc | leave ink; else close the navigator |
+| **Left click** on the stage | forward; on the left edge's "‹" zone, back (as built, see below) |
+| **Right click** on the stage | back, anywhere |
 | **Touch** (a tap on the touchscreen) | forward; the left edge goes back; swipes; a long press opens the navigator (R288, unchanged) |
 
-- **One map serves both windows.** The deck's key list is one table, read
-  once. The show window and the app window (the teleprompter) both feed it,
-  so the keys work whichever window has focus.
-- **Touch and mouse are told apart** by the frame's touch events. Only a
-  mouse gets "left anywhere forward, right back"; touch keeps R288's left
-  edge.
+- **One map serves both windows.** The deck's keys are one table
+  (`dpl_deck::KEYS`, read by `pressed_keys`). The show's window and the
+  teleprompter's both feed it, so the keys work whichever window has focus.
+  A key held with Ctrl, Alt or the command key is never a show key.
+- **The teleprompter is a remote, not a form:** no button there keeps the
+  keyboard's focus, so Space never presses a focused Next a second time.
+- **Mouse and touch share the left edge (as built).** The left edge shows a
+  "‹" back arrow; a left click there going forward would contradict what is
+  on screen, so a left click there goes back, as a tap does. Everywhere else
+  a left click goes forward, and a right click goes back anywhere.
 - **The navigator** stays on long press and G. A right click no longer opens
   it.
 
 ### 4.5 The lesson crash (RS1)
 
 - Lesson rows are identified by the lesson's folder id, not its title.
-- The 10 scenarios that point at a title are updated to the id.
+- Lesson ids are random, so the 10 scenarios that pointed at a title now
+  find the row by its role and visible name (`role = "button"`,
+  `name = "<title>"`).
 - A unit test makes two lessons with one title and builds the page.
 
 ### 4.6 A clean second copy (RS2)
@@ -248,20 +262,22 @@ goes is decided by the displays, and the teleprompter opens beside the app.
 ## 5. Wiring
 
 - **RS1:**
-  - `crates/engine-capture`: `displays()`, which replaces `list_monitors()`;
-    every caller is moved;
+  - `crates/engine-capture`: `list_monitors()` gains position, friendly
+    name and built-in, and keeps every display in order;
+  - `crates/hub`: the optional `Hub::windows(ctx)`; `crates/shell` calls it
+    for every hub each frame;
   - `crates/deck`:
-    - the one input table;
-    - input fed in from outside, for the app window;
-    - the mouse and touch split;
+    - the one key table (`KEYS`, `pressed_keys`), WASD, Esc;
+    - a right click goes back;
     - ink on P;
   - `crates/hubs/present`:
     - the show window;
     - the ask and the picker;
-    - display watching;
+    - display watching (`screens.rs`, pure and unit-tested);
     - the teleprompter keyed from its window too;
     - `present.json` and its line on the Present page;
     - deletion of the places file;
+  - `crates/app/src/main.rs`: the harness flag `--displays`;
   - `crates/hubs/workbench/src/lessons.rs`: ids;
   - the scenarios;
   - `docs/requirements.md` (R314);
@@ -294,9 +310,11 @@ goes is decided by the displays, and the teleprompter opens beside the app.
   - one display;
   - two (the ask, Remember, the link to the Present page);
   - three (the picker);
-  - keys from the app window move the show;
+  - keys from the teleprompter's window move the show;
   - a right click goes back.
-  - The show window is an immediate viewport, so it can be captured.
+  - **As found:** eframe 0.35 delivers no screenshot for any child viewport,
+    immediate or deferred, so the show's and the teleprompter's windows are
+    proven through their nodes, and the photos are of the app's window.
 - **Real runs, at real window sizes:**
   - on this laptop alone;
   - with a second display, if one is attached here;
@@ -307,17 +325,42 @@ goes is decided by the displays, and the teleprompter opens beside the app.
 
 ## 7. Risks
 
-- **Full screen on another display.** egui places by position and winit's
-  borderless full screen fills the current display. A wrong-scale position
-  could land on the wrong display; §4.2's conversion and a test pin it.
+- **Full screen on another display.** Placed by index (§4.2), not by
+  position. The index matches on Windows (both walk `EnumDisplayMonitors`);
+  on Linux and macOS, winit's and xcap's orders are not proven to match, and
+  the operator's own check is on Windows.
 - **Wireless displays** can appear a few seconds after connecting; the ask
   reads the list when Run is pressed. If one is missed, pressing Run again
   sees it.
 - **Mixed DPI between the two windows**; proven by the real-run drill.
-- **Linux and macOS:** `displays()` is cross-platform through xcap. The
+- **Linux and macOS:** `list_monitors()` is cross-platform through xcap. The
   hosted Linux lane proves it compiles and the unit tests; the platform-only
   care in CLAUDE.md applies.
 
 ## 8. Evidence
 
-(Filled as each milestone lands.)
+**RS1 (2026-11-29, `feat/present-big-screen`):**
+- **`cargo green`:** 1,500 passed, 0 failed, 6 skipped by design; the
+  release exe built, and the smoke test passed.
+- **Unit tests:**
+  - `dpl-deck`: `wasd_walks_exactly_like_the_arrows`, plus the existing key
+    and ink tests on P;
+  - `dpl-hub-present`: one, two and three displays, the answer, a lost
+    display, Swap;
+  - `screens.rs`: parsing, the app's display, the remembered answer per pair
+    and machine, and following a display;
+  - `dpl-hub-workbench`: `two_lessons_with_one_title_keep_their_own_keys`.
+- **Scenarios (EguiPilotAI, fresh scratch libraries, documented order),
+  19 of 19 pass:**
+  - **New:** `rs-two-screens` (the ask, Remember, the show's own window, an
+    arrow pressed on the script's window moving the show, a right click
+    going back, Stop, Ask each time) and `rs-three-screens` (the picker).
+  - **Run a lesson:** `rl-make`, `rl-run`, `rl-run-1100`.
+  - **Lessons:** `lessons-author`, `lessons-page`, `lessons-page-1100`,
+    `lessons-edit`, `lessons-update`, `layout-make`, `lessons-layout`,
+    `lessons-layout-1100`. The `lessons-layout` pair crashed before this
+    milestone.
+  - **Episodes:** `episodes-clone`, `episodes-edit`, `episodes-lessons`.
+- **Not proven here:** this laptop reports one display (`\\.\DISPLAY5`,
+  2560 × 1440), and a real Run takes its whole screen. The real-display check
+  is owed on the operator's setup (§6).

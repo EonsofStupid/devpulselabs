@@ -20,7 +20,8 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "root/workbench.lessons.lesson/New lesson"
+role = "button"
+name = "New lesson"
 
 [[steps]]
 kind = "wait"

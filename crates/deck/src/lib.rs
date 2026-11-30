@@ -45,6 +45,40 @@ pub fn tap_intent(x: f32, stage: Rect) -> Move {
     }
 }
 
+/// Every key the show answers, in one table (R314): the arrows and W A S D
+/// beside them, the page keys, Space, G (navigator), H (controls), P (ink)
+/// and Esc. [`DeckHost::press`] says what each does.
+pub const KEYS: [egui::Key; 15] = [
+    egui::Key::ArrowLeft,
+    egui::Key::ArrowRight,
+    egui::Key::ArrowUp,
+    egui::Key::ArrowDown,
+    egui::Key::A,
+    egui::Key::D,
+    egui::Key::W,
+    egui::Key::S,
+    egui::Key::PageUp,
+    egui::Key::PageDown,
+    egui::Key::Space,
+    egui::Key::G,
+    egui::Key::H,
+    egui::Key::P,
+    egui::Key::Escape,
+];
+
+/// The show's keys pressed this frame in the viewport `ctx` is running —
+/// the show's own window, or the presenter's, which forwards them so the
+/// keys work whichever window has focus. A key held with Ctrl, Alt or the
+/// command key is somebody else's shortcut, never a show key.
+pub fn pressed_keys(ctx: &egui::Context) -> Vec<egui::Key> {
+    ctx.input(|i| {
+        if i.modifiers.ctrl || i.modifiers.alt || i.modifiers.command {
+            return Vec::new();
+        }
+        KEYS.into_iter().filter(|k| i.key_pressed(*k)).collect()
+    })
+}
+
 /// What a drag of `delta` means: a mostly-sideways drag of at least
 /// [`SWIPE_MIN`] is a swipe — leftward to the next beat, rightward back;
 /// anything else is not a move.
@@ -200,6 +234,11 @@ impl DeckHost {
         self.pos
     }
 
+    /// The show's title, as its walk names it.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
     fn go(&mut self, pos: nav::Position) {
         if pos != self.pos {
             // Ink is per-SLIDE: a new slide clears it, a step keeps it.
@@ -246,18 +285,29 @@ impl DeckHost {
         self.go(nav::Position { index: i, step: 0 });
     }
 
-    /// The keyboard map, ported: ←/PgUp retreat a beat; →/PgDn/Space
-    /// advance; ↑/↓ jump whole slides; G navigator; H chrome. (A/annotate
-    /// is D3.) One code path — `ui()` feeds real key presses through here.
+    /// The keyboard map (R314): → D PgDn Space go to the next beat; ← A
+    /// PgUp go back one; ↓ S and ↑ W jump whole slides; G the navigator; H
+    /// the controls; P ink; Esc leaves ink, then the navigator. One code
+    /// path: the show window and the presenter's window both feed real key
+    /// presses through here ([`KEYS`], [`pressed_keys`]).
     pub fn press(&mut self, key: egui::Key) {
         match key {
-            egui::Key::ArrowLeft | egui::Key::PageUp => self.beat_prev(),
-            egui::Key::ArrowRight | egui::Key::PageDown | egui::Key::Space => self.beat_next(),
-            egui::Key::ArrowUp => self.slide_prev(),
-            egui::Key::ArrowDown => self.slide_next(),
+            egui::Key::ArrowLeft | egui::Key::A | egui::Key::PageUp => self.beat_prev(),
+            egui::Key::ArrowRight | egui::Key::D | egui::Key::PageDown | egui::Key::Space => {
+                self.beat_next()
+            }
+            egui::Key::ArrowUp | egui::Key::W => self.slide_prev(),
+            egui::Key::ArrowDown | egui::Key::S => self.slide_next(),
             egui::Key::G => self.navigator_open = !self.navigator_open,
             egui::Key::H => self.chrome_hidden = !self.chrome_hidden,
-            egui::Key::A => self.annotate_on = !self.annotate_on,
+            egui::Key::P => self.annotate_on = !self.annotate_on,
+            egui::Key::Escape => {
+                if self.annotate_on {
+                    self.annotate_on = false;
+                } else {
+                    self.navigator_open = false;
+                }
+            }
             _ => {}
         }
     }
@@ -277,24 +327,7 @@ impl DeckHost {
         let mut action = DeckAction::None;
 
         // Real input → the one key path.
-        let pressed: Vec<egui::Key> = ui.input(|i| {
-            [
-                egui::Key::ArrowLeft,
-                egui::Key::ArrowRight,
-                egui::Key::ArrowUp,
-                egui::Key::ArrowDown,
-                egui::Key::PageUp,
-                egui::Key::PageDown,
-                egui::Key::Space,
-                egui::Key::G,
-                egui::Key::H,
-                egui::Key::A,
-            ]
-            .into_iter()
-            .filter(|k| i.key_pressed(*k))
-            .collect()
-        });
-        for k in pressed {
+        for k in pressed_keys(ui.ctx()) {
             self.press(k);
         }
 
@@ -330,9 +363,10 @@ impl DeckHost {
         // The ink, above the slide and below every control.
         self.ink.paint(ui, rect);
 
-        // The stage answers touch (RL): the left [`BACK_ZONE`] goes back,
-        // everywhere else goes next; a swipe either way; a long press (or a
-        // right click) opens the navigator. Always live; the chevrons only
+        // The stage answers touch and the mouse (RL, R314): a tap or a left
+        // click goes next, except on the left [`BACK_ZONE`] (the "‹"), which
+        // goes back; a right click goes back anywhere; a swipe either way; a
+        // long press opens the navigator. Always live; the chevrons only
         // PAINT while chrome shows. Registered first, so the toolbar, rail
         // and navigator — drawn later — win their own taps.
         let zone_w = rect.width() * BACK_ZONE;
@@ -368,8 +402,10 @@ impl DeckHost {
         );
         if !self.annotate_on {
             for resp in [&lr, &rr] {
-                if resp.long_touched() || resp.secondary_clicked() {
+                if resp.long_touched() {
                     self.navigator_open = true;
+                } else if resp.secondary_clicked() {
+                    self.beat_prev();
                 } else if resp.clicked() {
                     if let Some(at) = resp.interact_pointer_pos() {
                         match tap_intent(at.x, rect) {
@@ -572,7 +608,7 @@ impl DeckHost {
         }
         self.track_button(ui, navi, "navigator", "All slides");
         let inkb = navi.translate(egui::vec2(btn + cl::space::S2, 0.0));
-        if tool_button(ui, inkb, "Ink", "deck_ink_toggle", "Draw on the slide (A)") {
+        if tool_button(ui, inkb, "Ink", "deck_ink_toggle", "Draw on the slide (P)") {
             self.annotate_on = !self.annotate_on;
         }
         self.track_button(ui, inkb, "ink.toggle", "Toggle ink");
@@ -915,6 +951,50 @@ mod tests {
         assert!(host.navigator_open);
     }
 
+    /// R314: W A S D parallel the arrows — the same walk, key for key —
+    /// and every key the show answers is in the one table.
+    #[test]
+    fn wasd_walks_exactly_like_the_arrows() {
+        let open = |tag: &str| {
+            DeckHost::open(
+                &Showing::Episode(scratch_episode(tag)),
+                Path::new("/nowhere"),
+                dpl_doc::Looks::builtin_only(),
+                0,
+            )
+            .unwrap()
+        };
+        let walk = |host: &mut DeckHost, keys: &[egui::Key]| {
+            keys.iter()
+                .map(|k| {
+                    host.press(*k);
+                    host.position()
+                })
+                .collect::<Vec<_>>()
+        };
+        use egui::Key::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, A, D, S, W};
+        let arrows = walk(
+            &mut open("arrows"),
+            &[
+                ArrowRight, ArrowRight, ArrowLeft, ArrowDown, ArrowUp, ArrowRight,
+            ],
+        );
+        let wasd = walk(&mut open("wasd"), &[D, D, A, S, W, D]);
+        assert_eq!(wasd, arrows, "W A S D are the arrows");
+        for key in [ArrowLeft, ArrowRight, ArrowUp, ArrowDown, A, D, W, S] {
+            assert!(KEYS.contains(&key), "{key:?} is in the one table");
+        }
+        // A is "back" now; ink moved to P, and Esc leaves it.
+        let mut host = open("ink-key");
+        host.press(egui::Key::P);
+        assert!(host.annotate_on);
+        host.press(egui::Key::Escape);
+        assert!(!host.annotate_on, "Esc leaves ink");
+        host.press(egui::Key::G);
+        host.press(egui::Key::Escape);
+        assert!(!host.navigator_open, "then Esc closes the navigator");
+    }
+
     /// D4: a wired deck publishes every real move on the fabric's deck
     /// domain; no-op moves publish nothing; the snapshot seam works.
     #[test]
@@ -1017,8 +1097,8 @@ mod tests {
             0,
         )
         .unwrap();
-        host.press(egui::Key::A);
-        assert!(host.annotate_on, "A toggles the ink layer");
+        host.press(egui::Key::P);
+        assert!(host.annotate_on, "P toggles the ink layer");
         host.ink.begin(egui::Pos2::new(0.2, 0.2), None);
         host.ink.extend(egui::Pos2::new(0.4, 0.4), None);
         host.ink.finish();

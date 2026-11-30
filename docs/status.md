@@ -1,6 +1,6 @@
 ---
 updated: 2026-11-29
-active_lane: truth-and-build
+active_lane: rs1-run-on-any-screen
 dirty: false
 ---
 
@@ -11,152 +11,159 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (verified 2026-11-29 on `main`'s code, `a26f96e`)
+## Now (2026-11-29)
 
-The operator asked (2026-11-29) for what is truly done and what truly works,
-every PR merged on green, and a build to run. This page answers from
-evidence collected today, not from earlier notes.
+R314 (2026-11-29) asked why things were not working, ruled that a second
+launch may run a second copy if it runs cleanly, and described the show:
+displays from the system, an ask with two, a picker with more, WASD with
+the arrows, a left click forward and a right click back. The plan
+[run on any screen](plans/run-on-any-screen.md) was approved the same day:
+RS1, then RS2.
 
-- **Nothing is waiting to merge.** No PR is open. The only branch with work
-  not on `main` was `feat/internal-build`, and it holds documents only (the
-  R312 backbone and internal-build plans, R313, and the AI context-files
-  research). It lands with this page.
-- **`main` is green on both hosted lanes** (Windows and Linux) for its last
-  six commits, through `a26f96e`.
-- **The full local gate passes:** `cargo green` (fmt, clippy, every test,
-  the structure audit, the release build, the smoke test).
-  - **Tests:** 1,490 passed, 0 failed.
-  - **Not run by the gate:** 6 tests that need live staging (pdftoppm, a
-    real browser, a live display, staged scratch roots). They are skipped by
-    design and are not counted as passing.
-- **The build to run:** `target\release\devpulselabs.exe`, rebuilt from
-  `main` once this lands. It is the customer build: none of the test hooks
-  are compiled in.
-- **On screen, with EguiPilotAI** (the debug build with test hooks, on
-  scratch libraries, one run at a time): **53 of 70 scenarios pass**.
-  - The 9 portable-library drills (`st2-*`, `st3-*`, `st5-*`) were **not
-    run**. They mount drive letters with `subst` and run exe copies staged on
-    2026-10-27 and 11-03, so they need their own staged run.
-  - The first run, on the scratch libraries kept since October, passed only
-    46. Leftover state (two lessons with one title, extra looks, changed
-    counts) broke 7 scenarios that pass on fresh libraries. The old folder
-    is kept at `target/eguipilotai-before-2026-11-29`.
+**RS1 is built** on `feat/present-big-screen`, landing as one PR:
 
-### What works today (each passed on screen today)
+- **The show has its own window.** It opens full screen on a display the
+  system reports (`list_monitors()` now carries each display's position and
+  name, in the system's order).
+  - With one display it runs there, and the script waits for Cue.
+  - With two, the app asks "Show it on the other screen?", with "Remember my
+    answer" (kept per machine and per pair, in `.userdata/present.json`).
+  - With three or more, the operator picks from the displays as they are
+    arranged.
+  - The app's window stays where it is and usable. A new optional
+    `Hub::windows` draws a hub's own windows every frame, whatever the route.
+- **The Present page** says what is showing and where, with Show or Hide the
+  script, Swap screens and Stop the show. It also holds the remembered
+  answer, with "Ask each time" to forget it (no Settings page, as ruled).
+- **Keys and clicks:**
+  - W, A, S and D are the arrows;
+  - ink moved from A to P;
+  - Esc leaves ink, then the navigator;
+  - a right click goes back, and a left click goes forward (except on the left
+    edge's "‹", which goes back, as a tap does);
+  - the keys work from the teleprompter's window too.
+- **If the show's display goes away** mid-show, the show comes home to the
+  app's display, and the script says so.
+- **The lesson crash is fixed:** lesson rows are keyed by the lesson's id,
+  not its title.
 
-| Area | Passing scenarios |
-|---|---|
-| **Workbench: authoring and looks** | `author-start-from-layout`, `layout-make` (+1100), `line-looks` (+1100), `linked-looks` (+1100), `own-looks`, `picture-looks` (+1100), `editor-look-by-reference`, `workbench-component-contract` (+1100), `workbench-library`, `workbench-studio`, `workbench-experiments`, `jobs-board` |
-| **Lessons and Run** | `lessons-author`, `lessons-edit`, `lessons-page` (+1100), `lessons-update`, `rl-make` (+1100) |
-| **Episodes** | `episodes-clone` (+1100), `episodes-edit`, `episodes-lessons` |
-| **Chat** | `chat-general-tabs-composer`, `chat-more-ais-catalog`, `chat-provider-catalog`, `chat-provider-rows`, `chat-provider-tab`, `chat-providers-carousel`, `chat-local-histories`, `chat-new`, `chat-peer-window`, `chat-enter-sends`, `chat-command-strip`, `chat-brainstorm`, `chat-rooms-library`, `chat-imagine-panel`, `chat-content-spine`, `chat-steam-social`, `chat-assist-toggle`, `chat-assist-enables`, `chat-assist-persists`, `chat-grok-signed-out-readiness` |
-| **Coach, ViziWiz, WiredFRONT, seam** | `coach-dynamic-triggers`, `coach-touchpoint`, `viziwiz-multi-viewport`, `wiredfront-workflows`, `estate-seam-wire` |
+**Evidence (RS1):**
+- **Unit tests:**
+  - the key map, with WASD matching the arrows;
+  - one, two and three displays;
+  - a remembered answer belonging to its pair and machine;
+  - a show following its display or coming home;
+  - two lessons with one title.
+- **On screen** (EguiPilotAI, fresh scratch libraries, each chain in its
+  documented order): 19 of 19 pass, including the two that crashed on
+  2026-11-29.
+  - **New:** `rs-two-screens` (the ask, Remember, the show on the other
+    screen, an arrow pressed on the script's window moving the show, a right
+    click going back, Stop, Ask each time) and `rs-three-screens` (the
+    picker).
+  - **Run a lesson:** `rl-make`, `rl-run` (+1100).
+  - **Lessons:** `lessons-author`, `-page` (+1100), `-edit`, `-update`,
+    `-layout` (+1100), `layout-make`.
+  - **Episodes:** `episodes-clone`, `-edit`, `-lessons`.
+- **The full gate:** `cargo green` (see the PR).
+- **Not proven here:** this laptop has one display, and a real Run would
+  take its whole screen. The real-display check is owed on the operator's
+  setup.
 
-**What only Codex can do:** hold a conversation. Every other AI is
-detected, shown and signed-in-checked, but cannot chat yet (A2b, CW2, AH2).
+## Known broken (rechecked 2026-11-29 unless marked)
 
-### What does not pass today, and why
-
-| Scenario | Why it fails | Kind |
-|---|---|---|
-| `lessons-layout` (+1100), `rl-run` (+1100) | **The debug app crashes on the Lessons page when two lessons share a title.** Each lesson row is identified by its title (`crates/hubs/workbench/src/lessons.rs:586`), and two "New lesson" rows collide: `duplicate EguiPilotAI id root/workbench.lessons.lesson/New lesson`. A scenario pair (`rl-make` and `rl-make-1100`) shares one scratch library and makes two of them. The release build does not crash, because the check is not compiled in, but the dev run (`cargo xtask dev`) is a debug build. | **product defect** |
-| `own-looks-1100`, `look-spread` (+1100) | A scenario and its 1100 twin share one scratch library, so the second sees the first's look (`locator matched 2 nodes`), and the "changes 1 other slide" count depends on run order. | test setup |
-| `episodes-move` (+1100) | Expects an old episode `ep1` to be staged in its scratch library; a fresh library has none. | test setup |
-| `shell-navigation` | Hovers the Workbench rail expecting the old flyout; the rail now unfolds a house's pages when it is opened. | stale scenario |
-| `chat-grok-persisted-ready`, `chat-codex-persisted-ready`, `providers-popup` | Expect Grok to be signed in. On this computer it is not (`grok models`: "You are not authenticated"). | this computer's sign-in |
-| `providers-modal` | Expects Claude in the status-bar providers list; it is not shown there. Not yet determined whether the scenario predates AH1a's roster or the list lost it. | undetermined |
-| `chat-grok-device-authorization` | The staged sign-in card's code (`chat.provider.authorization-code/grok`) is not found. Not yet determined whether the card changed in KB/C2b. | undetermined |
-| `platform-sees-providers`, `providers-control` | The screenshot step never returns (`capture-response-timeout`), twice in a row. | undetermined |
-
-## Known broken (rechecked in code 2026-11-29 unless marked)
-
-1. **The debug app crashes on two lessons with one title** (above). New
-   2026-11-29.
-2. **Scenarios are not hermetic.** Scratch libraries under
-   `target/eguipilotai/` live forever, twins share one, and two fixtures
-   need hand-staged files (`ls2a`'s old drafts, `episodes-move`'s `ep1`).
-   New 2026-11-29.
-3. **Rescan sees only the top of `content/inbox`** (`scan_inbox`,
-   `crates/index/src/lib.rs:465`): captures, renders and imports elsewhere
-   are hidden. Still true.
-4. **The library is about 15 parallel systems**, and four folder walkers
-   disagree. Not rechecked; no L pass has landed.
-5. **`promote_asset` could delete a shipped backdrop**
-   (`crates/composer/src/import.rs:282`; reached only from a test). Still
-   true.
-6. **The editor status bar is too short** (`status_h = 58.0`,
-   `crates/composer/src/lib.rs:3577`). Still true.
-7. **A failing Lottie renderer is reopened every frame.** No code addresses
-   it. Still true.
-8. **`content/artifacts.db.corrupt`** (2026-07-24) is unexplained. Never
-   delete it.
-9. **The release zip ships without the tool depot** (the nightly only says
-   to stage it). Still true.
-10. **Codex is not smooth** (verified 2026-10-20): the depot's Codex lacks
-    `codex-resources/` and `codex-path/`, unmapped notifications become
-    UNKNOWN cards, and native resume (`thread/list`, `thread/resume`) is
-    written but switched off.
-11. **Lists and data cards paint only their words** (agenda, features,
-    timeline, split, compare, stats, code, infographics) until R311 M2–M5.
-12. **A second launch opens a second, half-broken window.** There is no
-    single-instance code. Still true.
-13. **No engine shows its startup** (R276). Still true.
-14. **Analytics can write but not query** (no DataFusion). Still true.
-15. **The UI still states the old split**: "Raw material, never app
+1. **A second copy collides silently** (R314 allows a second copy if clean;
+   RS2 is next). Reproduced with two release exes on one scratch library:
+   - the estate is locked (`FjallError: Locked`), so the second copy opens
+     on the default page and remembers nothing;
+   - port 7341 is taken, so the seam is off;
+   - both copies hook the capture shortcuts;
+   - nothing coordinates the index between processes, and an unexpected
+     error renames the live index to `.db.corrupt`
+     (`crates/index/src/lib.rs:96-101`). That may explain
+     `content/artifacts.db.corrupt` (#7); not proven.
+2. **The Providers list runs off the window** (RS2). Since #329 it lists the
+   whole catalog, about 40 rows. It grows upward with no scroll, so the AIs
+   this computer has are off screen. This also fails `providers-modal`.
+3. **A cold first launch can sit blank for about 25 seconds** before the AI
+   sign-in checks finish. Seen in the release exe's log on 2026-11-29
+   (seam up at :44, AI checks logged at :09). A first-run scenario timed out
+   waiting for it. New; the cause is not confirmed.
+4. **Scenarios are not hermetic.** Chains share scratch libraries under
+   `target/eguipilotai/`. They pass in their documented order on fresh
+   libraries, and fail when run alphabetically over old state.
+5. **EguiPilotAI cannot photograph a child window.** eframe delivers no
+   screenshot for an immediate or a deferred viewport. So the chat provider
+   scenarios that capture the main window while the chat window is open
+   fail (`platform-sees-providers`, `providers-control`). The show's and the
+   script's windows are proven through their nodes.
+6. **Rescan sees only the top of `content/inbox`** (`scan_inbox`,
+   `crates/index/src/lib.rs:465`).
+7. **`content/artifacts.db.corrupt`** (2026-07-24). Never delete it; see #1.
+8. **The library is about 15 parallel systems**, and four folder walkers
+   disagree. Not rechecked.
+9. **`promote_asset` could delete a shipped backdrop**
+   (`crates/composer/src/import.rs:282`; reached only from a test).
+10. **The editor status bar is too short** (`status_h = 58.0`,
+    `crates/composer/src/lib.rs:3577`).
+11. **A failing Lottie renderer is reopened every frame.**
+12. **The release zip ships without the tool depot.**
+13. **Codex is not smooth** (verified 2026-10-20): the depot's Codex lacks
+    `codex-resources/` and `codex-path/`; unmapped notifications become
+    UNKNOWN cards; native resume is written but off.
+14. **Lists and data cards paint only their words** until R311 M2–M5.
+15. **No engine shows its startup** (R276).
+16. **Analytics can write but not query** (no DataFusion).
+17. **The UI still states the old split**: "Raw material, never app
     ingredients" and "ADR-010 is this hub's law"
-    (`crates/hubs/wiredfront/src/lib.rs:42`, `:1518`). Still true.
-16. **`cargo green` never builds the devtools feature.** It compiled today
-    when built by hand, but the gate does not prove it.
-17. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest` have no
-    reader or writer, and `dpl-engine-ae` has no dependent. Still true.
-18. **Chat:**
-    - pressing Log in before a project exists reaches "choose a project
-      first";
-    - Attach in the + menu says it is not connected yet;
-    - Grok's crate still re-exports its runtime from its root.
+    (`crates/hubs/wiredfront/src/lib.rs:42`, `:1518`).
+18. **`cargo green` never builds the devtools feature.**
+19. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest`;
+    `dpl-engine-ae` has no dependent.
+20. **Chat** (not rechecked): Log in before a project exists reaches "choose
+    a project first"; Attach says it is not connected; Grok's crate
+    re-exports its runtime from its root; the staged Grok sign-in card does
+    not draw (`chat-grok-device-authorization`).
 
-    Not rechecked today.
-
-**Fixed since it was listed:** "Link in place silently copies" (old #2).
-Since ST5b an outside file is linked through a Location, never copied or
-symlinked (`crates/composer/src/import.rs:198-206`).
+**Fixed:**
+- the debug app crashing on two lessons with one title (RS1);
+- right click opening the navigator instead of going back (RS1);
+- the arrow keys doing nothing while the teleprompter's window had focus
+  (RS1).
 
 ## Plans waiting on the operator
 
 | Plan | State |
 |---|---|
-| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Ruled first; BE0 waits on the operator (unpacking Postgres was stopped by a permission check). No code. |
-| [Internal build](plans/internal-build.md), R312, R313 | Order ruled 2026-11-27: IB1, then code context. The devtools family (§3.7) is "Not yet" (2026-11-29); grouping the flat crate families comes after code context. No code. |
+| [Run on any screen](plans/run-on-any-screen.md), R314 | Approved 2026-11-29. RS1 built (this PR). RS2 next. |
+| Moments, R314 | Not written yet: a tap plays a moment that opens into a modal to drill into; cues on the stage, advanced by left and right clicks; drag and drop on the live stage (LS4c's interactive components running in the show). Keys assigned to events come later, with an OBS module (ruled). |
+| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Ruled first; BE0 waits on the operator. No code. |
+| [Internal build](plans/internal-build.md), R312, R313 | Order ruled 2026-11-27: IB1, then code context. The devtools family is "Not yet". No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
-| [Move and organize](plans/organize-code-and-data.md), R311 | M1, M6, M7 landed. M2–M5 (components on the one renderer) and M8 (the operator's library move) are open. |
-| [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed (#313). RA1b onward open. |
-| [Portable storage](plans/portable-storage.md) | ST1–ST3 and ST5 done; ST4's folders exist (M6, M7). |
+| [Move and organize](plans/organize-code-and-data.md), R311 | M1, M6, M7 landed. M2–M5 and M8 open. |
+| [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
+| [Portable storage](plans/portable-storage.md) | ST1–ST3 and ST5 done. |
 
 **Owed on the operator's own setup:**
-- the library move: open the exe, choose **Bring in my existing library…**,
-  then **Move it**;
-- Run a lesson on the big screen;
+- Run on the 75" with the laptop beside it: the ask, Remember, Swap,
+  unplugging mid-show, the keys from the laptop, both clicks;
+- the library move (**Bring in my existing library…**, then **Move it**);
 - Codex's four click checks (CW1).
 
-## Next, in order (proposed)
+## Next, in order
 
-1. **Make the scenarios tell the truth**, one PR:
-   - lesson rows keyed by the lesson's id, not its title, so two lessons
-     with one name never crash the dev run;
-   - every scenario on its own fresh scratch library, with its seed files
-     created by the scenario;
-   - the stale and undetermined scenarios above fixed or retired, each with
-     its reason;
-   - `cargo green` builds the devtools feature.
-
-   Then all 70 should pass, and the 9 portable drills get a staged run.
-2. The operator's next ruling among the plans above.
+1. **RS2:** a clean second copy (its own estate and port, a safely shared
+   index, the shortcuts left to the first copy, a plain notice) and the
+   Providers list that fits the window.
+2. **Moments:** the plan, for the operator's approval.
+3. **Scenarios that tell the truth:** hermetic libraries, and the chat
+   captures (#4, #5).
 
 ## Hazards outside this repo
 
 - **Public CI uses hosted runners.** Never reconnect a self-hosted runner to
-  public PR workflows. Since R304, merges do not wait for the hosted checks,
-  and `main`'s run is read afterwards.
+  public PR workflows. Since R304 merges do not wait for the hosted checks;
+  when the operator says "on green", wait for them.
 - **`D:\localdev\platform_devpulse`'s `cargo xtask run-dev`** kills every
   `xtask.exe` at startup. A `cargo green` that dies silently with exit 1 was
   killed by it: check its `run-dev.log`, then re-run.

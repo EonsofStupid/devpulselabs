@@ -1,18 +1,22 @@
-//! Present — the show machine's front door (D2), the presenter (D4), and
-//! RUN mode (RL, ruled 2026-10-25).
+//! Present — the show machine's front door (D2), the presenter (D4), RUN
+//! mode (RL, ruled 2026-10-25), and the show on any screen (R314).
 //!
-//! SHOWS lists the episodes; tapping **Run** opens the DeckHost. A lesson
-//! or an episode can also be run from the Workbench: its Run buttons
-//! publish `DeckCommand::Run` and this hub drains it. Run mode is locked
-//! (nothing editable, the pinned cards): the slides go full-bleed and OS
-//! full screen, and the PRESENTER opens at once in its own window — the
-//! teleprompter: the active cue, its note, the beat list, up next, a timer
-//! — with big Next / Back, tap-to-jump, and Swap screens. The presenter
-//! drives the deck through this hub; the deck publishes `DeckEvent::Beat`
-//! on every real move and the presenter follows it. Where the two windows
-//! sit is remembered per machine (R289: the app attunes to the machine it
-//! is on). Leaving the show (toolbar Home / home dot) hands everything
-//! back.
+//! SHOWS lists the episodes; tapping one runs it. A lesson or an episode
+//! can also be run from the Workbench: its Run buttons publish
+//! `DeckCommand::Run` and this hub drains it, every frame, whatever the
+//! route ([`Hub::windows`]). Run mode is locked (nothing editable, the
+//! pinned cards). The show gets its OWN window, full screen on a display
+//! the system reports ([`screens`]): with one display it runs there; with
+//! two the app asks "show it on the other screen?" (with "Remember my
+//! answer", kept per machine and pair); with more the operator picks. The
+//! app's window stays where it is and usable. The PRESENTER — the
+//! teleprompter: the active cue, its note, the beat list, up next, a timer,
+//! with big Next / Back, tap-to-jump, and Swap screens — is its own window
+//! beside the app, and opens at once when the show is on another display.
+//! It drives the deck through this hub, and the show's keys work from it
+//! too; the deck publishes `DeckEvent::Beat` on every real move and the
+//! presenter follows it. Leaving the show (toolbar Home / home dot, or
+//! Stop on the Present page) closes both windows.
 
 use dpl_coldlight::{self as cl, Tone};
 use dpl_doc::episode::Showing;
@@ -23,6 +27,8 @@ use dpl_hub::{Hub, HubId, HubSpec, Route, SubId, SubRoute};
 use egui::RichText;
 use egui_pilot_ai::{ContextPilotExt, NodeMetadata, PilotId, PilotKey, UiPilotExt};
 use std::path::{Path, PathBuf};
+
+mod screens;
 
 pub const HUB: HubId = HubId("present");
 pub const SHOWS: SubId = SubId("shows");
@@ -86,6 +92,8 @@ struct Presenter {
     index: usize,
     step: usize,
     started: std::time::Instant,
+    /// Said once, plainly: the show's display went away and it came home.
+    notice: Option<String>,
 }
 
 impl Presenter {
@@ -112,6 +120,7 @@ impl Presenter {
             index: 0,
             step: 0,
             started: std::time::Instant::now(),
+            notice: None,
         })
     }
 
@@ -153,6 +162,12 @@ impl Presenter {
     /// Returns what the presenter asked of the show this frame.
     fn ui(&mut self, ui: &mut egui::Ui) -> Option<PresenterAct> {
         self.drain();
+        // A remote, not a form: no button keeps the keyboard's focus here,
+        // so Space and the arrows always go to the show (and never press a
+        // focused Next a second time).
+        if let Some(focused) = ui.ctx().memory(|m| m.focused()) {
+            ui.ctx().memory_mut(|m| m.surrender_focus(focused));
+        }
         // Its own solid ground — the OS window has no panel under it, and
         // the harness's panel mode sits over the show.
         ui.painter()
@@ -187,6 +202,9 @@ impl Presenter {
                 );
             });
         });
+        if let Some(notice) = &self.notice {
+            ui.label(RichText::new(notice.as_str()).color(Tone::Amber.color()));
+        }
         ui.add_space(cl::space::S2);
 
         // Driving the show from here (RL): Back, Next, and the screens.
@@ -202,7 +220,7 @@ impl Presenter {
                     ui,
                     "swap",
                     "Swap screens",
-                    "Put the slides on this screen and these notes on the other",
+                    "Move the slides to the next screen",
                 ) {
                     act = Some(PresenterAct::Swap);
                 }
@@ -311,15 +329,7 @@ impl Presenter {
     }
 }
 
-/// Where the two windows of a run sit on one machine: the slides window's
-/// top-left, and the presenter's top-left and size, in screen points.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Places {
-    slides: egui::Pos2,
-    presenter: egui::Rect,
-}
-
-/// This machine's name — the key its window places are kept under, so a
+/// This machine's name — the key its remembered answer is kept under, so a
 /// portable app opened on another machine never borrows this one's screens.
 fn machine() -> String {
     std::env::var("COMPUTERNAME")
@@ -327,59 +337,51 @@ fn machine() -> String {
         .unwrap_or_else(|_| "this-machine".into())
 }
 
-/// Where the window places are kept: app state, keyed by machine.
-fn places_file() -> PathBuf {
-    dpl_roots::userdata_root().join("present-screens.json")
+/// The show's own window, once its display is decided (R314).
+#[derive(Debug, Clone, PartialEq)]
+struct ShowPlace {
+    /// Its display's place in the system's list (`with_monitor`).
+    index: usize,
+    /// Who that display is, so a reshuffled list still finds it.
+    identity: String,
 }
 
-/// This machine's remembered places, if any.
-fn load_places(file: &Path, machine: &str) -> Option<Places> {
-    let all: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
-    let here = all.get(machine)?;
-    let num = |v: &serde_json::Value, i: usize| v.get(i)?.as_f64().map(|f| f as f32);
-    let s = here.get("slides")?;
-    let p = here.get("presenter")?;
-    Some(Places {
-        slides: egui::pos2(num(s, 0)?, num(s, 1)?),
-        presenter: egui::Rect::from_min_size(
-            egui::pos2(num(p, 0)?, num(p, 1)?),
-            egui::vec2(num(p, 2)?, num(p, 3)?),
-        ),
-    })
+/// A question waiting on the operator, over the app's window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Asking {
+    /// Two displays: show it on the other one?
+    Two {
+        here: usize,
+        other: usize,
+        remember: bool,
+    },
+    /// Three or more: which one? `chosen` is the tile picked so far.
+    Pick { here: usize, chosen: usize },
 }
 
-/// Keep this machine's places, leaving every other machine's as it was.
-fn save_places(file: &Path, machine: &str, places: Places) -> Result<(), String> {
-    let mut all: serde_json::Value = std::fs::read_to_string(file)
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .filter(serde_json::Value::is_object)
-        .unwrap_or_else(|| serde_json::json!({}));
-    let r = places.presenter;
-    all[machine] = serde_json::json!({
-        "slides": [places.slides.x, places.slides.y],
-        "presenter": [r.min.x, r.min.y, r.width(), r.height()],
-    });
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+impl Asking {
+    fn here(self) -> usize {
+        match self {
+            Self::Two { here, .. } | Self::Pick { here, .. } => here,
+        }
     }
-    std::fs::write(
-        file,
-        serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())
 }
 
-/// What a run asked of the OS windows, applied on the next frame (the hub
-/// needs the frame's context to send viewport commands).
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Windows {
-    /// Go full screen, at the remembered slides place when there is one.
-    Enter,
-    /// Leave full screen and go back to where the window was.
-    Leave,
-    /// Swap the slides and the presenter between their screens.
+/// What the operator answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Answer {
+    /// Show it on this display.
+    On(usize),
+    /// Not now: the run stops.
+    Cancel,
+}
+
+/// What the "Now showing" card asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NowAct {
+    Script,
     Swap,
+    Stop,
 }
 
 pub struct PresentHub {
@@ -393,17 +395,26 @@ pub struct PresentHub {
     /// Harness only: render the presenter surface in the MAIN viewport
     /// (the screenshot harness captures only that window).
     presenter_panel: bool,
+    /// Where the presenter's window opens: beside the app's, once per run.
+    presenter_at: Option<egui::Pos2>,
     /// The last open failure, shown honestly on the picker.
     error: Option<String>,
-    /// A window change waiting for the next frame's context.
-    windows: Option<Windows>,
-    /// Where the main window was before the run took it full screen.
-    before_run: Option<egui::Pos2>,
-    /// The two windows' places as last seen this run.
-    seen_slides: Option<egui::Rect>,
-    seen_presenter: Option<egui::Rect>,
-    /// This machine's remembered places, read once when a run starts.
-    places: Option<Places>,
+    /// A run that waits for this frame's displays to decide where it goes.
+    deciding: bool,
+    asking: Option<Asking>,
+    /// The show's own window — every real run has one.
+    show: Option<ShowPlace>,
+    /// The harness's show (`--present`, `--run-lesson`): drawn in the app's
+    /// window, full-bleed, at the window's real size.
+    inline: bool,
+    /// The displays as last read, and when (the frame clock, seconds).
+    displays: Vec<screens::Display>,
+    displays_read: f64,
+    /// Harness only (`--displays`): this list stands in for the system's,
+    /// and the show opens as an ordinary window, never the whole screen.
+    injected: Option<Vec<screens::Display>>,
+    /// The remembered two-screen answer's display name, read once.
+    kept_name: Option<Option<String>>,
 }
 
 impl PresentHub {
@@ -416,18 +427,29 @@ impl PresentHub {
             showing: None,
             presenter: None,
             presenter_panel: false,
+            presenter_at: None,
             error: None,
-            windows: None,
-            before_run: None,
-            seen_slides: None,
-            seen_presenter: None,
-            places: None,
+            deciding: false,
+            asking: None,
+            show: None,
+            inline: false,
+            displays: Vec::new(),
+            displays_read: f64::NEG_INFINITY,
+            injected: None,
+            kept_name: None,
         }
     }
 
+    /// Harness only (`--displays`): stand a display list in for the
+    /// system's, so scenarios prove one, two and three displays on any
+    /// machine (`screens::parse` reads the words).
+    pub fn inject_displays(&mut self, spec: &str) -> Result<(), String> {
+        self.injected = Some(screens::parse(spec)?);
+        Ok(())
+    }
+
     /// Run a lesson by its id (the `--run-lesson` harness path), from its
-    /// first card, without taking the screen over (shots keep their real
-    /// window size).
+    /// first card, in the app's window (shots keep their real window size).
     pub fn run_lesson(&mut self, id: &str) {
         self.run(Showing::Lesson(id.to_owned()), 0, false);
     }
@@ -485,26 +507,28 @@ impl PresentHub {
         }
     }
 
-    /// RUN (RL): open `showing` at card `start`, full-bleed. With
-    /// `take_screen`, the slides also go OS full screen and the presenter
-    /// opens in its own window at once (Q3, "script on laptop"); the
-    /// harness paths leave the window as it is.
+    /// RUN (RL): open `showing` at card `start`. With `take_screen` (every
+    /// real Run), the displays decide where the show's own window goes
+    /// (R314); the harness paths draw it in the app's window instead.
     fn run(&mut self, showing: Showing, start: usize, take_screen: bool) {
         let root = dpl_roots::content_root();
         let looks = dpl_doc::Looks::load(&root);
         match dpl_deck::DeckHost::open(&showing, &root, looks, start) {
             Ok(mut host) => {
                 host.wire_fabric(self.fabric.clone());
+                let was_inline = self.inline;
                 self.deck = Some(host);
                 self.showing = Some(showing);
                 self.presenter = None;
+                self.presenter_at = None;
                 self.error = None;
-                self.fabric
-                    .publish_shell(ShellEvent::FullBleedRequest(true));
-                if take_screen {
-                    self.places = load_places(&places_file(), &machine());
-                    self.windows = Some(Windows::Enter);
-                    self.toggle_presenter();
+                self.show = None;
+                self.asking = None;
+                self.deciding = take_screen;
+                self.inline = !take_screen;
+                if self.inline != was_inline {
+                    self.fabric
+                        .publish_shell(ShellEvent::FullBleedRequest(self.inline));
                 }
             }
             Err(e) => self.error = Some(e),
@@ -512,26 +536,18 @@ impl PresentHub {
     }
 
     fn close_deck(&mut self) {
-        // Keep where the windows were, for the next run on this machine.
-        if let (Some(slides), Some(presenter)) = (self.seen_slides, self.seen_presenter) {
-            let places = Places {
-                slides: slides.min,
-                presenter,
-            };
-            if let Err(e) = dpl_roots::writable(&places_file())
-                .and_then(|file| save_places(&file, &machine(), places))
-            {
-                self.error = Some(format!("could not remember the screens: {e}"));
-            }
-        }
-        if self.before_run.is_some() {
-            self.windows = Some(Windows::Leave);
+        if self.inline {
+            self.fabric
+                .publish_shell(ShellEvent::FullBleedRequest(false));
         }
         self.deck = None;
         self.presenter = None;
+        self.presenter_at = None;
         self.showing = None;
-        self.fabric
-            .publish_shell(ShellEvent::FullBleedRequest(false));
+        self.show = None;
+        self.asking = None;
+        self.deciding = false;
+        self.inline = false;
     }
 
     /// Run asks from other hubs: the latest one wins.
@@ -549,36 +565,137 @@ impl PresentHub {
         }
     }
 
-    /// Apply a waiting window change with this frame's context.
-    fn apply_windows(&mut self, ctx: &egui::Context) {
-        let Some(change) = self.windows.take() else {
+    /// Read the displays: the system's, or the harness's stand-ins.
+    fn read_displays(&mut self, now: f64) {
+        self.displays = match &self.injected {
+            Some(list) => list.clone(),
+            None => screens::system(),
+        };
+        self.displays_read = now;
+    }
+
+    /// The display the app's own window is on: the one holding the
+    /// window's centre, in the system's pixels.
+    fn here(&self, ctx: &egui::Context) -> usize {
+        let centre = ctx.input(|i| {
+            let viewport = i.viewport();
+            viewport.outer_rect.map(|rect| {
+                rect.center().to_vec2() * viewport.native_pixels_per_point.unwrap_or(1.0)
+            })
+        });
+        match centre {
+            Some(c) => screens::display_at(&self.displays, c.x, c.y),
+            None => screens::display_at(&self.displays, f32::NAN, f32::NAN),
+        }
+    }
+
+    /// Where a real run goes (R314), decided with this frame's displays.
+    fn decide(&mut self, ctx: &egui::Context) {
+        self.read_displays(ctx.input(|i| i.time));
+        let here = self.here(ctx);
+        self.settle(here);
+    }
+
+    /// One display: the show runs on it. Two: ask, unless an answer is
+    /// remembered for exactly this pair. Three or more: the operator picks.
+    fn settle(&mut self, here: usize) {
+        self.deciding = false;
+        let kept = screens::remembered(&screens::answers_file(), &machine(), &self.displays);
+        match screens::decide(&self.displays, here, kept.as_deref()) {
+            screens::Decision::Show(index) => self.open_show_on(index, here),
+            screens::Decision::Ask { here, other } => {
+                self.asking = Some(Asking::Two {
+                    here,
+                    other,
+                    remember: false,
+                });
+            }
+            screens::Decision::Pick { here } => {
+                let chosen = (here + 1) % self.displays.len().max(1);
+                self.asking = Some(Asking::Pick { here, chosen });
+            }
+        }
+    }
+
+    /// Give the show its own window on display `index`. On another display
+    /// than the app's, the script opens at once beside the app (R288
+    /// "script on laptop"); on the app's own display it waits for the
+    /// show's Cue, so it never covers the slides.
+    fn open_show_on(&mut self, index: usize, here: usize) {
+        let identity = self
+            .displays
+            .get(index)
+            .map(screens::Display::identity)
+            .unwrap_or_default();
+        self.show = Some(ShowPlace { index, identity });
+        if index != here && self.presenter.is_none() {
+            self.toggle_presenter();
+        }
+    }
+
+    /// The operator answered the question over the app.
+    fn answer(&mut self, answer: Answer) {
+        let Some(asking) = self.asking.take() else {
             return;
         };
-        let here = ctx.input(|i| i.viewport().outer_rect);
-        match change {
-            Windows::Enter => {
-                self.before_run = here.map(|r| r.min);
-                if let Some(places) = self.places {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(places.slides));
+        match answer {
+            Answer::Cancel => self.close_deck(),
+            Answer::On(index) => {
+                if let Asking::Two { remember: true, .. } = asking {
+                    if let Some(chosen) = self.displays.get(index).cloned() {
+                        let kept = dpl_roots::writable(&screens::answers_file()).and_then(|file| {
+                            screens::remember(&file, &machine(), &self.displays, &chosen)
+                        });
+                        if let Err(e) = kept {
+                            self.error = Some(format!("could not remember the answer: {e}"));
+                        }
+                        self.kept_name = None;
+                    }
                 }
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+                self.open_show_on(index, asking.here());
             }
-            Windows::Leave => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-                if let Some(at) = self.before_run.take() {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(at));
-                }
+        }
+    }
+
+    /// While a show has its own window: every 2 s, read the displays again.
+    /// The show follows its display through a reshuffle, and comes home to
+    /// the app's display — never lost off screen — when its display goes.
+    fn watch_displays(&mut self, ctx: &egui::Context) {
+        let now = ctx.input(|i| i.time);
+        if self.show.is_none() || self.injected.is_some() || now - self.displays_read < 2.0 {
+            return;
+        }
+        self.read_displays(now);
+        let here = self.here(ctx);
+        self.follow(here);
+    }
+
+    fn follow(&mut self, here: usize) {
+        let Some(show) = self.show.as_mut() else {
+            return;
+        };
+        let (index, came_home) = screens::follow(&self.displays, &show.identity, here);
+        show.index = index;
+        if came_home {
+            show.identity = self
+                .displays
+                .get(index)
+                .map(screens::Display::identity)
+                .unwrap_or_default();
+            if let Some(p) = self.presenter.as_mut() {
+                p.notice = Some("The other screen went away — the show is here now.".into());
             }
-            Windows::Swap => {
-                if let (Some(slides), Some(presenter)) = (here, self.seen_presenter) {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(presenter.min));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
-                    ctx.send_viewport_cmd_to(
-                        presenter_viewport(),
-                        egui::ViewportCommand::OuterPosition(slides.min),
-                    );
-                }
+        }
+    }
+
+    /// Swap: the show moves on to the next display (the other one, with two).
+    fn swap(&mut self) {
+        let count = self.displays.len();
+        if let Some(show) = self.show.as_mut() {
+            if count >= 2 {
+                let index = (show.index + 1) % count;
+                show.index = index;
+                show.identity = self.displays[index].identity();
             }
         }
     }
@@ -589,7 +706,7 @@ impl PresentHub {
             return;
         };
         match act {
-            PresenterAct::Swap => self.windows = Some(Windows::Swap),
+            PresenterAct::Swap => self.swap(),
             other => {
                 if let Some(deck) = self.deck.as_mut() {
                     match other {
@@ -601,6 +718,372 @@ impl PresentHub {
                 }
             }
         }
+    }
+
+    /// The question over the app (R314): two displays ask "show it on the
+    /// other screen?" with "Remember my answer"; three or more show the
+    /// displays as they are arranged, to pick one.
+    fn ask_ui(&mut self, ctx: &egui::Context) {
+        let Some(mut asking) = self.asking else {
+            return;
+        };
+        let mut answer = None;
+        let mut open_page = false;
+        let displays = &self.displays;
+        let modal = egui::Modal::new(egui::Id::new("dpl_present_screens")).show(ctx, |ui| {
+            ui.set_width(480.0);
+            match &mut asking {
+                Asking::Two {
+                    here,
+                    other,
+                    remember,
+                } => {
+                    ui.label(
+                        RichText::new("TWO SCREENS")
+                            .small()
+                            .color(SPEC.tone.color()),
+                    );
+                    ui.label(
+                        RichText::new("Show it on the other screen?")
+                            .heading()
+                            .color(cl::ink::STRONG),
+                    );
+                    ui.label(
+                        RichText::new("The app stays here, and the script opens beside it.")
+                            .color(cl::ink::MUTED),
+                    );
+                    ui.add_space(cl::space::S3);
+                    let there = displays.get(*other).map(screens::Display::label);
+                    let there = there.unwrap_or_else(|| "the other screen".into());
+                    if ask_button(
+                        ui,
+                        "other",
+                        &format!("Show on {there}"),
+                        "Put the slides full screen on that screen",
+                    ) {
+                        answer = Some(Answer::On(*other));
+                    }
+                    ui.add_space(cl::space::S2);
+                    let mine = displays.get(*here).map(|d| d.name.clone());
+                    let mine = mine.unwrap_or_else(|| "this screen".into());
+                    if ask_button(
+                        ui,
+                        "here",
+                        &format!("Show here ({mine})"),
+                        "Put the slides full screen on this screen",
+                    ) {
+                        answer = Some(Answer::On(*here));
+                    }
+                    ui.add_space(cl::space::S3);
+                    let check = ui.checkbox(remember, "Remember my answer");
+                    let mut node = NodeMetadata::new(
+                        PilotId::new("present.ask").child(&PilotKey::new("remember")),
+                        egui_pilot_ai::protocol::Role::Checkbox,
+                        "Remember my answer",
+                    )
+                    .value(if *remember { "on" } else { "off" })
+                    .checked(*remember);
+                    // A tick is a tap: the harness taps it like the operator.
+                    node.actions
+                        .push(egui_pilot_ai::protocol::ActionKind::Click);
+                    ui.pilot_track(&check, node);
+                    cl::tip(
+                        check,
+                        "Next time these two screens are connected, skip this question",
+                    );
+                    let link = ui.link(
+                        RichText::new("You can change this on the Present page")
+                            .small()
+                            .color(cl::ink::SUBTLE),
+                    );
+                    ui.pilot_track(
+                        &link,
+                        NodeMetadata::new(
+                            PilotId::new("present.ask").child(&PilotKey::new("change")),
+                            egui_pilot_ai::protocol::Role::Link,
+                            "Change this on the Present page",
+                        ),
+                    );
+                    if cl::tip(link, "Open the Present page, where the answer is kept").clicked() {
+                        open_page = true;
+                    }
+                }
+                Asking::Pick { here, chosen } => {
+                    ui.label(
+                        RichText::new(format!("{} SCREENS", displays.len()))
+                            .small()
+                            .color(SPEC.tone.color()),
+                    );
+                    ui.label(
+                        RichText::new("Which screen should show it?")
+                            .heading()
+                            .color(cl::ink::STRONG),
+                    );
+                    ui.label(
+                        RichText::new("Tap one. The app stays where it is.").color(cl::ink::MUTED),
+                    );
+                    ui.add_space(cl::space::S3);
+                    if let Some(picked) = arrangement(ui, displays, *here, *chosen) {
+                        *chosen = picked;
+                    }
+                    ui.add_space(cl::space::S3);
+                    let name = displays.get(*chosen).map(|d| d.name.clone());
+                    let name = name.unwrap_or_else(|| "that screen".into());
+                    if ask_button(
+                        ui,
+                        "go",
+                        &format!("Show on {name}"),
+                        "Put the slides full screen on the screen you picked",
+                    ) {
+                        answer = Some(Answer::On(*chosen));
+                    }
+                }
+            }
+            ui.add_space(cl::space::S2);
+            if ask_button(ui, "cancel", "Not now", "Do not run the show") {
+                answer = Some(Answer::Cancel);
+            }
+        });
+        if answer.is_none() && modal.should_close() {
+            answer = Some(Answer::Cancel);
+        }
+        self.asking = Some(asking);
+        if open_page {
+            self.fabric.publish_shell(ShellEvent::NavigateRequest {
+                route: Route {
+                    hub: HUB,
+                    sub: SHOWS,
+                },
+            });
+        }
+        if let Some(answer) = answer {
+            self.answer(answer);
+        }
+    }
+
+    /// The show's own window: full screen on its display (R314), or, for
+    /// harness stand-in displays, an ordinary window at a real size.
+    fn show_window(&mut self, ctx: &egui::Context) {
+        let (Some(place), Some(deck)) = (self.show.as_ref(), self.deck.as_mut()) else {
+            return;
+        };
+        let builder = egui::ViewportBuilder::default().with_title("DevPULSE Show");
+        let builder = if self.injected.is_some() {
+            builder.with_inner_size([960.0, 540.0])
+        } else {
+            builder.with_monitor(place.index).with_fullscreen(true)
+        };
+        let mut action = dpl_deck::DeckAction::None;
+        let mut close = false;
+        // Registered with the pilot as `present.show`, so a scenario can
+        // see the show open, press its keys, and capture it.
+        ctx.pilot_show_viewport_immediate(
+            egui_pilot_ai::protocol::PilotViewportKey::new("present.show"),
+            show_viewport(),
+            builder,
+            |ui, _class| {
+                action = deck.ui(ui);
+                close = ui.ctx().input(|i| i.viewport().close_requested());
+            },
+        );
+        close |= ctx.pilot_take_viewport_close_request(show_viewport());
+        match action {
+            dpl_deck::DeckAction::Exit => close = true,
+            dpl_deck::DeckAction::TogglePresenter => self.toggle_presenter(),
+            dpl_deck::DeckAction::None => {}
+        }
+        if close {
+            self.close_deck();
+        }
+    }
+
+    /// The teleprompter's own window, beside the app's (ruled 2026-11-29:
+    /// "Keep a separate window"). The show's keys work from here too: they
+    /// are forwarded to the deck, so the laptop drives the big screen.
+    fn presenter_window(&mut self, ctx: &egui::Context) {
+        if self.presenter_panel || self.deck.is_none() {
+            return;
+        }
+        let Some(p) = self.presenter.as_mut() else {
+            return;
+        };
+        if self.presenter_at.is_none() {
+            self.presenter_at = ctx
+                .input(|i| i.viewport().outer_rect)
+                .map(|rect| rect.min + egui::vec2(48.0, 64.0));
+        }
+        let mut builder = egui::ViewportBuilder::default()
+            .with_title("DevPULSE Presenter")
+            .with_inner_size([560.0, 720.0]);
+        if let Some(at) = self.presenter_at {
+            builder = builder.with_position(at);
+        }
+        let mut close = false;
+        let mut act = None;
+        let mut keys = Vec::new();
+        // Registered with the pilot as `present.presenter`, so a scenario
+        // can see it open and tell it from the show.
+        ctx.pilot_show_viewport_immediate(
+            egui_pilot_ai::protocol::PilotViewportKey::new("present.presenter"),
+            presenter_viewport(),
+            builder,
+            |ui, _class| {
+                act = p.ui(ui);
+                keys = dpl_deck::pressed_keys(ui.ctx());
+                close = ui.ctx().input(|i| i.viewport().close_requested());
+            },
+        );
+        close |= ctx.pilot_take_viewport_close_request(presenter_viewport());
+        if close {
+            self.presenter = None;
+        }
+        if let Some(deck) = self.deck.as_mut() {
+            for key in keys {
+                deck.press(key);
+            }
+        }
+        self.apply(act);
+    }
+
+    /// While a show runs in its own window: what is on, where, and the
+    /// controls — the app stays usable around it (R314).
+    fn now_showing(&mut self, ui: &mut egui::Ui) {
+        if self.deck.is_none() {
+            return;
+        }
+        let Some(place) = self.show.clone() else {
+            ui.label(
+                RichText::new("Choosing a screen for the show…")
+                    .small()
+                    .color(cl::ink::SUBTLE),
+            );
+            ui.add_space(cl::space::S2);
+            return;
+        };
+        let title = self
+            .deck
+            .as_ref()
+            .map(|deck| deck.title().to_owned())
+            .unwrap_or_default();
+        let where_ = self
+            .displays
+            .get(place.index)
+            .map(screens::Display::label)
+            .unwrap_or_else(|| "this screen".into());
+        let script_open = self.presenter.is_some();
+        let can_swap = self.displays.len() >= 2;
+        let mut act = None;
+        cl::card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width().min(560.0));
+            ui.label(
+                RichText::new("NOW SHOWING")
+                    .small()
+                    .color(SPEC.tone.color()),
+            );
+            ui.label(RichText::new(&title).strong().color(cl::ink::STRONG));
+            ui.label(
+                RichText::new(format!("on {where_}"))
+                    .small()
+                    .color(cl::ink::MUTED),
+            );
+            ui.add_space(cl::space::S2);
+            ui.horizontal_wrapped(|ui| {
+                let (label, tip) = if script_open {
+                    ("Hide the script", "Close the teleprompter window")
+                } else {
+                    ("Show the script", "Open the teleprompter beside the app")
+                };
+                if now_button(ui, "script", label, tip) {
+                    act = Some(NowAct::Script);
+                }
+                if can_swap
+                    && now_button(
+                        ui,
+                        "swap",
+                        "Swap screens",
+                        "Move the slides to the next screen",
+                    )
+                {
+                    act = Some(NowAct::Swap);
+                }
+                if now_button(ui, "stop", "Stop the show", "Close the show's window") {
+                    act = Some(NowAct::Stop);
+                }
+            });
+        });
+        ui.add_space(cl::space::S3);
+        match act {
+            Some(NowAct::Script) => self.toggle_presenter(),
+            Some(NowAct::Swap) => self.swap(),
+            Some(NowAct::Stop) => self.close_deck(),
+            None => {}
+        }
+    }
+
+    /// The remembered two-screen answer, kept here (R314, ruled 2026-11-29:
+    /// no Settings page; the question links here).
+    fn screens_line(&mut self, ui: &mut egui::Ui) {
+        let kept = self
+            .kept_name
+            .get_or_insert_with(|| screens::remembered_name(&screens::answers_file(), &machine()))
+            .clone();
+        let mut forget = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new("With two screens:")
+                    .small()
+                    .color(cl::ink::SUBTLE),
+            );
+            match &kept {
+                Some(name) => {
+                    ui.label(
+                        RichText::new(format!("Run always shows on {name}"))
+                            .small()
+                            .color(cl::ink::BASE),
+                    );
+                    let resp = ui.small_button("Ask each time");
+                    ui.pilot_track(
+                        &resp,
+                        NodeMetadata::new(
+                            PilotId::new("present.screens").child(&PilotKey::new("forget")),
+                            egui_pilot_ai::protocol::Role::Button,
+                            "Ask each time",
+                        ),
+                    );
+                    if cl::tip(resp, "Forget the remembered screen; Run asks again").clicked() {
+                        forget = true;
+                    }
+                }
+                None => {
+                    let resp = ui.label(
+                        RichText::new("Run asks where to show it")
+                            .small()
+                            .color(cl::ink::BASE),
+                    );
+                    ui.pilot_track(
+                        &resp,
+                        NodeMetadata::new(
+                            PilotId::new("present.screens").child(&PilotKey::new("asks")),
+                            egui_pilot_ai::protocol::Role::Label,
+                            "Run asks where to show it",
+                        ),
+                    );
+                    cl::tip(
+                        resp,
+                        "Tick \"Remember my answer\" when Run asks, to stop asking",
+                    );
+                }
+            }
+        });
+        if forget {
+            let done = dpl_roots::writable(&screens::answers_file())
+                .and_then(|file| screens::forget(&file, &machine()));
+            if let Err(e) = done {
+                self.error = Some(format!("could not forget the answer: {e}"));
+            }
+            self.kept_name = None;
+        }
+        ui.add_space(cl::space::S2);
     }
 
     fn picker(&mut self, ui: &mut egui::Ui) {
@@ -661,7 +1144,16 @@ impl PresentHub {
                             );
                         });
                     });
-                    if resp.response.interact(egui::Sense::click()).clicked() {
+                    let resp = resp.response.interact(egui::Sense::click());
+                    ui.pilot_track(
+                        &resp,
+                        NodeMetadata::new(
+                            PilotId::new("present.shows").child(&PilotKey::new(&entry.id)),
+                            egui_pilot_ai::protocol::Role::Button,
+                            title.clone(),
+                        ),
+                    );
+                    if cl::tip(resp, "Run this show").clicked() {
                         open = Some(entry.dir.clone());
                     }
                     ui.add_space(cl::space::S2);
@@ -673,9 +1165,133 @@ impl PresentHub {
     }
 }
 
+/// A full-width button in the question over the app: touch-sized, a
+/// tooltip in plain words, a pilot id under `present.ask`.
+fn ask_button(ui: &mut egui::Ui, key: &str, label: &str, tip: &str) -> bool {
+    // The answer offered first (the other screen; the picked one) wears the
+    // hub's tone, so the default reads at a glance.
+    let primary = key == "other" || key == "go";
+    let words = RichText::new(label).size(16.0).strong();
+    let button = if primary {
+        egui::Button::new(words.color(SPEC.tone.color()))
+            .stroke(egui::Stroke::new(1.5, SPEC.tone.color()))
+    } else {
+        egui::Button::new(words)
+    };
+    let resp = ui.add_sized([ui.available_width(), 44.0], button);
+    ui.pilot_track(
+        &resp,
+        NodeMetadata::new(
+            PilotId::new("present.ask").child(&PilotKey::new(key)),
+            egui_pilot_ai::protocol::Role::Button,
+            label,
+        ),
+    );
+    cl::tip(resp, tip).clicked()
+}
+
+/// A button on the "Now showing" card, under `present.now`.
+fn now_button(ui: &mut egui::Ui, key: &str, label: &str, tip: &str) -> bool {
+    let resp =
+        ui.add(egui::Button::new(RichText::new(label).strong()).min_size(egui::vec2(0.0, 36.0)));
+    ui.pilot_track(
+        &resp,
+        NodeMetadata::new(
+            PilotId::new("present.now").child(&PilotKey::new(key)),
+            egui_pilot_ai::protocol::Role::Button,
+            label,
+        ),
+    );
+    cl::tip(resp, tip).clicked()
+}
+
+/// The displays drawn the way the system arranges them, in proportion, to
+/// tap one (three or more, R314). Returns the tile tapped this frame.
+fn arrangement(
+    ui: &mut egui::Ui,
+    displays: &[screens::Display],
+    here: usize,
+    chosen: usize,
+) -> Option<usize> {
+    let (area, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), 200.0),
+        egui::Sense::hover(),
+    );
+    let left = displays.iter().map(|d| d.x).min().unwrap_or(0) as f32;
+    let top = displays.iter().map(|d| d.y).min().unwrap_or(0) as f32;
+    let right = displays
+        .iter()
+        .map(|d| d.x + d.width as i32)
+        .max()
+        .unwrap_or(1) as f32;
+    let bottom = displays
+        .iter()
+        .map(|d| d.y + d.height as i32)
+        .max()
+        .unwrap_or(1) as f32;
+    let scale =
+        (area.width() / (right - left).max(1.0)).min(area.height() / (bottom - top).max(1.0));
+    let used = egui::vec2((right - left) * scale, (bottom - top) * scale);
+    let origin = area.center() - used / 2.0;
+    let mut picked = None;
+    for (i, d) in displays.iter().enumerate() {
+        let tile = egui::Rect::from_min_size(
+            origin + egui::vec2((d.x as f32 - left) * scale, (d.y as f32 - top) * scale),
+            egui::vec2(d.width as f32 * scale, d.height as f32 * scale),
+        )
+        .shrink(3.0);
+        let resp = ui.interact(tile, ui.id().with(("display", i)), egui::Sense::click());
+        let lit = i == chosen;
+        let painter = ui.painter();
+        painter.rect_filled(tile, 6.0, cl::surface::RAISED);
+        painter.rect_stroke(
+            tile,
+            6.0,
+            egui::Stroke::new(
+                if lit { 2.0 } else { 1.0 },
+                if lit {
+                    SPEC.tone.color()
+                } else {
+                    cl::ink::SUBTLE
+                },
+            ),
+            egui::StrokeKind::Inside,
+        );
+        let mut words = format!("{}\n{} × {}", d.name, d.width, d.height);
+        if i == here {
+            words.push_str("\nThis screen");
+        }
+        painter.text(
+            tile.center(),
+            egui::Align2::CENTER_CENTER,
+            words,
+            egui::FontId::proportional(12.0),
+            if lit { cl::ink::STRONG } else { cl::ink::BASE },
+        );
+        ui.pilot_track(
+            &resp,
+            NodeMetadata::new(
+                PilotId::new("present.pick").child(&PilotKey::new(format!("display/{i}"))),
+                egui_pilot_ai::protocol::Role::Button,
+                d.label(),
+            )
+            .value(if lit { "chosen" } else { "" }),
+        );
+        if cl::tip(resp, "Show it on this screen").clicked() {
+            picked = Some(i);
+        }
+    }
+    picked
+}
+
 /// The presenter's own OS window.
 fn presenter_viewport() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("dpl_presenter")
+}
+
+/// The show's own OS window (R314).
+fn show_viewport() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("dpl_show")
 }
 
 impl Hub for PresentHub {
@@ -683,13 +1299,23 @@ impl Hub for PresentHub {
         &SPEC
     }
 
+    /// Every frame, whatever the route: a Run asked from anywhere, the
+    /// question over the app, the show's own window and the teleprompter's.
+    fn windows(&mut self, ctx: &egui::Context) {
+        self.drain_commands();
+        if self.deciding {
+            self.decide(ctx);
+        }
+        self.ask_ui(ctx);
+        self.watch_displays(ctx);
+        self.show_window(ctx);
+        self.presenter_window(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, route: Route) {
         let _ = route; // one subroute — SHOWS is the whole hub.
-        self.drain_commands();
-        let ctx = ui.ctx().clone();
-        self.apply_windows(&ctx);
-        // Harness panel mode (D4 proofs): the presenter surface owns the
-        // main well — the same pixels the second viewport would carry.
+                       // Harness panel mode (D4 proofs): the presenter surface owns the
+                       // main well — the same pixels its own window would carry.
         if self.presenter_panel {
             if let Some(p) = self.presenter.as_mut() {
                 let act = p.ui(ui);
@@ -697,55 +1323,19 @@ impl Hub for PresentHub {
                 return;
             }
         }
-        if self.deck.is_some() {
-            self.seen_slides = ctx.input(|i| i.viewport().outer_rect);
-            let action = self.deck.as_mut().map(|deck| deck.ui(ui));
-            match action {
-                Some(dpl_deck::DeckAction::Exit) => {
-                    self.close_deck();
-                    return;
+        // The harness's show, in this window at its real size.
+        if self.inline {
+            if let Some(deck) = self.deck.as_mut() {
+                match deck.ui(ui) {
+                    dpl_deck::DeckAction::Exit => self.close_deck(),
+                    dpl_deck::DeckAction::TogglePresenter => self.toggle_presenter(),
+                    dpl_deck::DeckAction::None => {}
                 }
-                Some(dpl_deck::DeckAction::TogglePresenter) => self.toggle_presenter(),
-                _ => {}
+                return;
             }
-            // The presenter rides in its own OS window while the show
-            // runs on the big screen — where it sat last time on this
-            // machine, else a tall window beside it.
-            if let Some(p) = self.presenter.as_mut() {
-                let mut builder = egui::ViewportBuilder::default()
-                    .with_title("DevPULSE Presenter")
-                    .with_inner_size([560.0, 720.0]);
-                if let Some(places) = self.places {
-                    builder = builder
-                        .with_position(places.presenter.min)
-                        .with_inner_size(places.presenter.size());
-                }
-                let mut close = false;
-                let mut act = None;
-                let mut seen = None;
-                // Registered with the pilot as `present.presenter`, so a
-                // scenario can see it open and tell it from the show.
-                ctx.pilot_show_viewport_immediate(
-                    egui_pilot_ai::protocol::PilotViewportKey::new("present.presenter"),
-                    presenter_viewport(),
-                    builder,
-                    |ui, _class| {
-                        act = p.ui(ui);
-                        close = ui.ctx().input(|i| i.viewport().close_requested());
-                        seen = ui.ctx().input(|i| i.viewport().outer_rect);
-                    },
-                );
-                close |= ctx.pilot_take_viewport_close_request(presenter_viewport());
-                if seen.is_some() {
-                    self.seen_presenter = seen;
-                }
-                if close {
-                    self.presenter = None;
-                }
-                self.apply(act);
-            }
-            return;
         }
+        self.now_showing(ui);
+        self.screens_line(ui);
         self.picker(ui);
     }
 }
@@ -875,12 +1465,19 @@ mod tests {
         let p = hub.presenter.as_mut().unwrap();
         p.drain();
         assert_eq!((p.index, p.step), (1, 0), "the presenter follows");
+        // Swap moves the show on to the other display.
+        hub.inject_displays("Laptop:1920x1080@0,0*;TV:3840x2160@1920,0")
+            .unwrap();
+        hub.read_displays(0.0);
+        hub.open_show_on(1, 0);
         hub.apply(Some(PresenterAct::Swap));
-        assert_eq!(hub.windows, Some(Windows::Swap));
+        assert_eq!(hub.show.as_ref().unwrap().index, 0);
+        hub.apply(Some(PresenterAct::Swap));
+        assert_eq!(hub.show.as_ref().unwrap().index, 1);
     }
 
     /// A run asked from another hub opens here, at the card it names, and
-    /// takes the screen with the presenter open.
+    /// waits for the frame's displays to decide where it goes (R314).
     #[test]
     fn a_run_ask_from_another_hub_opens_the_show() {
         let dir = scratch("ask");
@@ -892,32 +1489,90 @@ mod tests {
         });
         hub.drain_commands();
         assert_eq!(hub.deck.as_ref().unwrap().position().index, 2);
-        assert!(hub.presenter.is_some(), "the presenter opens at once");
-        assert_eq!(hub.windows, Some(Windows::Enter));
+        assert!(hub.deciding, "the displays decide where it goes");
+        assert!(!hub.inline, "a real run gets its own window");
+        assert!(
+            hub.presenter.is_none(),
+            "nothing opens before the screen is known"
+        );
     }
 
-    /// Window places are kept per machine (R289 "attune"): saving one
-    /// machine's leaves another's as it was, and an unknown machine has
-    /// none.
+    /// R314 on one display: the show runs there, and the script waits for
+    /// Cue rather than covering the slides.
     #[test]
-    fn window_places_are_kept_per_machine() {
-        let file = std::env::temp_dir()
-            .join("dpl-present-tests")
-            .join(format!("places-{}.json", std::process::id()));
-        let _ = std::fs::remove_file(&file);
-        let a = Places {
-            slides: egui::pos2(1920.0, 0.0),
-            presenter: egui::Rect::from_min_size(egui::pos2(40.0, 60.0), egui::vec2(560.0, 720.0)),
-        };
-        let b = Places {
-            slides: egui::pos2(0.0, 0.0),
-            presenter: egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(500.0, 600.0)),
-        };
-        save_places(&file, "LAPTOP", a).unwrap();
-        save_places(&file, "STUDIO", b).unwrap();
-        assert_eq!(load_places(&file, "LAPTOP"), Some(a));
-        assert_eq!(load_places(&file, "STUDIO"), Some(b));
-        assert_eq!(load_places(&file, "ELSEWHERE"), None);
-        let _ = std::fs::remove_file(&file);
+    fn one_display_runs_the_show_there() {
+        let mut hub = PresentHub::new(Fabric::new());
+        hub.inject_displays("Laptop:1920x1080@0,0*").unwrap();
+        hub.run(Showing::Episode(scratch("one")), 0, true);
+        hub.read_displays(0.0);
+        hub.settle(0);
+        assert_eq!(hub.asking, None, "one display never asks");
+        assert_eq!(hub.show.as_ref().unwrap().index, 0);
+        assert!(hub.presenter.is_none(), "the script waits for Cue");
+    }
+
+    /// R314 on two displays: the app asks, offering the other screen
+    /// first; showing there opens the script beside the app; "Not now"
+    /// stops the run.
+    #[test]
+    fn two_displays_ask_and_the_answer_places_the_show() {
+        let mut hub = PresentHub::new(Fabric::new());
+        hub.inject_displays("Laptop:1920x1080@0,0*;Studio TV:3840x2160@1920,0")
+            .unwrap();
+        hub.run(Showing::Episode(scratch("two")), 0, true);
+        hub.read_displays(0.0);
+        hub.settle(0);
+        assert_eq!(
+            hub.asking,
+            Some(Asking::Two {
+                here: 0,
+                other: 1,
+                remember: false
+            })
+        );
+        assert!(hub.show.is_none(), "nothing shows until the answer");
+        hub.answer(Answer::On(1));
+        assert_eq!(hub.asking, None);
+        assert_eq!(hub.show.as_ref().unwrap().index, 1);
+        assert!(hub.presenter.is_some(), "the script opens beside the app");
+
+        hub.run(Showing::Episode(scratch("two-cancel")), 0, true);
+        hub.settle(0);
+        hub.answer(Answer::Cancel);
+        assert!(hub.deck.is_none(), "Not now stops the run");
+        assert!(hub.show.is_none());
+    }
+
+    /// R314 on three or more: the operator picks, starting from a display
+    /// other than the app's.
+    #[test]
+    fn three_displays_let_the_operator_pick() {
+        let mut hub = PresentHub::new(Fabric::new());
+        hub.inject_displays("A:1920x1080@0,0*;B:1920x1080@1920,0;C:1280x720@3840,0")
+            .unwrap();
+        hub.run(Showing::Episode(scratch("three")), 0, true);
+        hub.read_displays(0.0);
+        hub.settle(0);
+        assert_eq!(hub.asking, Some(Asking::Pick { here: 0, chosen: 1 }));
+        hub.answer(Answer::On(2));
+        assert_eq!(hub.show.as_ref().unwrap().index, 2);
+    }
+
+    /// The show's display goes away mid-show: the show comes home to the
+    /// app's display, and the script says so once.
+    #[test]
+    fn a_lost_display_brings_the_show_home() {
+        let mut hub = PresentHub::new(Fabric::new());
+        hub.inject_displays("Laptop:1920x1080@0,0*;Studio TV:3840x2160@1920,0")
+            .unwrap();
+        hub.run(Showing::Episode(scratch("lost")), 0, true);
+        hub.read_displays(0.0);
+        hub.settle(0);
+        hub.answer(Answer::On(1));
+        hub.inject_displays("Laptop:1920x1080@0,0*").unwrap();
+        hub.read_displays(1.0);
+        hub.follow(0);
+        assert_eq!(hub.show.as_ref().unwrap().index, 0);
+        assert!(hub.presenter.as_ref().unwrap().notice.is_some());
     }
 }
