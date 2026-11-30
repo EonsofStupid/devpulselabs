@@ -2602,3 +2602,13 @@ Asked to approve the code-context plan (internal build §3.8):
   them.
 - **Plan:** not yet approved. It is re-planned as the first tool of one
   devtools family (internal build §3.7).
+
+Asked which "Factory" the devtools should work with:
+
+> i should of waited to use that word right now I need to see what is truly done what truly works and have a true build I can run once all of the PRs are properly merged on green
+
+**Operator rulings 2026-11-29:**
+- **The devtools family (internal build §3.7):** "Not yet".
+- **Grouping today's flat crate families:** "After code context".
+- **Now:** an honest account of what is done and what works, every PR merged
+  on green, and a build the operator can run.
