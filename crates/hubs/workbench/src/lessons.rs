@@ -65,6 +65,14 @@ struct Listed {
     broken: Option<String>,
 }
 
+/// A lesson row's key: its folder's name, which is the lesson's id. Titles
+/// are free text and may repeat; ids never do.
+fn lesson_key(dir: &Path) -> String {
+    dir.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| dir.display().to_string())
+}
+
 /// One use, ready to draw.
 struct Card {
     key: String,
@@ -580,11 +588,13 @@ impl Lessons {
                         })
                         .response
                         .interact(egui::Sense::click());
+                    // Identified by the lesson's folder (its id), never its
+                    // title: two lessons may share a name (R314).
                     ui.pilot_track(
                         &resp,
                         NodeMetadata::new(
                             PilotId::new("workbench.lessons.lesson")
-                                .child(&PilotKey::new(&item.title)),
+                                .child(&PilotKey::new(lesson_key(&item.dir))),
                             Role::Button,
                             &item.title,
                         ),
@@ -1526,6 +1536,25 @@ mod tests {
         })
         .textures_delta
         .clear();
+    }
+
+    /// R314: two lessons may share a title. Their rows are keyed by their
+    /// ids, so the page lists both and the keys never collide (the debug
+    /// build used to crash on a duplicate pilot id).
+    #[test]
+    fn two_lessons_with_one_title_keep_their_own_keys() {
+        let root = scratch("same-title");
+        lesson::create_lesson(&root, "New lesson").unwrap();
+        lesson::create_lesson(&root, "New lesson").unwrap();
+        let listed = list(&root);
+        assert_eq!(listed.len(), 2);
+        assert!(listed.iter().all(|item| item.title == "New lesson"));
+        let keys: std::collections::BTreeSet<String> =
+            listed.iter().map(|item| lesson_key(&item.dir)).collect();
+        assert_eq!(keys.len(), 2, "one key per lesson, whatever the titles");
+        let mut page = Lessons::default();
+        frame(&mut page, &root);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The role words are the schema's roles, in the same order.

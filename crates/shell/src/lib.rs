@@ -1239,6 +1239,12 @@ impl Shell {
             self.push_activity(st.ms, activity_intent_line(&st.ev));
         }
 
+        // Every hub's own windows, whatever the route (R314): a show on
+        // another display keeps running while the operator works here.
+        for hub in &mut self.hubs {
+            hub.windows(ui.ctx());
+        }
+
         // Esc leaves full-bleed (the old shell's escape hatch).
         if self.full_bleed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.full_bleed = false;

@@ -311,13 +311,13 @@ arguments = ["--route", "workbench/author", "--author-container", "lesson", "--w
 CONTENT_ROOT = "target/eguipilotai/rl/content"
 
 [fixtures.lessons-rl]
-arguments = ["--route", "workbench/lessons", "--mood", "0"]
+arguments = ["--route", "workbench/lessons", "--mood", "0", "--displays", "This screen:1920x1080@0,0*"]
 
 [fixtures.lessons-rl.environment]
 CONTENT_ROOT = "target/eguipilotai/rl/content"
 
 [fixtures.lessons-rl-1100]
-arguments = ["--route", "workbench/lessons", "--window", "1100x700", "--mood", "0"]
+arguments = ["--route", "workbench/lessons", "--window", "1100x700", "--mood", "0", "--displays", "This screen:1920x1080@0,0*"]
 
 [fixtures.lessons-rl-1100.environment]
 CONTENT_ROOT = "target/eguipilotai/rl/content"
@@ -401,3 +401,18 @@ arguments = ["--route", "wiredfront/editor", "--mood", "0", "--window", "1100x70
 
 [fixtures.jobs-board-small.environment]
 CONTENT_ROOT = "target/eguipilotai/jobs-board-small/content"
+
+# R314: Run on any screen. Stand-in displays (`--displays`) prove two and
+# three displays on a machine with one; the show then opens as an ordinary
+# window, never the machine's whole screen. Fresh scratch libraries.
+[fixtures.present-two-screens]
+arguments = ["--route", "present/shows", "--mood", "0", "--displays", "Laptop:1920x1080@0,0*;Studio TV:3840x2160@1920,0"]
+
+[fixtures.present-two-screens.environment]
+CONTENT_ROOT = "target/eguipilotai/present-two/content"
+
+[fixtures.present-three-screens]
+arguments = ["--route", "present/shows", "--mood", "0", "--displays", "Laptop:1920x1080@0,0*;Studio TV:3840x2160@1920,0;Side:1280x720@-1280,0"]
+
+[fixtures.present-three-screens.environment]
+CONTENT_ROOT = "target/eguipilotai/present-three/content"

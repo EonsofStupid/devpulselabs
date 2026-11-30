@@ -15,7 +15,8 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "root/workbench.lessons.lesson/How AI actually works — The setup"
+role = "button"
+name = "How AI actually works — The setup"
 
 [[steps]]
 kind = "capture"
@@ -28,7 +29,8 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "root/workbench.lessons.lesson/How AI actually works — The setup"
+role = "button"
+name = "How AI actually works — The setup"
 
 [[steps]]
 kind = "wait"

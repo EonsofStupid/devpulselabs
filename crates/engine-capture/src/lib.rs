@@ -587,15 +587,27 @@ fn finish(out_dir: &Path, stem: &str, rec: Result<u32, String>) -> CaptureResult
 
 use xcap::Window;
 
-#[derive(Serialize, Clone)]
+/// One display, as the system reports it (R314: displays come from the
+/// system's hardware, however they are attached). Position and size are
+/// in the system's pixels; the list's order is the system's enumeration
+/// order, which is also the order winit numbers monitors in (both walk
+/// `EnumDisplayMonitors` on Windows), so an index here is a
+/// `ViewportBuilder::with_monitor` index there.
+#[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MonitorInfo {
     pub id: u32,
     pub name: String,
+    /// What the display calls itself ("DELL U2720Q"), else `name`.
+    pub friendly_name: String,
+    pub x: i32,
+    pub y: i32,
     pub width: u32,
     pub height: u32,
     pub scale_factor: f32,
     pub is_primary: bool,
+    /// The computer's own panel (a laptop's screen).
+    pub is_builtin: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -611,18 +623,33 @@ pub struct WindowInfo {
 }
 
 pub fn list_monitors() -> Vec<MonitorInfo> {
+    // Every display the system enumerates is kept, in order — dropping one
+    // whose field failed to read would shift every index after it, and an
+    // index is how a window is put on a display (`with_monitor`).
     Monitor::all()
         .into_iter()
         .flatten()
-        .filter_map(|m| {
-            Some(MonitorInfo {
-                id: m.id().ok()?,
-                name: m.name().ok()?,
-                width: m.width().ok()?,
-                height: m.height().ok()?,
-                scale_factor: m.scale_factor().ok()?,
+        .enumerate()
+        .map(|(index, m)| {
+            let name = m
+                .name()
+                .unwrap_or_else(|_| format!("Display {}", index + 1));
+            MonitorInfo {
+                id: m.id().unwrap_or(index as u32),
+                friendly_name: m
+                    .friendly_name()
+                    .ok()
+                    .filter(|friendly| !friendly.trim().is_empty())
+                    .unwrap_or_else(|| name.clone()),
+                name,
+                x: m.x().unwrap_or(0),
+                y: m.y().unwrap_or(0),
+                width: m.width().unwrap_or(0),
+                height: m.height().unwrap_or(0),
+                scale_factor: m.scale_factor().unwrap_or(1.0),
                 is_primary: m.is_primary().unwrap_or(false),
-            })
+                is_builtin: m.is_builtin().unwrap_or(false),
+            }
         })
         .collect()
 }

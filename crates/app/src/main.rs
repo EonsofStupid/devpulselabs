@@ -310,6 +310,15 @@ fn main() -> eframe::Result {
         .position(|a| a == "--run-lesson")
         .and_then(|i| args.get(i + 1))
         .cloned();
+    // `--displays "<Name:WxH@X,Y[*];...>"` — harness only (R314): a display
+    // list that stands in for the system's, so scenarios prove one, two and
+    // three displays on any machine; the show then opens as an ordinary
+    // window, never the machine's whole screen.
+    let displays: Option<String> = args
+        .iter()
+        .position(|a| a == "--displays")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
     // `--presenter-drill <n>` — with `--present`, open the teleprompter
     // in PANEL mode (main-viewport screenshots) after walking the deck
     // n beats through its real key path (D4 proofs).
@@ -689,6 +698,7 @@ fn main() -> eframe::Result {
                 present,
                 run_lesson,
                 presenter_drill,
+                displays,
                 session_drill,
                 open_session,
                 open_replay,
@@ -990,6 +1000,8 @@ struct Boot {
     present: Option<String>,
     run_lesson: Option<String>,
     presenter_drill: Option<usize>,
+    /// Harness only: stand-in displays for Run (R314).
+    displays: Option<String>,
     session_drill: Option<u32>,
     open_session: Option<String>,
     open_replay: Option<String>,
@@ -1106,6 +1118,7 @@ impl App {
             present,
             run_lesson,
             presenter_drill,
+            displays,
             session_drill,
             open_session,
             open_replay,
@@ -1189,6 +1202,11 @@ impl App {
         let shell_jobs_rx = fabric.subscribe_jobs();
         let shell_providers_rx = fabric.subscribe_providers();
         let mut present_hub = dpl_hub_present::PresentHub::new(fabric.clone());
+        if let Some(spec) = &displays {
+            if let Err(e) = present_hub.inject_displays(spec) {
+                eprintln!("{e}");
+            }
+        }
         if let Some(id) = &present {
             present_hub.open_show(id);
         } else if let Some(id) = &run_lesson {
