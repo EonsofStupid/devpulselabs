@@ -1,6 +1,9 @@
 # RS: run a show on any screen, and a clean second copy
 
-**Status:** PROPOSED 2026-11-29. Waits on the operator's approval.
+**Status:** APPROVED 2026-11-29 (R314): "Approve RS1 then RS2". The
+teleprompter stays a separate window ("Keep a separate window"). There is no
+new Settings page: the remembered answer lives on the Present page ("just
+focus on the existing work and there is no need to overcomplicate this").
 
 Two milestones, one PR each, merged on the local gate (R304):
 
@@ -30,8 +33,8 @@ rulings:
   screen, and the app itself stays on the main display.
 - **More than two:** the app shows a way to pick a display, then launches.
 - **Remembering:** the ask has a checkbox to remember the answer, for the
-  two-display case only. Settings has a properly grouped place, reached by a
-  deep link, to change or reset it.
+  two-display case only, and a link to where it is changed or reset (the
+  Present page, ruled at approval; no Settings page).
 - **Keys:** W, A, S and D parallel the arrow keys.
 - **Clicks:** a left click moves the active slide forward, a right click back.
 - **A second launch** may run a second copy, provided it runs cleanly. This
@@ -97,8 +100,7 @@ window.
 - moments, stage cues, and drag and drop on the live stage (the next plan);
 - keys assigned to events, and OBS (later, R314);
 - the export player (EX);
-- moving other settings into Settings. Each group arrives in its own pass;
-  this plan builds the page and its first group.
+- a Settings page (ruled 2026-11-29: not needed).
 
 ## 3. Ground truth (read 2026-11-29 on `1b417d6`)
 
@@ -112,7 +114,6 @@ window.
 | The display list exists only for capture, without positions | `crates/engine-capture/src/lib.rs:590-628` |
 | xcap 0.9.8 (already a dependency) gives each display's position, size, scale, friendly name, and whether it is primary or built in | `xcap-0.9.8/src/monitor.rs:21-84` |
 | Hubs may depend on engines; a hub never depends on another hub | `docs/design/architecture.md` §1 |
-| The `Hub` trait already carries an optional per-hub method | `crates/hub/src/lib.rs:71-79` (`library_back`) |
 | The shell navigates on `ShellEvent::NavigateRequest` (deep links) | `crates/fabric/src/lib.rs:59` |
 | There is no Settings page; settings sit in the status bar (look, library, Providers) | `crates/shell/src/lib.rs` |
 | Estate open failure: a warning and `None`; it opens on the default page | `crates/app/src/main.rs:1203-1226`, `:1452-1460` |
@@ -145,14 +146,14 @@ window.
 ### 4.2 Run
 
 The show always has its own window. The app's main window never goes full
-screen; it stays where it is and holds the app, with the teleprompter on the
-Present page. This replaces the separate presenter window and the places file
-(one truth: both are deleted).
+screen; it stays where it is. The teleprompter stays its own window, as today
+(ruled 2026-11-29). The places file is deleted (one truth): where the show
+goes is decided by the displays, and the teleprompter opens beside the app.
 
 | Displays | What Run does |
 |---|---|
-| 1 | The show window opens full screen on it. The teleprompter is in the app window under it: the show's **Script** button (today's Cue) brings it forward, and **Back to the show** returns. |
-| 2 | The ask (below), unless an answer is remembered. |
+| 1 | The show window opens full screen on it. The teleprompter does not open over the show; the show's **Cue** button opens it, as today. |
+| 2 | The ask (below), unless an answer is remembered. The teleprompter opens at once on the app's display. |
 | 3 or more | The picker (below). |
 
 - **The ask (two displays).** A modal over the app, touch-sized, with a
@@ -161,8 +162,8 @@ Present page. This replaces the separate presenter window and the places file
     default button;
   - **Show here**: this display;
   - **Remember my answer** (a checkbox): for two displays only;
-  - a line: *You can change this in Settings › Presenting*, a link that
-    opens that group.
+  - a line: *You can change this on the Present page*, a link that opens
+    it.
 - **The picker (three or more).** The displays are drawn as tiles, laid out
   the way the system arranges them and sized in proportion. Each tile shows
   its name and size, and "This screen" marks the app's own display. Tap a
@@ -172,7 +173,7 @@ Present page. This replaces the separate presenter window and the places file
   - **If the show's display disappears**, the show comes back full screen to
     the app's display, never lost off screen, with a quiet note on the
     teleprompter: "The other screen went away — the show is here now."
-  - **Leaving the show** closes its window and returns to the Present page.
+  - **Leaving the show** closes its window and the teleprompter's.
 - **Placing the window:**
   - It opens at the chosen display's position, then goes full screen. On
     Windows, borderless full screen fills the display the window is on.
@@ -180,29 +181,20 @@ Present page. This replaces the separate presenter window and the places file
     display's own scale, so mixed scales (a 4K laptop and a 1080p TV) land
     right.
 
-### 4.3 Remembering, and Settings
+### 4.3 Remembering
 
 - **What is remembered:**
   - the two-display answer ("the other display" or "this display");
   - the identity of the pair it was given for.
 - **Where:** in `.userdata/present.json`, per machine (R289). A different
   pair of displays is asked again.
-- **The Settings page.** It is the shell's, opened from a gear at the top
-  right, with groups down its left side.
-  - **Each hub contributes its own group** through a new optional
-    `Hub::settings(&mut self, ui)`, the same pattern as `library_back`. So a
-    group's controls and storage stay in the hub that owns them, and the
-    shell only hosts them.
-  - **Presenting is the first group:**
-    - When two screens are connected: **Ask each time** · **Show on the other
-      screen** · **Show on this screen**;
-    - **Forget my answer**;
-    - a live list of the displays the system reports right now, with
-      **Identify**, which shows each display's number on it for 3 seconds.
-  - **The deep link** is `NavigateRequest` to the Settings route with the
-    group named.
-  - **Later groups** (library, look, AI) move in one pass each, and their old
-    places become links to them.
+- **Where it is changed (no Settings page, ruled 2026-11-29):** the Present
+  page, above the shows, has one quiet line:
+  - "Two screens: Ask each time", with **Show on the other screen** and
+    **Show here** to remember one;
+  - or "Two screens: always <the other screen>", with **Ask each time** to
+    forget it.
+  - The ask's link opens this page.
 
 ### 4.4 Keys and clicks: one map, both windows
 
@@ -267,11 +259,9 @@ Present page. This replaces the separate presenter window and the places file
     - the show window;
     - the ask and the picker;
     - display watching;
-    - the teleprompter on the Present page;
-    - `present.json`;
-    - deletion of the presenter viewport and the places file;
-  - `crates/hub`: `Hub::settings`;
-  - `crates/shell`: the Settings page, the gear and the route;
+    - the teleprompter keyed from its window too;
+    - `present.json` and its line on the Present page;
+    - deletion of the places file;
   - `crates/hubs/workbench/src/lessons.rs`: ids;
   - the scenarios;
   - `docs/requirements.md` (R314);
@@ -302,7 +292,7 @@ Present page. This replaces the separate presenter window and the places file
 - **Scenarios (EguiPilotAI)**, with the display list injected through a
   harness flag, because the hosted lanes have one display:
   - one display;
-  - two (the ask, Remember, the Settings link);
+  - two (the ask, Remember, the link to the Present page);
   - three (the picker);
   - keys from the app window move the show;
   - a right click goes back.
@@ -321,15 +311,12 @@ Present page. This replaces the separate presenter window and the places file
   borderless full screen fills the current display. A wrong-scale position
   could land on the wrong display; §4.2's conversion and a test pin it.
 - **Wireless displays** can appear a few seconds after connecting; the ask
-  reads the list when Run is pressed. If one is missed, Settings shows the
-  live list, and Run again sees it.
+  reads the list when Run is pressed. If one is missed, pressing Run again
+  sees it.
 - **Mixed DPI between the two windows**; proven by the real-run drill.
 - **Linux and macOS:** `displays()` is cross-platform through xcap. The
   hosted Linux lane proves it compiles and the unit tests; the platform-only
   care in CLAUDE.md applies.
-- **Moving the teleprompter into the app window** changes R288's "script on
-  laptop" from its own window to the app's window on the laptop. That is the
-  same place, one window fewer. Named here so the operator can refuse it.
 
 ## 8. Evidence
 

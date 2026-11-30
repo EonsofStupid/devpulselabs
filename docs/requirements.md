@@ -2656,3 +2656,15 @@ Asked how keyboard keys should trigger stage cues:
   separate module that works with OBS to help manage the stream.
 
 Planning artifact: [run on any screen](plans/run-on-any-screen.md).
+
+Asked to approve the plan, where the teleprompter lives during a show, and
+where Settings lives:
+
+> if it is just its own window nevermind and just focus on the existing work and there is no need to overcompliocate this
+
+**Operator rulings 2026-11-29 (plan):**
+- **"Approve RS1 then RS2".**
+- **The teleprompter:** "Keep a separate window". The show gets its own
+  window; the teleprompter stays a separate window beside the app, as today.
+- **No new Settings page.** The remembered two-screen answer is changed or
+  reset where the existing work is: the Present page, and the ask links there.
