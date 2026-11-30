@@ -2542,3 +2542,73 @@ that plan's two open decisions.
 
 **Operator ruling 2026-11-25:** the AI folder is `<library>/.usr/.ai/`, as
 ruled on 2026-11-14 (R303). The plan's `.ai` beside `.userdata` is withdrawn.
+
+### R312 · 2026-11-25
+
+> I am suppose to have a binary that allows me to unzip devpulselabs and run it either as an internal build or a dev customer build.  The internal build was suppose to have clear traces, debugging visuals, devtools, I should be able to have the devtool that helps us get the chat code properly managing the existing subscription sessions so we have machine code that keeps chats properly organized with their projects, any images, research, chats get organized and saved with their project so we have devpulselabs properly helping us keep things organized as we take the time to have the workspaces properly organized our processes properly working clearly defined where we have the engine, and then its processes running the backend/postgres, we should have a clear developer opinionated framework getting established boring predictable file and folder patterns
+
+Source: operator session, 2026-11-25, after R311's M1, M6 and M7 landed.
+Planning artifact: [internal build](plans/internal-build.md). It brings the
+dev panel (DV1 in the 2026-11-14 order) forward. "backend/postgres" is that
+plan's backend section.
+
+Asked what the backend should be, given that ADR-014 kept Postgres out:
+
+> what the fuck why couldnt we run postgres properly like any other application paraquet is limiting is it not do we not now have relationships properly getting estalbished and vector is lost?
+
+> no i never made that decision what the fuck
+
+> i need to fix this
+
+**Operator ruling 2026-11-25:** leaving Postgres out was never the operator's
+decision. The backend is Postgres, run by the app as its own subprocess
+(R28), holding the relationships between projects, chats, images and
+research, and the vectors (R302's "vector storage or vectorDB"). ADR-014's
+sentence rejecting Postgres is withdrawn when the backend lands.
+
+> we allow it to be both portable, as a clear service, installed on the mac, arm, linux, win i mean what the fuck none of my notes make this clear?
+
+**Operator ruling 2026-11-25:** the backend runs three ways, on Windows,
+Linux, macOS and ARM: carried with the app as its subprocess, as a service
+on the computer, or as an installed Postgres the app connects to. R276
+(2026-10-13) had already said the databases are "dedicated subprocesses to be
+running alongside devpulse"; it was recorded with a note that they ran
+in-process and was never acted on.
+
+Offered content first with Postgres later:
+
+> no its essential postgres is my backbone lessons, projects all should be getting properly grouped research notes etc so i am properly keeping it all grouped in folders and context and vectors and associated
+
+**Operator ruling 2026-11-25:** Postgres is the backbone and is built first.
+Lessons, projects, research and notes are grouped in folders and linked in
+the backend with their context and vectors.
+
+### R313 · 2026-11-27
+
+> I need to have a devtool made that will clearly allow me have UI/quality of life UI that will easily let us parse the code and see the rules, todo, and all of the filepaths to easily copy identify docs, readmes, agent instructions where the UI will clearly have tabs to allow me to see all of these dynamically parsed by habving the devtool built to parse and know the common filenames and folder names and locations for AI regardless if codex, claude, grok, we will have clear tags that will identify provenenance and their AI provider
+
+Source: operator session, 2026-11-27. A dev tool of R312's internal build.
+Planning artifact: [internal build](plans/internal-build.md), §3.8.
+
+Asked to approve the code-context plan (internal build §3.8):
+
+> really take am oment to plan this out.  It just needs to be built as part of our custom devtools that are built to scale and grow this project and will work with factory.  THe folder and file patterns where suppose to be boring and predictable repeating over and over hypermodular true orthogoonal we have so many cratest hat are overlapping and flat now make sure you are planning this out to scale and be smart not hardcoding not rushing this
+
+**Operator rulings 2026-11-27:**
+- **Order:** "IB1 then code context now": IB1 (the internal build switch
+  and packaging), then the code-context tool, ahead of the backbone.
+- **Home AI folders:** "Include by default": the operator's home AI
+  folders are read alongside the project, tagged as home, with a chip to hide
+  them.
+- **Plan:** not yet approved. It is re-planned as the first tool of one
+  devtools family (internal build §3.7).
+
+Asked which "Factory" the devtools should work with:
+
+> i should of waited to use that word right now I need to see what is truly done what truly works and have a true build I can run once all of the PRs are properly merged on green
+
+**Operator rulings 2026-11-29:**
+- **The devtools family (internal build §3.7):** "Not yet".
+- **Grouping today's flat crate families:** "After code context".
+- **Now:** an honest account of what is done and what works, every PR merged
+  on green, and a build the operator can run.

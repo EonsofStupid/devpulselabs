@@ -99,6 +99,12 @@ named first and the others are marked **P2**: they merge into it during
 queue for putting every component on one folder pattern and every stored
 byte under the library's `.userdata` and `.usr/.ai`.
 
+[The backbone](plans/backend-postgres.md) (R312) is the plan for Postgres as
+the one backend: its audit, schema, folders and milestones BE0 to BE6.
+
+[Internal build](plans/internal-build.md) (R312, draft) is the plan for the
+internal and customer builds, traces, the dev panel and the organizer.
+
 The active reconciliation is [main-reconciliation](plans/main-reconciliation.md) (R310).
 [Add any AI through one contract](plans/chat-ah2-any-ai.md) (AH2; R305–R307,
 approved 2026-11-19) is the next chat pass and owns the provider schema.
@@ -117,6 +123,7 @@ and its proof folder are preserved historical evidence, not current acceptance.
 | [`design/adr-017-provider-capability-registry.md`](design/adr-017-provider-capability-registry.md) | The provider capability registry (§2 superseded). |
 | [`plans/explainer-guided-workflow.md`](plans/explainer-guided-workflow.md) | The guided explainer (M2/M3 open). |
 | [`research/chat-provider-capabilities.md`](research/chat-provider-capabilities.md) | Provider capability research (cited by 4 crates). |
+| [`research/ai-context-files.md`](research/ai-context-files.md) | R313's research: the files each AI tool reads (instructions, rules, skills, agents, commands, hooks, settings, MCP), shared files, precedence, and the credential deny-list. Source for the code-context dev tool (internal build §3.8). |
 | [`research/chat-rooms-and-roles.md`](research/chat-rooms-and-roles.md) | Rooms and roles research (R284): what makes a group of AIs better, the role and room schemas, how each AI joins (cited by the built-in library and its tests). |
 
 ## Coach
