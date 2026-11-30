@@ -62,7 +62,7 @@ The tool depot is staged beside it from
   `main` is unprotected. Once the full `cargo green` passes on this
   machine, merge the milestone's PR at once with
   `gh pr merge <n> --squash --delete-branch`; do not wait for the hosted
-  lanes. Both lanes still run on the PR and again on `main` after the
+  lanes. All three hosted lanes still run on the PR and again on `main` after the
   merge. Read `main`'s run (`gh run list --branch main --limit 1`); a red
   lane is the next work, ahead of anything new. The local gate proves
   only this machine's OS: #139 broke Windows (unconditional x11rb →
@@ -139,8 +139,9 @@ The tool depot is staged beside it from
 
 ## CI (public repository — GitHub-hosted runners)
 
-- The operator authorized public visibility on 2026-10-30. Both lanes in
-  `.github/workflows/green.yml` use GitHub-hosted runners. Public visibility
+- The operator authorized public visibility on 2026-10-30. The three lanes
+  in `.github/workflows/green.yml` (Windows, Linux x86_64, and Linux aarch64
+  for the operator's GB10, R315) use GitHub-hosted runners. Public visibility
   does not change `LICENSE` or the policy against outside contributions.
 - **Never connect a self-hosted runner to this public repository's
   `pull_request` workflows.** The public transition requires deregistering

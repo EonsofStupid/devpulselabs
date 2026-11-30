@@ -93,7 +93,7 @@ impl ActivationLedger {
 
     pub fn get(&self, provider: ProviderId) -> Result<Option<ActivationEvidence>, String> {
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             let mut rows = connection
                 .query(
                     "SELECT provider_id, attempt_id, state, client_version, auth_method,
@@ -125,7 +125,7 @@ impl ActivationLedger {
     /// The operator's permission mode for `provider`, when one was saved.
     pub fn permission_mode(&self, provider: ProviderId) -> Result<Option<PermissionMode>, String> {
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             let mut rows = connection
                 .query(
                     "SELECT permission_mode FROM chat_provider_settings WHERE provider_id = ?1",
@@ -150,7 +150,7 @@ impl ActivationLedger {
         mode: PermissionMode,
     ) -> Result<(), String> {
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             connection
                 .execute(
                     "INSERT INTO chat_provider_settings (provider_id, permission_mode, updated_at_ms)
@@ -259,7 +259,7 @@ impl ActivationLedger {
 
     fn upsert(&self, write: EvidenceWrite<'_>) -> Result<(), String> {
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             connection
                 .execute(
                     "INSERT INTO chat_provider_activation (
@@ -293,7 +293,7 @@ impl ActivationLedger {
 
     fn migrate(&self) -> Result<(), String> {
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             connection
                 .execute(
                     "CREATE TABLE IF NOT EXISTS chat_provider_activation (
@@ -347,14 +347,18 @@ impl ActivationLedger {
         })
     }
 
-    async fn connect(path: &Path) -> Result<turso::Connection, String> {
+    /// A connection and this window's turn on the ledger (R314: a second
+    /// DevPULSE window takes turns), both held for one operation.
+    async fn connect(path: &Path) -> Result<(turso::Connection, dpl_roots::turn::Turn), String> {
         // ST2b: opening creates the file, so never while unplugged.
         let path = dpl_roots::writable(path)?;
+        let turn = dpl_roots::turn::take(&path)?;
         let database = turso::Builder::new_local(&path.to_string_lossy())
             .build()
             .await
             .map_err(|error| error.to_string())?;
-        database.connect().map_err(|error| error.to_string())
+        let connection = database.connect().map_err(|error| error.to_string())?;
+        Ok((connection, turn))
     }
 }
 
@@ -464,7 +468,7 @@ mod tests {
         let columns = ledger
             .runtime
             .block_on(async {
-                let connection = ActivationLedger::connect(&path).await?;
+                let (connection, _turn) = ActivationLedger::connect(&path).await?;
                 let mut rows = connection
                     .query("PRAGMA table_info(chat_provider_activation)", ())
                     .await

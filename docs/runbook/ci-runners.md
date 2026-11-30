@@ -2,11 +2,14 @@
 
 ## Current configuration: public repository, hosted CI
 
-The 2026-10-30 public transition uses GitHub-hosted Windows and Linux jobs
-in [green.yml](../../.github/workflows/green.yml). Both run `cargo green`;
-`green-windows` and `green-linux` must complete successfully before merge.
-`main` protection must require both checks, PRs and resolved conversations,
-with force pushes and branch deletion disabled.
+The 2026-10-30 public transition uses GitHub-hosted jobs in
+[green.yml](../../.github/workflows/green.yml): `green-windows`,
+`green-linux` (x86_64) and, since R315, `green-linux-arm` (aarch64, the
+operator's GB10). Each runs `cargo green` on every PR and every `main`
+commit. Since R304 a PR merges once the local `cargo green` passes, without
+waiting for the hosted lanes; `main`'s run is read afterwards, and a red lane
+is the next work. `main` protection only blocks force pushes and branch
+deletion.
 
 Windows publishes the app/helper pair only from main after its full gate
 passes, retained for one day (#310). PRs run the same build/test gate without

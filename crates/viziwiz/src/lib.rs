@@ -1158,7 +1158,13 @@ impl Viziwiz {
         self.hook_wired = true;
         let queue = Arc::clone(&self.hotkeys);
         let repaint = ctx.clone();
+        // Claim the chords at boot (R314): the first DevPULSE window on this
+        // computer owns them; a second window's chords stay with the first.
+        dpl_engine_steps::shortcuts().ours();
         let sink: dpl_engine_steps::HotkeySink = Arc::new(move |hotkey| {
+            if !dpl_engine_steps::shortcuts().ours() {
+                return;
+            }
             if let Ok(mut q) = queue.lock() {
                 q.push(hotkey);
             }

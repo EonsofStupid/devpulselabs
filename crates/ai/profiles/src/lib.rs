@@ -278,7 +278,7 @@ impl ProfileStore {
 
     pub fn list(&self) -> Result<Vec<ProviderProfile>, ProfileError> {
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             let mut rows = connection
                 .query(
                     "SELECT profile_key, kind, display_name, endpoint, model
@@ -332,7 +332,7 @@ impl ProfileStore {
         }
         .validate()?;
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             connection
                 .execute(
                     "INSERT INTO chat_provider_profiles (
@@ -361,7 +361,7 @@ impl ProfileStore {
 
     fn migrate(&self) -> Result<(), ProfileError> {
         self.runtime.block_on(async {
-            let connection = Self::connect(&self.path).await?;
+            let (connection, _turn) = Self::connect(&self.path).await?;
             connection
                 .execute(
                     "CREATE TABLE IF NOT EXISTS chat_provider_profiles (
@@ -380,14 +380,20 @@ impl ProfileStore {
         })
     }
 
-    async fn connect(path: &Path) -> Result<turso::Connection, ProfileError> {
+    /// A connection and this window's turn on the store (R314: a second
+    /// DevPULSE window takes turns), both held for one operation.
+    async fn connect(
+        path: &Path,
+    ) -> Result<(turso::Connection, dpl_roots::turn::Turn), ProfileError> {
         // ST2b: opening creates the file, so never while unplugged.
         let path = dpl_roots::writable(path).map_err(ProfileError::Storage)?;
+        let turn = dpl_roots::turn::take(&path).map_err(ProfileError::Storage)?;
         let database = turso::Builder::new_local(&path.to_string_lossy())
             .build()
             .await
             .map_err(storage)?;
-        database.connect().map_err(storage)
+        let connection = database.connect().map_err(storage)?;
+        Ok((connection, turn))
     }
 }
 

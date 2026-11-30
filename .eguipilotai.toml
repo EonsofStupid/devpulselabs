@@ -416,3 +416,12 @@ arguments = ["--route", "present/shows", "--mood", "0", "--displays", "Laptop:19
 
 [fixtures.present-three-screens.environment]
 CONTENT_ROOT = "target/eguipilotai/present-three/content"
+
+# R314 (RS2): the status bar's Providers list on its own — no chat window,
+# because eframe cannot photograph the main window while a child viewport
+# is open, and the list needs none.
+[fixtures.status-providers]
+arguments = ["--mood", "0"]
+
+[fixtures.status-providers.environment]
+CONTENT_ROOT = "target/eguipilotai/status-providers/content"

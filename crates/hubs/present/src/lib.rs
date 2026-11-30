@@ -340,10 +340,66 @@ fn machine() -> String {
 /// The show's own window, once its display is decided (R314).
 #[derive(Debug, Clone, PartialEq)]
 struct ShowPlace {
-    /// Its display's place in the system's list (`with_monitor`).
+    /// Its display's place in the system's list.
     index: usize,
     /// Who that display is, so a reshuffled list still finds it.
     identity: String,
+    /// The window system's number for the display the window is asked for
+    /// (`with_monitor`). The same as `index` on Windows; on Linux winit and
+    /// xcap number displays differently, so it is found by looking (R315).
+    monitor: usize,
+    /// Monitor numbers tried for this display so far.
+    tried: usize,
+    /// Frames to wait before looking where the window landed.
+    settle_in: u8,
+    /// The window is on its display (or cannot be told apart from it).
+    settled: bool,
+}
+
+impl ShowPlace {
+    /// Frames for a move or a full-screen change to take effect.
+    const SETTLE_FRAMES: u8 = 20;
+
+    fn on(index: usize, identity: String) -> Self {
+        Self {
+            index,
+            identity,
+            monitor: index,
+            tried: 0,
+            settle_in: Self::SETTLE_FRAMES,
+            settled: false,
+        }
+    }
+
+    /// Aim at another display: start from its own number again.
+    fn aim(&mut self, index: usize, identity: String) {
+        *self = Self::on(index, identity);
+    }
+
+    /// Where the window landed, once it has settled: keep it, or try the
+    /// next monitor number (R315). `count` is how many displays there are.
+    fn landed(&mut self, landing: screens::Landing, count: usize) {
+        if self.settled {
+            return;
+        }
+        if self.settle_in > 0 {
+            self.settle_in -= 1;
+            return;
+        }
+        match landing {
+            screens::Landing::On(i) if i != self.index && self.tried + 1 < count => {
+                self.tried += 1;
+                self.monitor = (self.monitor + 1) % count;
+                self.settle_in = Self::SETTLE_FRAMES;
+            }
+            screens::Landing::On(i) if i != self.index => {
+                // Every number tried: go back to the first guess and stay.
+                self.monitor = self.index;
+                self.settled = true;
+            }
+            _ => self.settled = true,
+        }
+    }
 }
 
 /// A question waiting on the operator, over the app's window.
@@ -627,7 +683,7 @@ impl PresentHub {
             .get(index)
             .map(screens::Display::identity)
             .unwrap_or_default();
-        self.show = Some(ShowPlace { index, identity });
+        self.show = Some(ShowPlace::on(index, identity));
         if index != here && self.presenter.is_none() {
             self.toggle_presenter();
         }
@@ -675,13 +731,17 @@ impl PresentHub {
             return;
         };
         let (index, came_home) = screens::follow(&self.displays, &show.identity, here);
-        show.index = index;
+        if index != show.index {
+            let identity = show.identity.clone();
+            show.aim(index, identity);
+        }
         if came_home {
-            show.identity = self
+            let identity = self
                 .displays
                 .get(index)
                 .map(screens::Display::identity)
                 .unwrap_or_default();
+            show.aim(index, identity);
             if let Some(p) = self.presenter.as_mut() {
                 p.notice = Some("The other screen went away — the show is here now.".into());
             }
@@ -694,8 +754,7 @@ impl PresentHub {
         if let Some(show) = self.show.as_mut() {
             if count >= 2 {
                 let index = (show.index + 1) % count;
-                show.index = index;
-                show.identity = self.displays[index].identity();
+                show.aim(index, self.displays[index].identity());
             }
         }
     }
@@ -871,10 +930,11 @@ impl PresentHub {
         let builder = if self.injected.is_some() {
             builder.with_inner_size([960.0, 540.0])
         } else {
-            builder.with_monitor(place.index).with_fullscreen(true)
+            builder.with_monitor(place.monitor).with_fullscreen(true)
         };
         let mut action = dpl_deck::DeckAction::None;
         let mut close = false;
+        let mut seen: Option<([f32; 2], Option<[f32; 2]>)> = None;
         // Registered with the pilot as `present.show`, so a scenario can
         // see the show open, press its keys, and capture it.
         ctx.pilot_show_viewport_immediate(
@@ -884,9 +944,31 @@ impl PresentHub {
             |ui, _class| {
                 action = deck.ui(ui);
                 close = ui.ctx().input(|i| i.viewport().close_requested());
+                // Where the window is, in the system's pixels: its display's
+                // size, and its corner when the system reports one.
+                let ppp = ui.ctx().pixels_per_point();
+                seen = ui.ctx().input(|i| {
+                    let viewport = i.viewport();
+                    viewport.monitor_size.map(|size| {
+                        (
+                            [size.x * ppp, size.y * ppp],
+                            viewport.outer_rect.map(|r| [r.min.x * ppp, r.min.y * ppp]),
+                        )
+                    })
+                });
             },
         );
         close |= ctx.pilot_take_viewport_close_request(show_viewport());
+        if self.injected.is_none() {
+            let count = self.displays.len();
+            let landing = match seen {
+                Some((size, corner)) => screens::landed_on(&self.displays, size, corner),
+                None => screens::Landing::Unknown,
+            };
+            if let Some(place) = self.show.as_mut() {
+                place.landed(landing, count);
+            }
+        }
         match action {
             dpl_deck::DeckAction::Exit => close = true,
             dpl_deck::DeckAction::TogglePresenter => self.toggle_presenter(),
@@ -1574,5 +1656,42 @@ mod tests {
         hub.follow(0);
         assert_eq!(hub.show.as_ref().unwrap().index, 0);
         assert!(hub.presenter.as_ref().unwrap().notice.is_some());
+    }
+
+    /// R315: on Linux the window system numbers displays differently, so
+    /// the show looks where it landed and tries the next number until it is
+    /// on its display; on Windows the first number is right and nothing
+    /// moves. Twins it cannot tell apart are left where they are.
+    #[test]
+    fn the_show_finds_its_display_by_looking() {
+        let settle = |place: &mut ShowPlace, landing, count| {
+            for _ in 0..=ShowPlace::SETTLE_FRAMES {
+                place.landed(landing, count);
+            }
+        };
+        // Windows: landed on the chosen display at once.
+        let mut place = ShowPlace::on(1, "TV|3840x2160".into());
+        settle(&mut place, screens::Landing::On(1), 2);
+        assert!(place.settled);
+        assert_eq!(place.monitor, 1);
+        // Linux: number 1 is the laptop there; the next number is the TV.
+        let mut place = ShowPlace::on(1, "TV|3840x2160".into());
+        settle(&mut place, screens::Landing::On(0), 3);
+        assert!(!place.settled);
+        assert_eq!(place.monitor, 2, "the next number is tried");
+        settle(&mut place, screens::Landing::On(1), 3);
+        assert!(place.settled);
+        assert_eq!(place.monitor, 2);
+        // Never found: every number tried, then back to the first guess.
+        let mut place = ShowPlace::on(0, "TV|3840x2160".into());
+        settle(&mut place, screens::Landing::On(1), 2);
+        settle(&mut place, screens::Landing::On(1), 2);
+        assert!(place.settled);
+        assert_eq!(place.monitor, 0);
+        // Twins with no corner: left where they are.
+        let mut place = ShowPlace::on(1, "Twin|1920x1080".into());
+        settle(&mut place, screens::Landing::Ambiguous, 2);
+        assert!(place.settled);
+        assert_eq!(place.monitor, 1);
     }
 }
