@@ -1649,6 +1649,16 @@ impl AuthorSurface {
         self.screen = Screen::Content;
     }
 
+    /// Start a card from one layout and open its editor — the
+    /// `--author-layout <id>` proof seam: the same path a tapped Layouts card
+    /// takes, so any component can be photographed as a real slide without
+    /// sweeping the carousel to it.
+    pub(crate) fn layout_drill(&mut self, id: &str) {
+        let label = dpl_slides::registry::contract_of(id).map(|c| c.name.clone());
+        self.start_card(Start::Layout(id.to_string()), label, &None);
+        self.screen = Screen::Content;
+    }
+
     /// Open the overlay editor on one TAB by its slug — the
     /// `--card-tab <slug>` proof seam. Words is the default, so no tab but
     /// that one could be photographed on the real exe before this.

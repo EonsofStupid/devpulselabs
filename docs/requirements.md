@@ -2683,3 +2683,22 @@ ran on Windows and Linux x86_64. RS2 adds a `green-linux-arm` lane, so every
 PR and every `main` commit runs `cargo green` on aarch64. It also makes the
 show land on the right display on Linux, where winit and xcap number displays
 differently (see [run on any screen](plans/run-on-any-screen.md)).
+
+### R316 · 2026-11-30
+
+Asked whether to let the nightly publish a public release while the app is
+incomplete:
+
+> we dont even need the nightly right now honestly and need to just have this focused on just developing and getting the existing code properly organized before anymore drift.  Our component library is suppose to be getting authored clear boring predictable patterns and then have the variant stored with with the lesson/slides
+
+Source: operator session, 2026-11-30, after RS2 landed (#338).
+
+**Operator ruling 2026-11-30:** "Take it down": the public `nightly` release
+(2026-11-09) and its tag were deleted. The nightly workflow stays, run only
+by hand (R295).
+
+Note: this answers the first open decision of
+[move and organize](plans/organize-code-and-data.md) (R311): the components
+come next, M2 to M5. Variants already live where R285 and R287 put them: a
+slide's own `variant` (`dpl.slide/3`) and a lesson's choice for one use
+(`dpl.lesson/1`). The library holds only the component.

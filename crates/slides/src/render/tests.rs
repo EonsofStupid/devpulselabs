@@ -303,6 +303,116 @@ fn mapped(slide: &dpl_doc::Slide) -> (Rect, RenderMap) {
     (stage, map.expect("rendered"))
 }
 
+/// Render `slide` as a miniature on a 320x180 stage and return its map.
+fn mapped_thumbnail(slide: &dpl_doc::Slide) -> (Rect, RenderMap) {
+    let stage = Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(320.0, 180.0));
+    let ctx = egui::Context::default();
+    cl::apply_theme(&ctx);
+    let mut map = None;
+    ctx.run_ui(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            map = Some(render_thumbnail(
+                ui,
+                stage,
+                slide,
+                &dpl_doc::Styling::standalone(),
+                30.0,
+                0.0,
+            ));
+        });
+    })
+    .textures_delta
+    .clear();
+    (stage, map.expect("rendered"))
+}
+
+/// R311 M2: a component with a body paints its own part. Its example as a
+/// real slide, full size and as a miniature, gives one tap target per item
+/// (`<slot>/<n>`), each inside the stage and under the column's words.
+#[test]
+fn every_body_paints_one_target_per_item() {
+    let mut bodies = 0;
+    for contract in crate::registry::components() {
+        let Some(laid) = contract.laid_out(&Default::default()) else {
+            continue;
+        };
+        if laid.body.is_empty() {
+            continue;
+        }
+        bodies += 1;
+        let slide = dpl_doc::slide_from_example(contract, 0).expect("an example");
+        let expected: usize = laid
+            .body
+            .iter()
+            .map(|id| match slide.block(id) {
+                Some(dpl_doc::Block::Data { value, .. }) => value.as_array().map_or(0, Vec::len),
+                _ => 0,
+            })
+            .sum();
+        assert!(expected > 0, "{}: its example has items", contract.id);
+        for (stage, map) in [mapped(&slide), mapped_thumbnail(&slide)] {
+            let words_end = map
+                .blocks
+                .iter()
+                .filter(|(id, _)| body::item_of(id).is_none())
+                .map(|(_, r)| r.max.y)
+                .fold(stage.min.y, f32::max);
+            let items: Vec<&(String, Rect)> = map
+                .blocks
+                .iter()
+                .filter(|(id, _)| body::item_of(id).is_some())
+                .collect();
+            assert_eq!(items.len(), expected, "{} on {stage:?}", contract.id);
+            for (id, rect) in items {
+                assert!(
+                    stage.contains_rect(*rect),
+                    "{}: {id} {rect:?} leaves {stage:?}",
+                    contract.id
+                );
+                assert!(
+                    rect.min.y >= words_end,
+                    "{}: {id} {rect:?} overlaps the words ending at {words_end}",
+                    contract.id
+                );
+            }
+        }
+    }
+    assert!(bodies >= 3, "the lists have bodies");
+}
+
+/// R311 M2: a body never asks for a font size of zero or less, however
+/// small the stage — the Layouts shelf draws every component live on small
+/// cards, and a negative row height once crashed it.
+#[test]
+fn every_body_survives_a_tiny_stage() {
+    for contract in crate::registry::components() {
+        let has_body = contract
+            .laid_out(&Default::default())
+            .is_some_and(|laid| !laid.body.is_empty());
+        if !has_body {
+            continue;
+        }
+        let slide = dpl_doc::slide_from_example(contract, 0).expect("an example");
+        // Every height from a sliver to a small card: the crash lived where
+        // the room under the column is a few pixels, not at any round size.
+        for h in (8..=400).step_by(2) {
+            let h = h as f32;
+            let stage = Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(h * 16.0 / 9.0, h));
+            let ctx = egui::Context::default();
+            cl::apply_theme(&ctx);
+            ctx.run_ui(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let styling = dpl_doc::Styling::standalone();
+                    let _ = render_traced(ui, stage, &slide, &styling, 30.0, 0.0);
+                    let _ = render_thumbnail(ui, stage, &slide, &styling, 30.0, 0.0);
+                });
+            })
+            .textures_delta
+            .clear();
+        }
+    }
+}
+
 /// The component lays the slide out (LS4a): its slots in reading order
 /// whatever order the blocks are stored in, and centred when the
 /// variant says so.

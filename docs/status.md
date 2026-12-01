@@ -1,6 +1,6 @@
 ---
 updated: 2026-11-30
-active_lane: rs2-clean-second-copy
+active_lane: m2-list-bodies
 dirty: false
 ---
 
@@ -13,56 +13,59 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-11-30)
 
-R314 (2026-11-29) asked why things were not working, ruled that a second
-launch may run a second copy if it runs cleanly, and described the show.
-R315 (same day): it must run on Windows and on the operator's GB10, which
-is ARM Linux. The plan [run on any screen](plans/run-on-any-screen.md) was
-approved: RS1, then RS2.
+**R316 (2026-11-30):** no nightly for now; organize the existing code before
+more drift. The component library is to be authored on clear, boring,
+predictable patterns, with variants kept with the lesson or slide. The old
+public `nightly` release and its tag were deleted on the operator's word.
+R316 answered the organize plan's open question: the components come first.
 
-**RS1 landed (#337, `main` green on both lanes).** The show has its own
-window, full screen on a display the system reports.
-- With one display it runs there.
-- With two, the app asks "Show it on the other screen?", with "Remember my
-  answer".
-- With three or more, the operator picks.
-- The app's window stays usable, and the Present page shows what is
-  showing.
-- W A S D are the arrows; ink is on P; a right click goes back; the keys
-  work from the teleprompter's window too.
-- Lesson rows are keyed by id.
+**RS1 and RS2 landed** (#337, #338; `main` green on Windows, Linux and the
+new Linux ARM lane):
+- the show runs on any screen;
+- a second copy runs cleanly;
+- the Providers list fits the window.
+The release exe was rebuilt from `b8ed766`.
 
-**RS2 is built** on `feat/rs2-clean-second-copy`, landing as one PR:
-
-- **A second window on the same library runs cleanly, and says so.**
-  - A banner under the top bar: "Another DevPULSE window has this library
-    open. This one works fully, but won't remember where you were, and the
-    Snip shortcuts stay with the other window."
-  - It keeps its own estate (not saved), and its seam takes a free port.
-  - The index and the two chat stores take turns between windows through a
-    lock file (`dpl_roots::turn`). A busy index is never set aside as
-    `.corrupt`.
-  - The Snip chords belong to one window at a time.
-  - Ledger segments are never shared.
-- **The Providers list fits the window.**
-  - This computer's AIs come first, signed in at the top.
-  - The rest of the catalog folds under "More AIs (N)".
-  - The list scrolls inside the room above the status bar.
-- **ARM (R315):**
-  - **A `green-linux-arm` lane:** the full `cargo green` runs on aarch64 for
-    every PR and `main` commit.
-  - **The show finds its display on Linux.** There winit and xcap number
-    displays differently, so the show looks where it landed and tries the
-    next number until it is right.
+**M2 is built** on `feat/m2-list-bodies`, landing as one PR
+([move and organize](plans/organize-code-and-data.md)):
+- **Lists paint on real slides.** Agenda, feature grid and timeline used to
+  show only their heading outside the gallery. Now their rows draw in the
+  editor, on the deck and in every thumbnail.
+- **One pattern for every moved component.** The contract's layout names
+  the words the renderer paints, and the `body` its `paint.rs` draws. The
+  library holds only the component; variants stay on the slide and the
+  lesson. Nine Rust structs are gone: the three lists, plus title, media,
+  quote, section, big number and callout, which the renderer already drew.
+- **A list item is tappable in the editor**, with a tray for its words that
+  saves as you type.
+- **Fixed on the way:** the timeline's first and last labels ran off the
+  stage, the gallery included.
+- **Stats and code wait for M5,** because both keep state: a stats card
+  flips, and code's Copy button holds "Copied".
+- **New harness flag:** `--author-layout <id>` opens a real slide of any
+  component, for proof shots.
 
 **Evidence:**
-- **Two release exes on one scratch library:** the second logged no
-  warning or error, and showed the banner.
-- **Unit tests** for each piece: estate, seam, turns, index, chords, ledger,
-  roster, and display finding.
-- **Scenarios:** `providers-modal` passes, failing since #329;
-  `rs-two-screens`, `rs-three-screens`, `rl-make` and `rl-run` (+1100)
-  still pass.
-- **The full gate and the first ARM run:** in the PR.
+- **Before and after shots** of 11 components, as gallery card and real
+  slide, at 1440×900 and 1100×700 (`target/drills/m2/`). The six
+  already-moved components are unchanged. The lists now paint on the real
+  slide and fit their rows at both sizes.
+- **Unit tests:**
+  - `every_body_paints_one_target_per_item`;
+  - `every_body_survives_a_tiny_stage` (it caught a crash on the Layouts
+    shelf's small live cards before landing);
+  - `every_body_has_a_painter_and_every_painter_a_body`;
+  - `a_body_names_what_the_component_paints`;
+  - `a_list_items_words_change_in_place`.
+- **Scenarios:**
+  - `list-items` and `list-items-1100` pass: tap row 2, change its title,
+    and the slide says it;
+  - 20 slide and editor scenarios pass: the LS2a and LK chain, the
+    Library and Studio, LS4a, LS3a and RL. `look-spread` and `own-looks`
+    need their folders cleared first, as their notes say.
+- **The full gate:** `cargo green` passes on Windows (1,514 tests passed,
+  0 failed; 28 contracts compared, every one only grew). The hosted lanes
+  run on the PR.
 
 ## Known broken (rechecked 2026-11-29 unless marked)
 
@@ -94,7 +97,8 @@ window, full screen on a display the system reports.
 11. **Codex is not smooth** (verified 2026-10-20): the depot's Codex lacks
     `codex-resources/` and `codex-path/`; unmapped notifications become
     UNKNOWN cards; native resume is written but off.
-12. **Lists and data cards paint only their words** until R311 M2–M5.
+12. **Columns, charts and the interactive cards paint only their words on a
+    real slide** until R311 M3–M5 (lists fixed in M2).
 13. **No engine shows its startup** (R276).
 14. **Analytics can write but not query** (no DataFusion).
 15. **The UI still states the old split**: "Raw material, never app
@@ -121,12 +125,12 @@ window, full screen on a display the system reports.
 
 | Plan | State |
 |---|---|
-| [Run on any screen](plans/run-on-any-screen.md), R314, R315 | Approved 2026-11-29. RS1 landed (#337). RS2 built (this PR). |
+| [Run on any screen](plans/run-on-any-screen.md), R314, R315 | RS1 (#337) and RS2 (#338) landed. A real two-screen run is owed on the operator's setup. |
 | Moments, R314 | Not written yet: a tap plays a moment that opens into a modal to drill into; cues on the stage, advanced by left and right clicks; drag and drop on the live stage (LS4c's interactive components running in the show). Keys assigned to events come later, with an OBS module (ruled). |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | Ruled first; BE0 waits on the operator. No code. |
 | [Internal build](plans/internal-build.md), R312, R313 | Order ruled 2026-11-27: IB1, then code context. The devtools family is "Not yet". No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
-| [Move and organize](plans/organize-code-and-data.md), R311 | M1, M6, M7 landed. M2–M5 and M8 open. |
+| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M6, M7 landed. M2 built (this PR). M3–M5, then M8. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
 | [Portable storage](plans/portable-storage.md) | ST1–ST3 and ST5 done. |
 
@@ -139,17 +143,21 @@ window, full screen on a display the system reports.
 
 ## Next, in order
 
-1. **Read `main`'s run after RS2 merges**, the ARM lane included; a red lane
-   is the next work.
-2. **Moments:** the plan, for the operator's approval:
-   - a tap plays a moment, which opens into a modal to drill into;
-   - stage cues, advanced by clicks;
+1. **Land M2,** then read `main`'s run on all three lanes; a red lane is the
+   next work.
+2. **M3 to M5** ([move and organize](plans/organize-code-and-data.md)):
+   - M3: columns (split, compare);
+   - M4: the eight charts;
+   - M5: the interactive cards, stats and code included, with their state in
+     `state.rs`.
+   Each goes through the same seven steps, with before and after shots.
+3. **M8:** the operator's library move.
+4. **Moments** (R314), once the components are on one pattern:
+   - a tap plays a moment that opens into a modal;
+   - stage cues advanced by clicks;
    - drag and drop on the live stage.
-3. **Scenarios that tell the truth:** hermetic libraries, and the chat
+5. **Scenarios that tell the truth:** hermetic libraries, and the chat
    captures.
-4. **A fresh ARM build** for the GB10: the manual nightly
-   (`gh workflow run nightly`) publishes `devpulselabs-linux-aarch64.zip`.
-   It last ran on 2026-11-09, and publishing waits on the operator's word.
 
 ## Hazards outside this repo
 

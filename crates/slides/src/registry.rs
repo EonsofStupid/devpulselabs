@@ -1,18 +1,25 @@
 //! The template registry — the catalog's census.
 //!
-//! A template = its contract (`component.json`, `dpl.component/1`) + a
-//! stateful instance. [`demos`] constructs one live instance of every
-//! registered template from its contract's first example — the Library
-//! gallery renders that list, so a template that exists but never shows is
-//! impossible (the gallery gate).
+//! A component = its contract (`component.json`, `dpl.component/1`), painted
+//! by the one renderer; a component that paints part of the slide itself
+//! (a list's rows, a chart's marks) adds a `paint.rs` (R311 M2). [`demos`]
+//! builds one gallery card of every registered component from its contract's
+//! first example — the Library gallery renders that list, so a component that
+//! exists but never shows is impossible (the gallery gate).
 //!
 //! Adding a component: its folder under `components/`, named by its contract
-//! id, holding its `component.json` and `mod.rs`; one `pub mod` line in
-//! `components/mod.rs`; then ONE line in [`demos`]. Nothing else enumerates
-//! components anywhere; [`components`] is derived from it.
+//! id, holding its `component.json` and `mod.rs` (and `paint.rs` when its
+//! layout has a body); one `pub mod` line in `components/mod.rs`; ONE line in
+//! [`demos`]; and, with a body, ONE line in [`painter_of`]. Nothing else
+//! enumerates components anywhere; [`components`] is derived from [`demos`].
+//!
+//! Until R311 M5 lands, the components not yet moved are still a stateful
+//! struct each, painting themselves (`SlideTemplate::ui`).
 
 use crate::components;
-use dpl_doc::component::ComponentContract;
+use crate::motion::Clock;
+use crate::render::body::Paint;
+use dpl_doc::component::{example_values, ComponentContract};
 
 /// A template's current values in its contract's shape: one key per slot,
 /// prop and axis id. Every template has it, because every template is
@@ -41,21 +48,71 @@ pub trait SlideTemplate: ComponentValues {
     fn restart(&mut self) {}
 }
 
-/// One live demo instance of EVERY registered template, registry order:
-/// layouts first, then the charts. One line per component.
+/// A component the one renderer paints, as its gallery card: its contract's
+/// first example, on its own clock (R311 M2). Every component ends here once
+/// M5 lands.
+#[derive(serde::Serialize)]
+#[serde(transparent)]
+pub struct Card {
+    #[serde(skip)]
+    contract: &'static ComponentContract,
+    values: serde_json::Value,
+    #[serde(skip)]
+    clock: Clock,
+}
+
+impl Card {
+    /// `contract`'s first example, ready to paint.
+    pub fn of(contract: &'static ComponentContract) -> Self {
+        Self {
+            contract,
+            values: example_values(contract, 0)
+                .unwrap_or_else(|| panic!("{} has an example (the contract rules)", contract.id)),
+            clock: Clock::default(),
+        }
+    }
+}
+
+impl SlideTemplate for Card {
+    fn spec(&self) -> &'static ComponentContract {
+        self.contract
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        crate::render::template::paint_template(ui, self.contract, &self.values, &mut self.clock);
+    }
+
+    fn restart(&mut self) {
+        self.clock.restart();
+    }
+}
+
+/// The painter of every component whose layout has a body (R311 M2). One
+/// line per component.
+pub fn painter_of(id: &str) -> Option<Paint> {
+    match id {
+        "agenda" => Some(components::agenda::paint::paint),
+        "features" => Some(components::features::paint::paint),
+        "timeline" => Some(components::timeline::paint::paint),
+        _ => None,
+    }
+}
+
+/// One gallery card of EVERY registered component, registry order: layouts
+/// first, then the charts. One line per component.
 pub fn demos() -> Vec<Box<dyn SlideTemplate>> {
     vec![
-        Box::new(components::title::TitleCard::demo()),
-        Box::new(components::media::MediaFrame::demo()),
-        Box::new(components::quote::Quote::demo()),
-        Box::new(components::section::SectionDivider::demo()),
-        Box::new(components::agenda::Agenda::demo()),
-        Box::new(components::stat::BigNumber::demo()),
-        Box::new(components::callout::CalloutCard::demo()),
+        Box::new(Card::of(components::title::contract())),
+        Box::new(Card::of(components::media::contract())),
+        Box::new(Card::of(components::quote::contract())),
+        Box::new(Card::of(components::section::contract())),
+        Box::new(Card::of(components::agenda::contract())),
+        Box::new(Card::of(components::stat::contract())),
+        Box::new(Card::of(components::callout::contract())),
         Box::new(components::split::SplitPanel::demo()),
         Box::new(components::compare::CompareVs::demo()),
-        Box::new(components::features::FeatureGrid::demo()),
-        Box::new(components::timeline::Timeline::demo()),
+        Box::new(Card::of(components::features::contract())),
+        Box::new(Card::of(components::timeline::contract())),
         Box::new(components::checklist::Checklist::demo()),
         Box::new(components::reveal::RevealList::demo()),
         Box::new(components::choice::ChoicePoll::demo()),
@@ -213,6 +270,11 @@ mod tests {
                 "the folder is named by its contract id"
             );
             assert!(path.join("mod.rs").is_file(), "components/{name}/mod.rs");
+            assert_eq!(
+                path.join("paint.rs").is_file(),
+                painter_of(&id).is_some(),
+                "components/{name}/paint.rs exists exactly when the component has a painter"
+            );
             for file in std::fs::read_dir(&path).expect("read the component folder") {
                 let file = file.expect("dir entry").file_name();
                 let file = file.to_string_lossy();
@@ -285,6 +347,21 @@ mod tests {
             on_disk, registered,
             "contracts on disk vs registered templates"
         );
+    }
+
+    /// R311 M2: a layout with a body has a painter, and a painter has a
+    /// body to paint.
+    #[test]
+    fn every_body_has_a_painter_and_every_painter_a_body() {
+        for contract in components() {
+            let body = contract.layout.as_ref().is_some_and(|l| l.body.is_some());
+            assert_eq!(
+                body,
+                painter_of(&contract.id).is_some(),
+                "{}: a body and a painter go together",
+                contract.id
+            );
+        }
     }
 
     /// The registry and the contracts match one-to-one, in registry order.

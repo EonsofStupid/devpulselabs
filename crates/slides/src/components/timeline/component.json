@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "timeline",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Timeline",
   "summary": "Milestones on a baseline that draws in, dots popping in order — the 'how we got here'.",
   "class": "animation",
@@ -63,5 +63,13 @@
       }
     }
   ],
-  "provenance": {}
+  "provenance": {},
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [
+      { "slot": "heading", "size": "h2", "ink": "strong" }
+    ],
+    "body": { "slots": ["stops"] }
+  }
 }

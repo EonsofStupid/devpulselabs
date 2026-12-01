@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "features",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Feature grid",
   "summary": "A 2×2 board of feature cards — tone glyph, title, one-liner. Diagonal fade-in.",
   "class": "split",
@@ -69,5 +69,13 @@
       }
     }
   ],
-  "provenance": {}
+  "provenance": {},
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [
+      { "slot": "heading", "size": "h2", "ink": "strong" }
+    ],
+    "body": { "slots": ["features"] }
+  }
 }

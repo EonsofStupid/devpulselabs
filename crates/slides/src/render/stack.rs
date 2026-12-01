@@ -2,6 +2,7 @@
 //! column, its container, its decorations — measured, shrunk to fit, painted.
 
 use super::background::background;
+use super::body::Body;
 use super::refs::{family_of, size_of};
 use super::{laid_out, Playhead, RenderMap, Stage};
 use crate::elements::divider::rule;
@@ -123,6 +124,8 @@ pub(super) fn render_inner(
     // rule above a slot, and where the column sits. No layout: none of them,
     // and the column sits in the middle of the stage, exactly as before.
     let slot_of = |block: &dpl_doc::Block| laid.as_ref().and_then(|l| l.slot(block.id()));
+    // A slot the component paints itself (R311 M2) never enters the column.
+    let in_body = |block: &dpl_doc::Block| laid.as_ref().is_some_and(|l| l.in_body(block.id()));
     let flow = match laid.as_ref().and_then(|l| l.container) {
         Some(Container::Card) => {
             let card = Rect::from_center_size(
@@ -154,13 +157,17 @@ pub(super) fn render_inner(
     let pinned: Vec<bool> = slide
         .blocks
         .iter()
-        .map(|b| b.words().is_some() && slot_of(b).is_some_and(|s| s.place == Some(Place::Top)))
+        .map(|b| {
+            b.words().is_some()
+                && !in_body(b)
+                && slot_of(b).is_some_and(|s| s.place == Some(Place::Top))
+        })
         .collect();
     let in_flow: Vec<bool> = slide
         .blocks
         .iter()
         .zip(&pinned)
-        .map(|(b, pin)| b.words().is_some() && !pin)
+        .map(|(b, pin)| b.words().is_some() && !pin && !in_body(b))
         .collect();
     let ruled: Vec<Option<dpl_doc::component::Rule>> = slide
         .blocks
@@ -230,7 +237,14 @@ pub(super) fn render_inner(
     // Shrink to fit: lines taller than the stage scale down together rather
     // than run off it, so a look's big size never clips the words (LK3).
     // Wrapping changes with size, so a second pass settles it.
-    let room = (flow.height() - pad * 2.0).max(1.0);
+    // A body (R311 M2) keeps two thirds of the room: on a small stage the
+    // column's words shrink into the top third rather than crowd it out.
+    let column_share = if laid.as_ref().is_some_and(|l| !l.body.is_empty()) {
+        1.0 / 3.0
+    } else {
+        1.0
+    };
+    let room = ((flow.height() - pad * 2.0) * column_share).max(1.0);
     let mut fit = 1.0_f32;
     let mut heights = measure(fit);
     let mut total = total_of(&heights);
@@ -263,6 +277,9 @@ pub(super) fn render_inner(
     };
     let mut pin_y = flow.min.y + pad;
     for (i, block) in slide.blocks.iter().enumerate() {
+        if in_body(block) {
+            continue;
+        }
         let Some(dpl_doc::Words {
             id,
             text,
@@ -361,6 +378,31 @@ pub(super) fn render_inner(
             pin_y += heights[i] + gap;
         } else {
             y += heights[i] + gap;
+        }
+    }
+    // The body (R311 M2): the room under the column goes to the component's
+    // own painter, which says where each item landed.
+    let body_slots = laid.as_ref().map_or(&[][..], |l| l.body.as_slice());
+    let paint = if body_slots.is_empty() {
+        None
+    } else {
+        crate::registry::painter_of(slide.component_id())
+    };
+    if let Some(paint) = paint {
+        let room = Rect::from_min_max(
+            egui::pos2(flow.min.x + pad, y),
+            egui::pos2(flow.max.x - pad, flow.max.y - pad),
+        );
+        if room.is_positive() && body_slots.iter().all(|id| visible_at(id)) {
+            map.blocks.extend(paint(&Body {
+                painter: &painter,
+                rect: room,
+                fluid,
+                accent: card_accent,
+                slide,
+                now,
+                t0,
+            }));
         }
     }
     map
