@@ -1,0 +1,154 @@
+{"ts":"2026-10-09T18:18:27Z","event":"session.reengaged","milestone":"","detail":"source=new"}
+{"ts":"2026-10-09T18:25:59Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T18:29:33Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-09T18:30:02Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T18:38:33Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T18:42:02Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T18:43:49Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T18:45:45Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T18:47:44Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T19:40:38Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T19:41:20Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T19:42:20Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T19:45:07Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T19:46:30Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T19:53:34Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-09T19:54:19Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T19:55:16Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-09T19:58:03Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T21:24:48Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T21:47:14Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-09T21:47:17Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-09T21:48:26Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-09T22:22:18Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-10-10T14:52:07Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-10T14:52:08Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=c:Usersjessa.copilotsession-state38c856b3-218f-4799-a174-0998ea7d5915events.jsonl"}
+{"ts":"2026-10-11T16:15:36Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-11T16:15:36Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-11T16:15:38Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=c:Usersjessa.copilotsession-state38c856b3-218f-4799-a174-0998ea7d5915events.jsonl"}
+{"ts":"2026-10-11T16:15:38Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=c:Usersjessa.copilotsession-state38c856b3-218f-4799-a174-0998ea7d5915events.jsonl"}
+{"ts":"2026-10-11T16:15:40Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-12T02:29:16Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-12T04:38:29Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-12T04:38:30Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-12T04:38:30Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-12T04:38:31Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-12T04:38:32Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-12T09:36:33Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-12T09:38:32Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-12T09:38:33Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-13T22:35:51Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-13T22:35:53Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-13T22:35:59Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-13T22:35:59Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-13T22:36:05Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-15T18:08:18Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-15T18:08:18Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-15T18:08:20Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-16T00:46:15Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-16T00:46:15Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-16T00:46:17Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-17T02:02:35Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-17T02:02:36Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-17T02:02:38Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-19T03:17:53Z","event":"milestone.targeted","milestone":"chat-c1-mock","detail":"scope=resume subscription sign-in and shared state; complete reviewable C1 mock"}
+{"ts":"2026-10-19T03:18:34Z","event":"plan.built","milestone":"chat-c1-mock","detail":"path=docs/plans/chat-c1-mock.md; resume amendment and gap review"}
+{"ts":"2026-10-19T03:18:34Z","event":"drift.check","milestone":"chat-c1-mock","detail":"step=2 verdict=on-plan"}
+{"ts":"2026-10-19T04:35:53Z","event":"work.progress","milestone":"chat-c1-mock","detail":"step=3 browser mock verification passed; 10 captures 19 sample checks"}
+{"ts":"2026-10-19T04:35:53Z","event":"journal.written","milestone":"chat-c1-mock","detail":"path=docs/journal/2026-10-19-chat-subscriptions-resume.md; review pending"}
+{"ts":"2026-10-19T17:31:05Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-19T17:31:07Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-19T17:31:09Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-19T17:35:08Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-19T17:36:46Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-19T17:36:47Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-19T17:39:56Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-19T17:39:57Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-19T17:39:58Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-19T17:39:59Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-19T17:40:00Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-20T18:22:02Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-20T18:23:25Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-20T18:23:26Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-22T03:44:22Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-22T03:46:17Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-22T03:46:18Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-24T01:01:44Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-24T01:03:07Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-24T01:03:09Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-24T18:27:56Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-24T18:29:16Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-24T18:29:18Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-27T01:21:09Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-27T01:21:11Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-27T02:24:57Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-27T02:26:13Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-27T02:26:14Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-27T05:22:10Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-27T11:48:04Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-27T11:48:05Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-27T15:00:31Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-27T15:01:55Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-27T15:01:56Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-27T21:24:30Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-28T16:46:53Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-10-28T16:46:54Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-28T20:36:05Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-10-29T13:23:33Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-10-29T13:23:53Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-10-29T13:23:53Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-10-29T13:23:54Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-29T13:23:55Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-10-29T13:23:56Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-11-01T22:28:08Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-01T22:28:10Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-01T22:28:14Z","event":"session.reengaged","milestone":"","detail":"source=new"}
+{"ts":"2026-11-01T23:43:49Z","event":"session.ended","milestone":"","detail":"reason=complete"}
+{"ts":"2026-11-02T19:17:02Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-11-02T19:19:20Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-02T19:19:32Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-11-02T19:24:05Z","event":"session.ended","milestone":"","detail":"reason=user_exit"}
+{"ts":"2026-11-04T06:48:57Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-04T06:49:00Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-11-05T23:40:21Z","event":"milestone.targeted","milestone":"recording-for-ai","detail":"scope=RA1a: format v1, segments, one clock, frozen-video fix, rescan fix (plan approved 2026-11-05, #312 merged 95a6516)"}
+{"ts":"2026-11-06T00:43:37Z","event":"work.progress","milestone":"recording-for-ai","detail":"step=RA1a.1 rescan walks the organized inbox; -poster.jpg rides its video; 24 index tests"}
+{"ts":"2026-11-06T00:47:29Z","event":"work.progress","milestone":"recording-for-ai","detail":"step=RA1a.2 an ended capture stops the recording; dead slot evicted; status says where"}
+{"ts":"2026-11-06T07:35:12Z","event":"verify.eguipilot","milestone":"recording-for-ai","detail":"scenario=capture-cli record 6s pause 2-4 verdict=pass (segments 0-47, 47-107; clock held)"}
+{"ts":"2026-11-06T08:46:38Z","event":"work.progress","milestone":"recording-for-ai","detail":"step=RA1a landed #313 as fd61108 (double-green); exe rebuilt"}
+{"ts":"2026-11-07T14:39:58Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-07T14:40:10Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-07T14:40:17Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-11-07T14:45:08Z","event":"session.ended","milestone":"","detail":"reason=user_exit"}
+{"ts":"2026-11-07T22:03:26Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-11-07T22:03:35Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-07T22:03:37Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabsd0ec6155-b7fb-480f-b3ea-5b7ca10f26c7.jsonl"}
+{"ts":"2026-11-08T19:08:18Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-11-08T19:11:07Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-08T19:14:43Z","event":"session.ended","milestone":"","detail":"reason=user_exit"}
+{"ts":"2026-11-08T19:29:34Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-08T19:33:37Z","event":"session.ended","milestone":"","detail":"reason=user_exit"}
+{"ts":"2026-11-11T18:27:54Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-11T18:28:04Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-12T14:00:05Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-12T23:00:41Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-13T23:50:12Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-11-14T02:02:33Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-14T02:02:33Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabs118c278c-2ffa-4b17-b233-8fb26c79b7d5.jsonl"}
+{"ts":"2026-11-18T01:23:14Z","event":"compact.pre","milestone":"","detail":"trigger=auto"}
+{"ts":"2026-11-19T00:37:13Z","event":"session.reengaged","milestone":"","detail":"source=compact"}
+{"ts":"2026-11-19T00:37:14Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabs118c278c-2ffa-4b17-b233-8fb26c79b7d5.jsonl"}
+{"ts":"2026-11-19T01:56:58Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-19T01:57:05Z","event":"transcript.reviewed","milestone":"","detail":"entries=500 from=C:Usersjessa.claudeprojectsd--localdev-devpulselabs118c278c-2ffa-4b17-b233-8fb26c79b7d5.jsonl"}
+{"ts":"2026-11-19T01:57:10Z","event":"session.ended","milestone":"","detail":"reason=other"}
+{"ts":"2026-11-19T15:32:02Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-21T00:08:35Z","event":"milestone.targeted","milestone":"chat-testable-windows","detail":"scope=Native new-chat flow roles passive presence and Windows build"}
+{"ts":"2026-11-21T00:08:35Z","event":"plan.built","milestone":"chat-testable-windows","detail":"path=docs/plans/chat-testable-windows.md"}
+{"ts":"2026-11-21T03:25:34Z","event":"drift.check","milestone":"chat-testable-windows","detail":"step=0 verdict=corrected platform context replaces chat-owned project setup"}
+{"ts":"2026-11-21T03:42:05Z","event":"work.progress","milestone":"chat-testable-windows","detail":"step=0 platform context wired, separate setup removed, storage retry available"}
+{"ts":"2026-11-21T03:44:48Z","event":"journal.written","milestone":"chat-testable-windows","detail":"path=docs/journal/2026-11-20-chat-testable-windows.md"}
+{"ts":"2026-11-21T15:58:03Z","event":"verify.eguipilot","milestone":"chat-testable-windows","detail":"scenario=chat-new verdict=pass final-run=89456 live-codex-reply=observed"}
+{"ts":"2026-11-21T20:02:30Z","event":"plan.built","milestone":"chat-provider-golden-pattern","detail":"path=docs/plans/chat-provider-golden-pattern.md R302 planning-only project-authority-defect-recorded"}
+{"ts":"2026-11-23T01:40:34Z","event":"work.progress","milestone":"main-reconciliation","detail":"step=4 preserved=2a7d0a5 baseline=67fe63f guard-tests=3-pass"}
+{"ts":"2026-11-23T23:09:02Z","event":"session.reengaged","milestone":"","detail":"source=resume"}
+{"ts":"2026-11-24T20:01:24Z","event":"session.reengaged","milestone":"","detail":"source=startup"}
+{"ts":"2026-11-29T01:32:40Z","event":"session.ended","milestone":"","detail":"reason=other"}

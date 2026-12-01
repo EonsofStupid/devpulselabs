@@ -1,0 +1,1 @@
+GoldenPatterns needs to be established for these so we have it concise per major identifier boundary that then allows us to move forward boring predictable file and folders being established.,

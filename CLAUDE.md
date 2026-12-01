@@ -5,6 +5,8 @@ Before a new milestone: `cargo xtask baseline start` must also pass (clean and
 equal to remote main). Finish and merge current work first; preserve drafts
 when reconciling. Repeat the check before delivery. See `AGENTS.md`.
 
+All specific 
+
 Read `docs/status.md` FIRST — where we are (now, known broken, next). Then
 `docs/requirements.md` — the operator's words, verbatim; nothing else is
 built. Then `docs/README.md` — the map: which ONE doc is the truth for each
