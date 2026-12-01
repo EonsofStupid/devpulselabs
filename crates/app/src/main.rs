@@ -194,6 +194,14 @@ fn main() -> eframe::Result {
     // overlay editor at boot. The overlay opens only on a tap, so this is how
     // it gets photographed; pair it with `--content-root` to write to scratch.
     let author_editor = args.iter().any(|a| a == "--author-editor");
+    // `--author-layout <id>` — start a card from one layout (a component id)
+    // and open its editor, the same path a tapped Layouts card takes, so any
+    // component can be photographed as a real slide.
+    let author_layout: Option<String> = args
+        .iter()
+        .position(|a| a == "--author-layout")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
     // `--card-tab <slug>` — open the card editor on one tab (words/background/
     // movement/quote/picture/on-tap/help). Words is the default, so this is
     // how any other tab gets photographed.
@@ -308,6 +316,15 @@ fn main() -> eframe::Result {
     let run_lesson: Option<String> = args
         .iter()
         .position(|a| a == "--run-lesson")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    // `--displays "<Name:WxH@X,Y[*];...>"` — harness only (R314): a display
+    // list that stands in for the system's, so scenarios prove one, two and
+    // three displays on any machine; the show then opens as an ordinary
+    // window, never the machine's whole screen.
+    let displays: Option<String> = args
+        .iter()
+        .position(|a| a == "--displays")
         .and_then(|i| args.get(i + 1))
         .cloned();
     // `--presenter-drill <n>` — with `--present`, open the teleprompter
@@ -669,6 +686,7 @@ fn main() -> eframe::Result {
                 focus,
                 lib_section,
                 author_editor,
+                author_layout,
                 author_container,
                 author_draft,
                 card_tab,
@@ -689,6 +707,7 @@ fn main() -> eframe::Result {
                 present,
                 run_lesson,
                 presenter_drill,
+                displays,
                 session_drill,
                 open_session,
                 open_replay,
@@ -970,6 +989,7 @@ struct Boot {
     focus: Option<String>,
     lib_section: Option<String>,
     author_editor: bool,
+    author_layout: Option<String>,
     author_container: Option<String>,
     author_draft: usize,
     card_tab: Option<String>,
@@ -990,6 +1010,8 @@ struct Boot {
     present: Option<String>,
     run_lesson: Option<String>,
     presenter_drill: Option<usize>,
+    /// Harness only: stand-in displays for Run (R314).
+    displays: Option<String>,
     session_drill: Option<u32>,
     open_session: Option<String>,
     open_replay: Option<String>,
@@ -1019,6 +1041,9 @@ struct App {
     /// The estate every holder shares, kept here so a reconnect can reopen
     /// it in place (ST2b).
     estate: Option<std::sync::Arc<dpl_estate::Estate>>,
+    /// Another DevPULSE window had this library open first (R314): this
+    /// window's estate is its own and not kept, and the banner says so.
+    second_window: bool,
     /// Where the library was when the app opened, and how many times a
     /// library had opened then: a new count means it came back (ST2b).
     library_at: Option<std::path::PathBuf>,
@@ -1086,6 +1111,7 @@ impl App {
             focus,
             lib_section,
             author_editor,
+            author_layout,
             author_container,
             author_draft,
             card_tab,
@@ -1106,6 +1132,7 @@ impl App {
             present,
             run_lesson,
             presenter_drill,
+            displays,
             session_drill,
             open_session,
             open_replay,
@@ -1142,6 +1169,9 @@ impl App {
         }
         if author_editor {
             workbench.open_author_editor();
+        }
+        if let Some(id) = &author_layout {
+            workbench.open_author_layout(id);
         }
         // After the editor seam: the tab only exists once the overlay is open,
         // and this opens one itself when nothing else did.
@@ -1189,6 +1219,11 @@ impl App {
         let shell_jobs_rx = fabric.subscribe_jobs();
         let shell_providers_rx = fabric.subscribe_providers();
         let mut present_hub = dpl_hub_present::PresentHub::new(fabric.clone());
+        if let Some(spec) = &displays {
+            if let Err(e) = present_hub.inject_displays(spec) {
+                eprintln!("{e}");
+            }
+        }
         if let Some(id) = &present {
             present_hub.open_show(id);
         } else if let Some(id) = &run_lesson {
@@ -1200,6 +1235,9 @@ impl App {
         }
         // Ring-0 estate (Fjall+Moka): durable shell route + WiredFRONT
         // lastComp for the agent seam. Open failure never kills the app.
+        // A second DevPULSE window on this library (R314) finds it held: it
+        // keeps an estate of its own, not saved, and says so.
+        let mut second_window = false;
         let estate: Option<std::sync::Arc<dpl_estate::Estate>> =
             match dpl_estate::Estate::open_guarded(
                 &dpl_roots::userdata_root().join("estate"),
@@ -1218,6 +1256,27 @@ impl App {
                         );
                     }
                     Some(std::sync::Arc::new(e))
+                }
+                Err(dpl_estate::OpenError::InUse(held)) => {
+                    second_window = true;
+                    let own = std::env::temp_dir()
+                        .join("devpulselabs-second-window")
+                        .join(format!("estate-{}", std::process::id()));
+                    let _ = std::fs::remove_dir_all(&own);
+                    match dpl_estate::Estate::open(&own) {
+                        Ok(e) => {
+                            tracing::info!(
+                                held = %held.display(),
+                                own = %own.display(),
+                                "another DevPULSE window has this library open — this window keeps its own estate, not saved"
+                            );
+                            Some(std::sync::Arc::new(e))
+                        }
+                        Err(e) => {
+                            tracing::warn!(%e, "second window's own estate failed — durable seam state disabled");
+                            None
+                        }
+                    }
                 }
                 Err(e) => {
                     tracing::warn!(%e, "estate open failed — durable seam state disabled");
@@ -1419,6 +1478,9 @@ impl App {
             shell_jobs_rx,
             shell_providers_rx,
         );
+        if second_window {
+            shell.set_library_notice(Some(dpl_shell::LibraryNotice::SecondWindow));
+        }
         shell
             .register_window_accessory(dpl_shell::status::WindowAccessory {
                 key: dpl_chat_window::WINDOW_KEY,
@@ -1546,6 +1608,7 @@ impl App {
         Self {
             shell,
             estate,
+            second_window,
             library_at: dpl_roots::library(),
             library_opened: dpl_roots::generation(),
             library_watch: None,
@@ -1712,12 +1775,21 @@ impl App {
             self.library_watch = None;
             let now = dpl_roots::library();
             if now == self.library_at {
-                if let Some(estate) = &self.estate {
-                    if let Err(error) = estate.reopen(&dpl_roots::userdata_root().join("estate")) {
-                        tracing::warn!(%error, "estate could not reopen after the library came back");
+                // A second window's estate is its own, outside the library:
+                // nothing to reopen, and it is still the second window.
+                if self.second_window {
+                    self.shell
+                        .set_library_notice(Some(dpl_shell::LibraryNotice::SecondWindow));
+                } else {
+                    if let Some(estate) = &self.estate {
+                        if let Err(error) =
+                            estate.reopen(&dpl_roots::userdata_root().join("estate"))
+                        {
+                            tracing::warn!(%error, "estate could not reopen after the library came back");
+                        }
                     }
+                    self.shell.set_library_notice(None);
                 }
-                self.shell.set_library_notice(None);
                 tracing::info!(library = %label, "library back; kept edits saving");
             } else {
                 let place = now

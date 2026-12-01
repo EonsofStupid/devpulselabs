@@ -371,7 +371,8 @@ that slide it has a source of truth."*
 
 ### 4.0 Why it must change — the ground truth
 
-`crates/slides/src/document.rs:309-463`, `render_inner`, is the ONE path every
+`render_inner` (then `crates/slides/src/document.rs:309-463`; since 2026-11-25
+`crates/slides/src/render/stack.rs`) is the ONE path every
 surface renders a document through. Read in full 2026-08-09:
 
 - **Layout is a single centred vertical stack** — `y += heights[i] + gap`
@@ -563,6 +564,49 @@ fidelity budget (§5). No template hand-paints.
 one `Stack` group, proven pixel-identical (§4.2). The W-series hand-painted
 templates are re-expressed as node trees in the §6.3 big-bang pass; each
 migration deletes bespoke paint.
+
+### 4.7 Where a component lives — one folder, fixed file names
+
+Enforced by the `dpl-slides` test `every_component_folder_follows_the_pattern`.
+
+```text
+crates/slides/src/
+  components/
+    mod.rs            one `pub mod <id>;` per folder, alphabetical; nothing else
+    <id>/             the contract id in snake_case (`stat`, `bar_compare`)
+      component.json  the contract: slots, props, variant axes, examples, layout
+      mod.rs          its doc comment, `pub mod paint;` when it has one, and
+                      `component_contract!` (until R311 M5: the struct of a
+                      component not yet moved)
+      paint.rs        only when its layout has a body (lists, charts):
+                      `pub fn paint(body: &Body) -> Vec<(String, Rect)>`
+      state.rs        only when it is interactive
+  chart/              what the chart components share
+  render/             the one renderer: mod (entry points), stack, body,
+                      background, refs, template, doc_slide, tests
+  elements/  blocks/  registry.rs  contract.rs  frame.rs  motion.rs
+```
+
+- **The folder name is the contract id.** Layouts and charts share one folder;
+  a component's kind is its contract's `class`, never its path.
+- **No file re-exports another's items.** Callers name the module that
+  defines a thing (`dpl_slides::registry::contract_of`).
+- **The renderer paints; a body is the component's own part** (R311 M2).
+  The contract's `layout` names the column's slots and, under `body`, the
+  slots its `paint.rs` draws (a list's rows, a chart's marks). The renderer
+  paints the column at the top, which takes at most a third of the room,
+  and hands the rest to the painter as a `Body`: rect, fluid scale, the
+  card's colour, the slide, the clock. The painter returns one rect per
+  item (`<slot>/<n>`), so the editor can select it; an item whose contents
+  outgrow its rect shrinks them by one factor (`Body::fit`).
+- **Variants live with the slide, never in the library** (R285, R287,
+  R316): a slide keeps its own `variant`, and a lesson its choice for one
+  use. A component holds no slide's data.
+- **Adding a component** is its folder, one line in `components/mod.rs`, one
+  line in `registry::demos` and, with a body, one line in
+  `registry::painter_of`.
+- The `contracts` phase of `cargo green` follows a contract by its `id`, so
+  moving a folder never hides a contract from the only-grows rule.
 
 ---
 

@@ -1,0 +1,75 @@
+# R311 M2: a list item on a real slide is its own tap target, with its own
+# tray. The editor opens on a new Agenda card (`--author-layout agenda`);
+# tap the second row, change its title in the item's tray, and the row
+# on the slide says the new words. Fixture `author-m2` (scratch content
+# root); clear `target/eguipilotai/m2/content` first.
+id = "list-items"
+fixture = "author-m2"
+record = true
+
+[[steps]]
+kind = "wait"
+milliseconds = 2500
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/editor.item/items/1"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/editor.item/items/1"
+
+[[steps]]
+kind = "wait"
+milliseconds = 600
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/editor.item-field/title"
+
+[[steps]]
+kind = "capture"
+name = "list-items-selected"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "fill"
+text = "What a question really costs"
+
+[steps.action.target]
+id = "root/editor.item-field/title"
+
+[[steps]]
+kind = "wait"
+milliseconds = 800
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "text"
+value = "What a question really costs"
+
+[steps.expectation.target]
+id = "root/editor.item/items/1"
+
+[[steps]]
+kind = "capture"
+name = "list-items-changed"

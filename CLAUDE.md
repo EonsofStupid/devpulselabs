@@ -64,7 +64,7 @@ The tool depot is staged beside it from
   `main` is unprotected. Once the full `cargo green` passes on this
   machine, merge the milestone's PR at once with
   `gh pr merge <n> --squash --delete-branch`; do not wait for the hosted
-  lanes. Both lanes still run on the PR and again on `main` after the
+  lanes. All three hosted lanes still run on the PR and again on `main` after the
   merge. Read `main`'s run (`gh run list --branch main --limit 1`); a red
   lane is the next work, ahead of anything new. The local gate proves
   only this machine's OS: #139 broke Windows (unconditional x11rb →
@@ -118,10 +118,10 @@ The tool depot is staged beside it from
   reuses another branch's compiled crates and reports false errors.
 - Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-07-27):
   `--screenshot <png> --shot-frame <n> --route <hub/sub> --focus <id>
-  --lib-section <slug> --author-editor --author-container <kind>
+  --lib-section <slug> --author-editor --author-layout <id> --author-container <kind>
   --author-draft <n> --card-tab <slug>
   --window <w>x<h> --mood 0 --viziwiz --viziwiz-snap --present <id> --run-lesson <id>
-  --presenter-drill <n> --session-drill <s> --steps-hotkey-drill
+  --presenter-drill <n> --displays <Name:WxH@X,Y[*];…> --session-drill <s> --steps-hotkey-drill
   --video-drill <s> [--video-format <f>] [--video-audio <mode>] --open-rail <hub>
   --open-episode <e> --open-session <s> --open-replay <rel>
   --clone-seed <seed> <show> <ep> --import-drill <dir> --add-location <dir>
@@ -141,8 +141,9 @@ The tool depot is staged beside it from
 
 ## CI (public repository — GitHub-hosted runners)
 
-- The operator authorized public visibility on 2026-10-30. Both lanes in
-  `.github/workflows/green.yml` use GitHub-hosted runners. Public visibility
+- The operator authorized public visibility on 2026-10-30. The three lanes
+  in `.github/workflows/green.yml` (Windows, Linux x86_64, and Linux aarch64
+  for the operator's GB10, R315) use GitHub-hosted runners. Public visibility
   does not change `LICENSE` or the policy against outside contributions.
 - **Never connect a self-hosted runner to this public repository's
   `pull_request` workflows.** The public transition requires deregistering

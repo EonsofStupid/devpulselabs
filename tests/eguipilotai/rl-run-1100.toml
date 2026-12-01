@@ -14,7 +14,8 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "root/workbench.lessons.lesson/New lesson"
+role = "button"
+name = "New lesson"
 
 [[steps]]
 kind = "wait"
@@ -54,7 +55,7 @@ type = "viewport"
 state = "open"
 
 [steps.expectation.viewport]
-key = "present.presenter"
+key = "present.show"
 
 [[steps]]
 kind = "action"
@@ -63,7 +64,7 @@ kind = "action"
 type = "focus-viewport"
 
 [steps.action.viewport]
-key = "root"
+key = "present.show"
 
 [[steps]]
 kind = "wait"
@@ -76,10 +77,10 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "root/deck/next"
+id = "present.show/deck/next"
 
 [steps.expectation.target.viewport]
-key = "root"
+key = "present.show"
 
 [[steps]]
 kind = "capture"

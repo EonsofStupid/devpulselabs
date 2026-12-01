@@ -66,6 +66,38 @@ impl ProvidersControl<'_> {
 /// than a transient hint.
 pub struct ProvidersPopup<'a> {
     pub providers: &'a [dpl_fabric::ProviderCapability],
+    /// The tallest the list may be: the room above the status bar, so it
+    /// never runs off the window (R314). It scrolls inside that.
+    pub max_height: f32,
+}
+
+/// The roster as the popup shows it (R314): what is on this computer first
+/// — signed in, signing in, signed out, unavailable — and, apart, every AI
+/// the catalog knows that is not installed here. Catalog order within each.
+pub fn ordered(
+    providers: &[dpl_fabric::ProviderCapability],
+) -> (
+    Vec<&dpl_fabric::ProviderCapability>,
+    Vec<&dpl_fabric::ProviderCapability>,
+) {
+    use dpl_fabric::ProviderPresence as P;
+    let rank = |presence: P| match presence {
+        P::Ready => 0,
+        P::SigningIn => 1,
+        P::SignedOut => 2,
+        P::Unavailable => 3,
+        P::NotInstalled => 4,
+    };
+    let mut here: Vec<_> = providers
+        .iter()
+        .filter(|p| p.presence != P::NotInstalled)
+        .collect();
+    here.sort_by_key(|p| rank(p.presence));
+    let more = providers
+        .iter()
+        .filter(|p| p.presence == P::NotInstalled)
+        .collect();
+    (here, more)
 }
 
 /// What the popup asks the shell to do. The popup paints; the shell acts.
@@ -99,13 +131,57 @@ impl ProvidersPopup<'_> {
                 .color(cl::ink::MUTED),
         );
         ui.add_space(cl::space::S3);
-        for provider in self.providers {
-            let card = ui.push_id(provider.id.0, |ui| self.card(ui, provider));
-            if let Some(found) = card.inner {
-                action = Some(found);
-            }
-            ui.add_space(cl::space::S2);
-        }
+        let (here, more) = ordered(self.providers);
+        egui::ScrollArea::vertical()
+            .id_salt("dpl_providers_list")
+            .max_height(self.max_height)
+            // An Area's content gets only last frame's size, so a plain
+            // scroll area would clamp to it and the popup never grow: as
+            // tall as its content, or the whole room when that is more.
+            .min_scrolled_height(self.max_height)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for provider in &here {
+                    let card = ui.push_id(provider.id.0, |ui| self.card(ui, provider));
+                    if let Some(found) = card.inner {
+                        action = Some(found);
+                    }
+                    ui.add_space(cl::space::S2);
+                }
+                if !more.is_empty() {
+                    let header = egui::CollapsingHeader::new(
+                        egui::RichText::new(format!("More AIs ({})", more.len()))
+                            .size(12.0)
+                            .color(cl::ink::MUTED),
+                    )
+                    .id_salt("dpl_providers_more")
+                    .default_open(false)
+                    .show(ui, |ui| {
+                        for provider in &more {
+                            let card = ui.push_id(provider.id.0, |ui| self.card(ui, provider));
+                            if let Some(found) = card.inner {
+                                action = Some(found);
+                            }
+                            ui.add_space(cl::space::S2);
+                        }
+                    });
+                    let open = header.body_returned.is_some();
+                    ui.pilot_track(
+                        &header.header_response,
+                        NodeMetadata::new(
+                            crate::status::PROVIDERS_PILOT_ID.child(&PilotKey::new("more")),
+                            Role::Button,
+                            "More AIs",
+                        )
+                        .value(if open { "expanded" } else { "collapsed" })
+                        .expanded(open),
+                    );
+                    cl::tip(
+                        header.header_response,
+                        "Every other AI DevPULSE knows, not installed on this computer",
+                    );
+                }
+            });
         if self.providers.is_empty() {
             ui.label(
                 egui::RichText::new("No providers registered.")
@@ -394,6 +470,26 @@ mod tests {
         let a = tenure("2015-12-11", 1_800_000_000).expect("tenure");
         let b = tenure("2015-12-11", 1_800_000_001).expect("tenure");
         assert_ne!(a, b);
+    }
+
+    /// R314: the AIs this computer has come first, signed in at the top;
+    /// the rest of the catalog waits apart, in its own order.
+    #[test]
+    fn the_roster_shows_this_computers_ais_first() {
+        use dpl_fabric::ProviderPresence as P;
+        let roster = vec![
+            cap("aider", P::NotInstalled, false),
+            cap("grok", P::SignedOut, false),
+            cap("claude", P::Ready, true),
+            cap("amp", P::NotInstalled, false),
+            cap("codex", P::Ready, true),
+        ];
+        let (here, more) = ordered(&roster);
+        let ids = |list: &[&dpl_fabric::ProviderCapability]| {
+            list.iter().map(|p| p.id.0).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&here), ["claude", "codex", "grok"]);
+        assert_eq!(ids(&more), ["aider", "amp"]);
     }
 
     #[test]

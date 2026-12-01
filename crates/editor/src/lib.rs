@@ -11,7 +11,7 @@
 //! reorder / add / delete blocks are W4b (egui_dnd, RS2).
 
 use dpl_coldlight::{self as cl};
-use dpl_slides::document;
+use dpl_slides::render;
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use egui_pilot_ai::{NodeMetadata, PilotId, PilotKey, UiPilotExt};
 use std::path::{Path, PathBuf};
@@ -707,7 +707,7 @@ impl Editor {
     /// A picture's values as they show: fit (`cover` / `contain`), frame
     /// colour (a hue id, or none) and entrance.
     fn picture_fields(&self, id: &str) -> Option<(String, Option<String>, String)> {
-        let shown = document::shown(&self.slide, &self.styling);
+        let shown = render::shown(&self.slide, &self.styling);
         let block = shown.block(id)?;
         let style = block.style()?;
         Some((
@@ -929,7 +929,7 @@ impl Editor {
         let map = {
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(stage.shrink(2.0)));
             child.set_clip_rect(stage);
-            document::render_traced(
+            render::render_traced(
                 &mut child,
                 stage.shrink(2.0),
                 &shown,
@@ -959,6 +959,12 @@ impl Editor {
         // Each line on the stage is its own tap target, named and reachable
         // (LK3) — a person taps the words; a pilot finds `editor.line/<id>`.
         for (block_id, rect) in &map.blocks {
+            if let Some((slot, n)) = render::body::item_of(block_id) {
+                if self.item_target(ui, block_id, *rect, slot, n) {
+                    picked = Some(Selection::Block(block_id.clone()));
+                }
+                continue;
+            }
             let Some(words) = self.slide.block(block_id).and_then(dpl_doc::Block::words) else {
                 continue;
             };
@@ -1480,7 +1486,7 @@ impl Editor {
                                 let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect));
                                 inner.set_clip_rect(rect.intersect(ui.clip_rect()));
                                 // Still frames: the entrance has long played.
-                                let _ = document::render_thumbnail(
+                                let _ = render::render_thumbnail(
                                     &mut inner,
                                     rect,
                                     &spread.preview,
@@ -1533,7 +1539,7 @@ impl Editor {
         }
     }
 
-    fn paint_selection(&self, ui: &Ui, map: &document::RenderMap) {
+    fn paint_selection(&self, ui: &Ui, map: &render::RenderMap) {
         let (rect, tone) = match &self.selection {
             Selection::None => return,
             Selection::Background => (map.background, cl::Tone::Cyan),
@@ -1562,6 +1568,9 @@ impl Editor {
             Selection::None => self.look_tray(&mut child),
             Selection::Background => self.background_tray(&mut child),
             Selection::Block(id) if self.is_picture(&id) => self.picture_tray(&mut child, &id),
+            Selection::Block(id) if render::body::item_of(&id).is_some() => {
+                self.item_tray(&mut child, &id)
+            }
             Selection::Block(id) => self.text_tray(&mut child, &id),
         }
     }
@@ -1572,7 +1581,7 @@ impl Editor {
     /// sets this slide's variant (one revision, one Undo); tapping the
     /// layout's default gives the choice back to it.
     fn layout_rows(&mut self, ui: &mut Ui) {
-        let Some(contract) = dpl_slides::contract_of(self.slide.component_id()) else {
+        let Some(contract) = dpl_slides::registry::contract_of(self.slide.component_id()) else {
             return;
         };
         let mut pick: Option<(String, String, bool)> = None;
@@ -1793,7 +1802,7 @@ impl Editor {
         let inner_rect = stage.shrink(1.0);
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(inner_rect));
         inner.set_clip_rect(stage.intersect(ui.clip_rect()));
-        let _ = document::render_thumbnail_step(
+        let _ = render::render_thumbnail_step(
             &mut inner,
             inner_rect,
             &self.slide,
@@ -2093,6 +2102,93 @@ impl Editor {
 
     /// Text block selected → Font / Size / Ink / Text. Font and ink show
     /// the RESOLVED value; "Show theme" clears an override back to the show.
+    /// One item of a list the component paints (R311 M2) as its own tap
+    /// target, named by its first words: a person taps the row; a pilot finds
+    /// `editor.item/<slot>/<n>`. True when tapped.
+    fn item_target(&self, ui: &mut Ui, id: &str, rect: Rect, slot: &str, n: usize) -> bool {
+        let name = self
+            .item_fields(slot)
+            .iter()
+            .find_map(|field| self.slide.item_words(slot, n, &field.id))
+            .filter(|words| !words.is_empty())
+            .map_or_else(|| format!("Item {}", n + 1), str::to_owned);
+        let target = ui.interact(rect, ui.id().with(("dpl_editor_item", id)), Sense::click());
+        target.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
+        ui.pilot_track(
+            &target,
+            NodeMetadata::new(
+                PilotId::new("editor.item").child(&PilotKey::new(id)),
+                egui_pilot_ai::protocol::Role::Button,
+                &name,
+            ),
+        );
+        cl::tip(target, "Tap to change this item").clicked()
+    }
+
+    /// The text fields the contract gives the items of list slot `slot`.
+    fn item_fields(&self, slot: &str) -> Vec<dpl_doc::component::Field> {
+        dpl_slides::registry::contract_of(self.slide.component_id())
+            .and_then(|contract| contract.slots.iter().find(|s| s.id == slot))
+            .map(|spec| {
+                spec.item
+                    .iter()
+                    .filter(|field| field.kind == dpl_doc::component::FieldKind::Text)
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// A tapped list item (R311 M2): one row per text field its contract
+    /// gives the list's items, saving as you type, like a line's words.
+    fn item_tray(&mut self, ui: &mut Ui, id: &str) {
+        egui::ScrollArea::vertical()
+            .id_salt("item_tray")
+            .auto_shrink([false, false])
+            .show(ui, |ui| self.item_rows(ui, id));
+    }
+
+    fn item_rows(&mut self, ui: &mut Ui, id: &str) {
+        let Some((slot, n)) = render::body::item_of(id) else {
+            return;
+        };
+        let count = self.slide.items(slot).len();
+        let label = dpl_slides::registry::contract_of(self.slide.component_id())
+            .and_then(|contract| contract.slots.iter().find(|s| s.id == slot))
+            .map_or_else(|| "Item".to_owned(), |spec| spec.label.clone());
+        ui.label(tray_title(&format!("{label} · {} of {count}", n + 1)));
+        for field in self.item_fields(slot) {
+            ui.add_space(cl::space::S2);
+            ui.label(small(&field.label));
+            let mut edited = self
+                .slide
+                .item_words(slot, n, &field.id)
+                .unwrap_or_default()
+                .to_owned();
+            let input =
+                ui.add(egui::TextEdit::singleline(&mut edited).desired_width(f32::INFINITY));
+            ui.pilot_track(
+                &input,
+                NodeMetadata::new(
+                    PilotId::new("editor.item-field").child(&PilotKey::new(&field.id)),
+                    egui_pilot_ai::protocol::Role::TextInput,
+                    &field.label,
+                ),
+            );
+            let input = cl::tip(input, &field.tooltip);
+            if input.changed() {
+                let key = format!("item-{id}-{}", field.id);
+                let slot = slot.to_owned();
+                self.mutate_burst(&key, |s| {
+                    s.set_item_words(&slot, n, &field.id, &edited);
+                });
+            }
+            if input.lost_focus() {
+                self.burst = None;
+            }
+        }
+    }
+
     fn text_tray(&mut self, ui: &mut Ui, id: &str) {
         // The tray grew with line looks (LK3): it scrolls, so a short window
         // never hides a row.
@@ -2876,7 +2972,7 @@ impl Editor {
     /// A block's fields RESOLVED through the theme, plus whether font/ink
     /// are slide-level overrides (vs inherited from the show).
     fn text_fields(&self, id: &str) -> Option<TextFields> {
-        let shown = document::shown(&self.slide, &self.styling);
+        let shown = render::shown(&self.slide, &self.styling);
         let block = shown.block(id)?;
         let entity = match block {
             dpl_doc::Block::Quote { .. } => "quote",

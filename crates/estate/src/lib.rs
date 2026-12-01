@@ -33,6 +33,29 @@ pub const KEY_WIREDFRONT_LAST_COMP: &str = "wiredfront/last-comp";
 /// Guards must not call back into the estate they protect.
 pub type WriteGuard = Arc<dyn Fn(&Path) -> Result<PathBuf, String> + Send + Sync>;
 
+/// Why an estate did not open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenError {
+    /// Another program holds it: a second DevPULSE window on the same
+    /// library (R314). Fjall locks its folder for one process at a time.
+    InUse(PathBuf),
+    /// Anything else, in words.
+    Failed(String),
+}
+
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InUse(dir) => write!(
+                f,
+                "estate {} is in use by another DevPULSE window",
+                dir.display()
+            ),
+            Self::Failed(words) => f.write_str(words),
+        }
+    }
+}
+
 /// The named partitions of the estate — one keyspace, several trees, so a
 /// doc read never scans agent sessions. Additive: new concerns claim a new
 /// partition, they never squat an existing one.
@@ -73,7 +96,7 @@ struct Stores {
 impl Stores {
     /// Open (creating if absent) at `dir`; also returns where an unreadable
     /// older store was stepped aside, if one was.
-    fn open(dir: &Path) -> Result<(Self, Option<PathBuf>), String> {
+    fn open(dir: &Path) -> Result<(Self, Option<PathBuf>), OpenError> {
         // fjall 3 uses a new on-disk format and REFUSES a v2 store outright
         // (`InvalidVersion`) rather than migrating it. That is the right
         // default for a database holding authored work — but this estate does
@@ -87,21 +110,30 @@ impl Stores {
         let mut stepped_aside = None;
         let db = match Database::open(Config::new(dir)) {
             Ok(db) => db,
+            Err(fjall::Error::Locked) => return Err(OpenError::InUse(dir.to_path_buf())),
             Err(fjall::Error::InvalidVersion(found)) if dir.exists() => {
                 let aside = Estate::aside_path(dir);
                 std::fs::rename(dir, &aside).map_err(|e| {
-                    format!(
+                    OpenError::Failed(format!(
                         "estate {}: unreadable format ({found:?}) and stepping it aside to {} failed: {e}",
                         dir.display(),
                         aside.display()
-                    )
+                    ))
                 })?;
                 stepped_aside = Some(aside);
                 Database::open(Config::new(dir)).map_err(|e| {
-                    format!("estate reopen after stepping aside {}: {e}", dir.display())
+                    OpenError::Failed(format!(
+                        "estate reopen after stepping aside {}: {e}",
+                        dir.display()
+                    ))
                 })?
             }
-            Err(e) => return Err(format!("estate open {}: {e}", dir.display())),
+            Err(e) => {
+                return Err(OpenError::Failed(format!(
+                    "estate open {}: {e}",
+                    dir.display()
+                )))
+            }
         };
         let mut parts = Vec::with_capacity(Tree::ALL.len());
         for t in Tree::ALL {
@@ -109,7 +141,7 @@ impl Stores {
             // when the keyspace does not already exist.
             let p = db
                 .keyspace(t.name(), KeyspaceCreateOptions::default)
-                .map_err(|e| format!("estate partition {}: {e}", t.name()))?;
+                .map_err(|e| OpenError::Failed(format!("estate partition {}: {e}", t.name())))?;
             parts.push(p);
         }
         let mut it = parts.into_iter();
@@ -153,19 +185,19 @@ pub struct Estate {
 
 impl Estate {
     /// Open (creating if absent) the estate rooted at `dir`.
-    pub fn open(dir: &Path) -> Result<Self, String> {
+    pub fn open(dir: &Path) -> Result<Self, OpenError> {
         Self::open_with_guard(dir, None)
     }
 
     /// Open with a library identity guard. A refusal creates no files. The
     /// guard also runs before mutations, explicit flushes and reopen.
-    pub fn open_guarded(dir: &Path, guard: WriteGuard) -> Result<Self, String> {
+    pub fn open_guarded(dir: &Path, guard: WriteGuard) -> Result<Self, OpenError> {
         Self::open_with_guard(dir, Some(guard))
     }
 
-    fn open_with_guard(dir: &Path, write_guard: Option<WriteGuard>) -> Result<Self, String> {
+    fn open_with_guard(dir: &Path, write_guard: Option<WriteGuard>) -> Result<Self, OpenError> {
         let dir = match &write_guard {
-            Some(guard) => guard(dir)?,
+            Some(guard) => guard(dir).map_err(OpenError::Failed)?,
             None => dir.to_path_buf(),
         };
         let (stores, stepped_aside) = Stores::open(&dir)?;
@@ -194,7 +226,7 @@ impl Estate {
         };
         *stores = None;
         self.cache.invalidate_all();
-        *stores = Some(Stores::open(&dir)?.0);
+        *stores = Some(Stores::open(&dir).map_err(|e| e.to_string())?.0);
         Ok(())
     }
 
@@ -363,6 +395,23 @@ impl Estate {
 
 #[cfg(test)]
 mod tests {
+    /// R314: a second DevPULSE window on the same library finds the estate
+    /// held, and is told so in a way it can act on (not a bare string).
+    #[test]
+    fn a_second_opener_hears_in_use() {
+        let dir = std::env::temp_dir().join(format!("dpl-estate-in-use-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let first = super::Estate::open(&dir).unwrap();
+        match super::Estate::open(&dir) {
+            Err(super::OpenError::InUse(at)) => assert_eq!(at, dir),
+            Err(other) => panic!("expected InUse, got {other}"),
+            Ok(_) => panic!("a held estate must not open twice"),
+        }
+        drop(first);
+        assert!(super::Estate::open(&dir).is_ok(), "free again once closed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     fn scratch(name: &str) -> std::path::PathBuf {

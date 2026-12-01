@@ -131,6 +131,19 @@ pub struct Layout {
     /// An oversized mark behind the top-left corner.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark: Option<Mark>,
+    /// The slots the component's own painter draws (`paint.rs`), in the room
+    /// under the column: a list's rows, a chart's marks (R311 M2). None: the
+    /// column is the whole slide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<BodyLayout>,
+}
+
+/// The part of a slide its component paints itself (R311 M2): which slots,
+/// drawn in the room the column leaves under it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BodyLayout {
+    pub slots: Vec<String>,
 }
 
 fn is_middle(anchor: &Anchor) -> bool {
@@ -266,12 +279,19 @@ pub struct LaidOut {
     pub container: Option<Container>,
     pub anchor: Anchor,
     pub mark: Option<Mark>,
+    /// The slots the component's own painter draws; empty: none.
+    pub body: Vec<String>,
 }
 
 impl LaidOut {
     /// The defaults for slot `id`, when the layout names it.
     pub fn slot(&self, id: &str) -> Option<&SlotLayout> {
         self.slots.iter().find(|s| s.slot == id)
+    }
+
+    /// Whether the component's own painter draws slot `id`.
+    pub fn in_body(&self, id: &str) -> bool {
+        self.body.iter().any(|slot| slot == id)
     }
 }
 
@@ -339,6 +359,11 @@ impl ComponentContract {
             container: layout.container,
             anchor: layout.anchor,
             mark: layout.mark,
+            body: layout
+                .body
+                .as_ref()
+                .map(|body| body.slots.clone())
+                .unwrap_or_default(),
         })
     }
 }
@@ -850,6 +875,28 @@ fn layout_problems(contract: &ComponentContract, layout: &Layout) -> Vec<(String
         }
         check_slot(slot, &path, &mut problems);
     }
+    // The body (R311 M2): the contract's own slots, each once and never also
+    // in the column, under a column anchored to the top.
+    if let Some(body) = &layout.body {
+        if body.slots.is_empty() {
+            problems.push(("layout.body".into(), "names no slot".into()));
+        }
+        if layout.anchor != Anchor::Top {
+            problems.push((
+                "layout.body".into(),
+                "a body needs the column anchored to the top".into(),
+            ));
+        }
+        for slot in &body.slots {
+            let path = format!("layout.body.{slot}");
+            if !contract.slots.iter().any(|s| &s.id == slot) {
+                problems.push((path.clone(), format!("no slot `{slot}`")));
+            }
+            if !seen.insert(slot.as_str()) {
+                problems.push((path, "named twice".into()));
+            }
+        }
+    }
     if let AlignRef::Axis { axis } = &layout.align {
         for option in ["left", "center"] {
             if axis_has(axis, option) != Some(true) {
@@ -1338,6 +1385,36 @@ mod tests {
             "needs a `left` option",
             "no axis `zoom`",
             "adjusts `items`, which the layout does not place",
+        ] {
+            assert!(issues.contains(needle), "{needle}: {issues}");
+        }
+    }
+
+    /// R311 M2: a body names the slots the component paints itself, under a
+    /// column anchored to the top; a slot is in the column or the body, never
+    /// both.
+    #[test]
+    fn a_body_names_what_the_component_paints() {
+        let contract = with_layout(
+            r#"{"kind": "stack", "anchor": "top",
+                "slots": [{"slot": "title", "size": "h2"}],
+                "body": {"slots": ["items"]}}"#,
+        );
+        assert_eq!(layout_issues(&contract), Vec::<String>::new());
+        let laid = contract.laid_out(&BTreeMap::new()).unwrap();
+        assert!(laid.in_body("items"));
+        assert!(!laid.in_body("title"));
+
+        let broken = with_layout(
+            r#"{"kind": "stack",
+                "slots": [{"slot": "title"}],
+                "body": {"slots": ["title", "nope"]}}"#,
+        );
+        let issues = layout_issues(&broken).join(" | ");
+        for needle in [
+            "a body needs the column anchored to the top",
+            "layout.body.title named twice",
+            "no slot `nope`",
         ] {
             assert!(issues.contains(needle), "{needle}: {issues}");
         }

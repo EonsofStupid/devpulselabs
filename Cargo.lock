@@ -2462,6 +2462,7 @@ dependencies = [
  "dpl-coldlight",
  "dpl-deck",
  "dpl-doc",
+ "dpl-engine-capture",
  "dpl-fabric",
  "dpl-hub",
  "dpl-roots",

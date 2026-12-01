@@ -1,8 +1,11 @@
 id = "providers-modal"
-fixture = "chat"
+fixture = "status-providers"
 record = true
 
 # V3 — a card promoted into the provider summary.
+#
+# R314 (RS2): the list shows this computer's AIs first and scrolls inside
+# the window, so the card is reachable however long the catalog grows.
 #
 # The operator's sequence, end to end and with no mouse anywhere but the two
 # clicks: the control opens the roster, a card opens the modal, and the modal
@@ -29,6 +32,27 @@ id = "root/shell.status.providers"
 [[steps]]
 kind = "wait"
 milliseconds = 400
+
+# The rest of the catalog waits folded under "More AIs (N)", inside the
+# window — not clipped below the list.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/shell.status.providers/more"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "collapsed"
+
+[steps.expectation.target]
+id = "root/shell.status.providers/more"
 
 # The card exists and knows its own state.
 [[steps]]

@@ -1,7 +1,8 @@
 # RL: run a lesson on the real exe, after `rl-make`. Open the lesson — its
-# card says it has a tap and a script — then Run this lesson: the Present
-# hub shows the deck and the presenter opens in its own window
-# (`present.presenter`); a tap on the stage moves to the next beat.
+# card says it has a tap and a script — then Run this lesson. With one
+# display (R314, the fixture's `--displays`), the show opens in its own
+# window (`present.show`) on it, and a tap on the stage moves to the next
+# beat.
 id = "rl-run"
 fixture = "lessons-rl"
 record = true
@@ -17,7 +18,8 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "root/workbench.lessons.lesson/New lesson"
+role = "button"
+name = "New lesson"
 
 [[steps]]
 kind = "wait"
@@ -57,7 +59,7 @@ type = "viewport"
 state = "open"
 
 [steps.expectation.viewport]
-key = "present.presenter"
+key = "present.show"
 
 [[steps]]
 kind = "action"
@@ -66,7 +68,7 @@ kind = "action"
 type = "focus-viewport"
 
 [steps.action.viewport]
-key = "root"
+key = "present.show"
 
 [[steps]]
 kind = "wait"
@@ -79,10 +81,10 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "root/deck/next"
+id = "present.show/deck/next"
 
 [steps.expectation.target.viewport]
-key = "root"
+key = "present.show"
 
 [[steps]]
 kind = "capture"
@@ -99,10 +101,10 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "root/deck/next"
+id = "present.show/deck/next"
 
 [steps.action.target.viewport]
-key = "root"
+key = "present.show"
 
 [[steps]]
 kind = "wait"

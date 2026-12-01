@@ -2522,3 +2522,183 @@ Planning artifact: [provider golden pattern](plans/chat-provider-golden-pattern.
 Source: operator session. Merge and reconcile existing work against freshly
 fetched main before new work. The baseline gate and delivery are specified in
 [main reconciliation](plans/main-reconciliation.md).
+
+### R311 · 2026-11-24
+
+> please review existing code, I am suppose to have a dynamic parts of this that allows me to have the program running in layman.  Once the program is running I should have a vast library of components that are tailored to allow us to have parameters defined so we can easily add videos or images while also creating templates that allow us to later easily code variants
+
+> GET 1 FULLY PLANNED OUT I AM IN PRE-RELESAE AND I AM SO TIRED OF YOU WASTING HOURS NOT GETTING A FULL CHANGE FULLY AUTHORED AND COMMITTED ANF ABSORBEDF GET THE MOVING FULLY DONE AND PLANNED OUT AND ENSURE THAT YOU ARE ESTABLISHING BORING PREDICTABLE PATTERNS AND FOLDER PATTERNS THAT ARE HYPERMODULAR COLOCATED STRUCTURE GET IT PLANNED I AM IN PRE-RELESAES LET ERRORS SURFACE AFTER WE MOVE AND ALIGN SO WE CAN DIRECTLY FIX ALIGNMENT AND IMPORTS NO COMPATIBILKITY OR LEGACY SHOULD EXISTING IN A PRE-RELEASE CODEBASE
+
+> GET THE WORK REVIEWED AND GET IT FULLY PLANNED OUT ON A PLAN i should have .ai .userdata folders inside and you should be writing this fully out to execute so you plan it out and have it fully moved and organized
+
+Source: operator session, 2026-11-24 and 2026-11-25, after the audit and the
+component review. "1" is the first recommendation of that review: finish
+moving every component onto the data-driven engine. The work queue is
+[move and organize](plans/organize-code-and-data.md). The name of the AI
+folder (`.ai`, replacing `.aidata` and R303's `.usr/.ai`) and the order are
+that plan's two open decisions.
+
+> GET THE NOVEMBER 14TH RULING WHY TEH FUCK IS NOT DONE
+
+**Operator ruling 2026-11-25:** the AI folder is `<library>/.usr/.ai/`, as
+ruled on 2026-11-14 (R303). The plan's `.ai` beside `.userdata` is withdrawn.
+
+### R312 · 2026-11-25
+
+> I am suppose to have a binary that allows me to unzip devpulselabs and run it either as an internal build or a dev customer build.  The internal build was suppose to have clear traces, debugging visuals, devtools, I should be able to have the devtool that helps us get the chat code properly managing the existing subscription sessions so we have machine code that keeps chats properly organized with their projects, any images, research, chats get organized and saved with their project so we have devpulselabs properly helping us keep things organized as we take the time to have the workspaces properly organized our processes properly working clearly defined where we have the engine, and then its processes running the backend/postgres, we should have a clear developer opinionated framework getting established boring predictable file and folder patterns
+
+Source: operator session, 2026-11-25, after R311's M1, M6 and M7 landed.
+Planning artifact: [internal build](plans/internal-build.md). It brings the
+dev panel (DV1 in the 2026-11-14 order) forward. "backend/postgres" is that
+plan's backend section.
+
+Asked what the backend should be, given that ADR-014 kept Postgres out:
+
+> what the fuck why couldnt we run postgres properly like any other application paraquet is limiting is it not do we not now have relationships properly getting estalbished and vector is lost?
+
+> no i never made that decision what the fuck
+
+> i need to fix this
+
+**Operator ruling 2026-11-25:** leaving Postgres out was never the operator's
+decision. The backend is Postgres, run by the app as its own subprocess
+(R28), holding the relationships between projects, chats, images and
+research, and the vectors (R302's "vector storage or vectorDB"). ADR-014's
+sentence rejecting Postgres is withdrawn when the backend lands.
+
+> we allow it to be both portable, as a clear service, installed on the mac, arm, linux, win i mean what the fuck none of my notes make this clear?
+
+**Operator ruling 2026-11-25:** the backend runs three ways, on Windows,
+Linux, macOS and ARM: carried with the app as its subprocess, as a service
+on the computer, or as an installed Postgres the app connects to. R276
+(2026-10-13) had already said the databases are "dedicated subprocesses to be
+running alongside devpulse"; it was recorded with a note that they ran
+in-process and was never acted on.
+
+Offered content first with Postgres later:
+
+> no its essential postgres is my backbone lessons, projects all should be getting properly grouped research notes etc so i am properly keeping it all grouped in folders and context and vectors and associated
+
+**Operator ruling 2026-11-25:** Postgres is the backbone and is built first.
+Lessons, projects, research and notes are grouped in folders and linked in
+the backend with their context and vectors.
+
+### R313 · 2026-11-27
+
+> I need to have a devtool made that will clearly allow me have UI/quality of life UI that will easily let us parse the code and see the rules, todo, and all of the filepaths to easily copy identify docs, readmes, agent instructions where the UI will clearly have tabs to allow me to see all of these dynamically parsed by habving the devtool built to parse and know the common filenames and folder names and locations for AI regardless if codex, claude, grok, we will have clear tags that will identify provenenance and their AI provider
+
+Source: operator session, 2026-11-27. A dev tool of R312's internal build.
+Planning artifact: [internal build](plans/internal-build.md), §3.8.
+
+Asked to approve the code-context plan (internal build §3.8):
+
+> really take am oment to plan this out.  It just needs to be built as part of our custom devtools that are built to scale and grow this project and will work with factory.  THe folder and file patterns where suppose to be boring and predictable repeating over and over hypermodular true orthogoonal we have so many cratest hat are overlapping and flat now make sure you are planning this out to scale and be smart not hardcoding not rushing this
+
+**Operator rulings 2026-11-27:**
+- **Order:** "IB1 then code context now": IB1 (the internal build switch
+  and packaging), then the code-context tool, ahead of the backbone.
+- **Home AI folders:** "Include by default": the operator's home AI
+  folders are read alongside the project, tagged as home, with a chip to hide
+  them.
+- **Plan:** not yet approved. It is re-planned as the first tool of one
+  devtools family (internal build §3.7).
+
+Asked which "Factory" the devtools should work with:
+
+> i should of waited to use that word right now I need to see what is truly done what truly works and have a true build I can run once all of the PRs are properly merged on green
+
+**Operator rulings 2026-11-29:**
+- **The devtools family (internal build §3.7):** "Not yet".
+- **Grouping today's flat crate families:** "After code context".
+- **Now:** an honest account of what is done and what works, every PR merged
+  on green, and a build the operator can run.
+
+### R314 · 2026-11-29
+
+> take a moment, why are these not working properly?  A second launch is okay to run a new instance of the application as long as its cleanly doing it.  We want to understand that this is DevPULSE labs.  There is one editing section for raw, then that gets saved and used where the second round of editing allows us to easily create visual slides for our streaming that takes advantage of my touchscreen that large and will be directly behind me running this.  If possible we want to have it understand when a second screen is connected we want to be able to launch the lesson/show where I can then interact drag and drop components that our slides present to us, have moments that will play on tap and then turn into a modal for us to interact and drill down on and have cues for context appear on taps and triggers via my keyboard via assigned keys i.e left and right arrow key and wsad will parallel the directional keys.  We will also left and right clicks move forward and backwards for the active slide event.
+
+Source: operator session, 2026-11-29, after the truth-and-build report.
+"these" are the failures and known-broken items that report listed.
+
+**Operator ruling 2026-11-29:** a second launch may run a second copy of
+the app, provided it runs cleanly. This replaces R221's "bring the existing
+one to the surface" (2026-08-05).
+
+Note: "one editing section for raw" is WiredFRONT's editor; "the second
+round of editing" is the Workbench, where slides are made. The touchscreen
+is the 75" one of R1 and R288.
+
+Asked what should come first, the screens and keys or the moments:
+
+> it should not matter just be aware of a second screen big screen should not be hard coded we should be understanding that a second monitor can be hdmi, can be wireless attached but we just want to ride off the systems hardware be smart about this thats all.  so when not available it just works off its default display.  we basically have the default behavior, if launching a lesson/show to run the script becoems available for the teleprompter, and if two screens are available UI will prompt the user launch show on second screen?  leaving the app to be available on the primary display and then if more then two it provides a UI that lets the user pick and then launch
+
+Asked what Run should do when a second screen is connected:
+
+> UI will default to ask each time with checkbox to remember my answer which will be for two screens only with a deep link under the properly grouped configuration settings to allow them to reset or change it
+
+Asked how keyboard keys should trigger stage cues:
+
+> skipp the number keys we have it just be left and right clicks to advance or can be assigned to keys where its just trigger a specific event/ui toggle but we will have that be separate where we have later a module that works with OBS that allows us to have this also help manage the stream
+
+**Operator rulings 2026-11-29:**
+- **Displays come from the system's hardware**, however they are attached
+  (HDMI, wireless); nothing names or hardcodes a "big screen".
+- **One display:** the show runs on the default display, and the script is
+  available for the teleprompter.
+- **Two displays:** the app asks whether to launch the show on the second
+  screen, and stays on the primary display itself.
+- **More than two:** the app shows a way to pick the display, then launches.
+- **The two-display ask** has a "remember my answer" checkbox (two displays
+  only). A deep link goes to grouped configuration settings, where the answer
+  is changed or reset.
+- **Stage cues advance with left and right clicks**, not number keys.
+- **Keys assigned to trigger an event or a UI toggle come later**, as a
+  separate module that works with OBS to help manage the stream.
+
+Planning artifact: [run on any screen](plans/run-on-any-screen.md).
+
+Asked to approve the plan, where the teleprompter lives during a show, and
+where Settings lives:
+
+> if it is just its own window nevermind and just focus on the existing work and there is no need to overcompliocate this
+
+**Operator rulings 2026-11-29 (plan):**
+- **"Approve RS1 then RS2".**
+- **The teleprompter:** "Keep a separate window". The show gets its own
+  window; the teleprompter stays a separate window beside the app, as today.
+- **No new Settings page.** The remembered two-screen answer is changed or
+  reset where the existing work is: the Present page, and the ask links there.
+
+### R315 · 2026-11-29
+
+> this should run on windows and darm as i run it on one of my gb10
+
+Source: operator session, 2026-11-29, while RS2 was starting. "darm" is read
+as ARM: the GB10 is NVIDIA's Grace Blackwell machine, which runs Linux on
+aarch64.
+
+Note: until now only the manual nightly built for Linux aarch64
+(`nightly-linux-arm64`, build only, no tests, last run 2026-11-09). The gate
+ran on Windows and Linux x86_64. RS2 adds a `green-linux-arm` lane, so every
+PR and every `main` commit runs `cargo green` on aarch64. It also makes the
+show land on the right display on Linux, where winit and xcap number displays
+differently (see [run on any screen](plans/run-on-any-screen.md)).
+
+### R316 · 2026-11-30
+
+Asked whether to let the nightly publish a public release while the app is
+incomplete:
+
+> we dont even need the nightly right now honestly and need to just have this focused on just developing and getting the existing code properly organized before anymore drift.  Our component library is suppose to be getting authored clear boring predictable patterns and then have the variant stored with with the lesson/slides
+
+Source: operator session, 2026-11-30, after RS2 landed (#338).
+
+**Operator ruling 2026-11-30:** "Take it down": the public `nightly` release
+(2026-11-09) and its tag were deleted. The nightly workflow stays, run only
+by hand (R295).
+
+Note: this answers the first open decision of
+[move and organize](plans/organize-code-and-data.md) (R311): the components
+come next, M2 to M5. Variants already live where R285 and R287 put them: a
+slide's own `variant` (`dpl.slide/3`) and a lesson's choice for one use
+(`dpl.lesson/1`). The library holds only the component.

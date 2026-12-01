@@ -225,6 +225,35 @@ impl Slide {
         self.blocks.iter().find(|block| block.id() == id)
     }
 
+    /// The items of list slot `slot` (R311 M2): empty when it has none.
+    pub fn items(&self, slot: &str) -> &[Value] {
+        match self.block(slot) {
+            Some(Block::Data { value, .. }) => value.as_array().map_or(&[], Vec::as_slice),
+            _ => &[],
+        }
+    }
+
+    /// The words of field `field` of item `n` of list slot `slot`.
+    pub fn item_words(&self, slot: &str, n: usize, field: &str) -> Option<&str> {
+        self.items(slot).get(n)?.get(field)?.as_str()
+    }
+
+    /// Set field `field` of item `n` of list slot `slot` to `words`; false
+    /// when the slide has no such item.
+    pub fn set_item_words(&mut self, slot: &str, n: usize, field: &str, words: &str) -> bool {
+        let item = self.blocks.iter_mut().find_map(|block| match block {
+            Block::Data { id, value } if id == slot => value.get_mut(n)?.as_object_mut(),
+            _ => None,
+        });
+        match item {
+            Some(item) => {
+                item.insert(field.to_owned(), Value::String(words.to_owned()));
+                true
+            }
+            None => false,
+        }
+    }
+
     /// The deck's step count for this slide: `reveals + 1` (step 0 =
     /// setup). Never zero.
     pub fn step_count(&self) -> usize {
@@ -3556,6 +3585,29 @@ mod tests {
         assert_eq!(slide.label(), "Named");
     }
 
+    /// R311 M2: a list item's words are read and changed in place; nothing
+    /// else in the item moves, and an item that is not there is refused.
+    #[test]
+    fn a_list_items_words_change_in_place() {
+        let mut slide = Slide::new("agenda@1");
+        slide.blocks = vec![Block::Data {
+            id: "items".into(),
+            value: serde_json::json!([
+                {"title": "One", "sub": "first"},
+                {"title": "Two", "sub": "second"}
+            ]),
+        }];
+        assert_eq!(slide.items("items").len(), 2);
+        assert_eq!(slide.item_words("items", 1, "title"), Some("Two"));
+        assert!(slide.set_item_words("items", 1, "title", "Deux"));
+        assert_eq!(slide.item_words("items", 1, "title"), Some("Deux"));
+        assert_eq!(slide.item_words("items", 1, "sub"), Some("second"));
+        assert_eq!(slide.item_words("items", 0, "title"), Some("One"));
+        assert!(!slide.set_item_words("items", 5, "title", "Nope"));
+        assert!(!slide.set_item_words("heading", 0, "title", "Nope"));
+        assert!(slide.items("heading").is_empty());
+    }
+
     /// A slot's default sits between the slide's looks and the theme: a
     /// line's own value wins, then its line look's, then the slot's, then
     /// the show's.
@@ -3577,6 +3629,7 @@ mod tests {
             container: None,
             anchor: component::Anchor::Middle,
             mark: None,
+            body: Vec::new(),
         };
         let theme = Theme::fallback();
         let looks = Looks::builtin_only();

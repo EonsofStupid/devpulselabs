@@ -1,0 +1,120 @@
+# RS1 (R314): Run with three displays. Tapping a show draws the displays
+# the way they are arranged; the operator taps one and shows it there. The
+# answer is never remembered for three or more.
+#
+# The fixture stands in three displays (`--displays`): the laptop, a TV to
+# its right, and a side screen to its left.
+id = "rs-three-screens"
+fixture = "present-three-screens"
+record = true
+
+[[steps]]
+kind = "wait"
+milliseconds = 2000
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.shows/how-ai-works"
+
+[[steps]]
+kind = "wait"
+milliseconds = 800
+
+# A screen other than the app's is picked to start with.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "chosen"
+
+[steps.expectation.target]
+id = "root/present.pick/display/1"
+
+[[steps]]
+kind = "capture"
+name = "rs-three-pick"
+
+[steps.viewport]
+key = "root"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.pick/display/2"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "chosen"
+
+[steps.expectation.target]
+id = "root/present.pick/display/2"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.ask/go"
+
+[[steps]]
+kind = "wait"
+milliseconds = 2000
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "viewport"
+state = "open"
+
+[steps.expectation.viewport]
+key = "present.show"
+
+# Three or more never remember: Run will ask again.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "focus-viewport"
+
+[steps.action.viewport]
+key = "root"
+
+[[steps]]
+kind = "wait"
+milliseconds = 500
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/present.screens/asks"
+
+[[steps]]
+kind = "capture"
+name = "rs-three-now-showing"
+
+[steps.viewport]
+key = "root"

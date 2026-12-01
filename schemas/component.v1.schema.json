@@ -217,6 +217,15 @@
         "container": { "enum": ["card"] },
         "anchor": { "enum": ["top", "middle", "bottom"] },
         "mark": { "enum": ["quote"] },
+        "body": {
+          "description": "The slots the component's own painter draws (paint.rs), in the room under the column: a list's rows, a chart's marks (R311 M2). Needs the column anchored to the top.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["slots"],
+          "properties": {
+            "slots": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/field_id" } }
+          }
+        },
         "when": {
           "type": "array",
           "items": {

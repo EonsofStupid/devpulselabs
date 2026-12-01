@@ -953,6 +953,18 @@ async fn get_signals(
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
+/// Bind the seam on `port`; when another program holds it — a second
+/// DevPULSE window on this computer (R314) — take a free port instead, so
+/// this window still has its seam and the other keeps the usual one.
+async fn bind(port: u16) -> std::io::Result<tokio::net::TcpListener> {
+    match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            tokio::net::TcpListener::bind(("127.0.0.1", 0)).await
+        }
+        other => other,
+    }
+}
+
 /// Boot the seam on its own named thread + runtime. A failed bind logs and
 /// ends the thread — the app never dies for a busy port.
 pub fn spawn(
@@ -992,14 +1004,23 @@ pub fn spawn(
                         }
                     }
                 });
-                let listener = match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+                let listener = match bind(port).await {
                     Ok(l) => l,
                     Err(e) => {
                         tracing::error!(%e, port, "agent seam bind failed — seam disabled");
                         return;
                     }
                 };
-                tracing::info!(port, "agent seam listening on 127.0.0.1");
+                let bound = listener.local_addr().map(|a| a.port()).unwrap_or(port);
+                if bound == port {
+                    tracing::info!(port, "agent seam listening on 127.0.0.1");
+                } else {
+                    tracing::info!(
+                        port = bound,
+                        taken = port,
+                        "agent seam listening on 127.0.0.1 — its usual port belongs to another DevPULSE window"
+                    );
+                }
                 if let Err(e) = axum::serve(listener, router(state)).await {
                     tracing::error!(%e, "agent seam server exited");
                 }
@@ -1372,6 +1393,24 @@ mod envelope_tests {
 
 #[cfg(test)]
 mod tests {
+    /// R314: a second window finds the seam's port taken and binds a free
+    /// one instead of going without a seam.
+    #[test]
+    fn a_taken_port_falls_back_to_a_free_one() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let first = super::bind(0).await.unwrap();
+            let taken = first.local_addr().unwrap().port();
+            let second = super::bind(taken).await.unwrap();
+            let got = second.local_addr().unwrap().port();
+            assert_ne!(got, taken, "the second listener has a port of its own");
+            assert_ne!(got, 0);
+        });
+    }
+
     use super::*;
     use axum::body::Body;
     use axum::http::Request;

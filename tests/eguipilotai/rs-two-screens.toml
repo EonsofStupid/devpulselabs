@@ -1,0 +1,254 @@
+# RS1 (R314): Run with two displays. Tapping a show asks "Show it on the
+# other screen?" over the app. Ticking "Remember my answer" and choosing the
+# other screen opens the show in its own window and the script beside the
+# app. An arrow key pressed on the SCRIPT's window moves the show (the keys
+# work whichever window has focus). The Present page then says what is
+# showing and where, and that Run always shows on that screen. Stop closes
+# the show.
+#
+# The fixture stands in two displays (`--displays`), so the show opens as an
+# ordinary window here, never this machine's whole screen. eframe 0.35
+# cannot photograph an immediate viewport, so the show's and the script's
+# windows are proven through their nodes; the photos are of the app.
+id = "rs-two-screens"
+fixture = "present-two-screens"
+record = true
+
+[[steps]]
+kind = "wait"
+milliseconds = 2000
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.shows/how-ai-works"
+
+[[steps]]
+kind = "wait"
+milliseconds = 800
+
+# The question, with the other screen offered first.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/present.ask/other"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "off"
+
+[steps.expectation.target]
+id = "root/present.ask/remember"
+
+[[steps]]
+kind = "capture"
+name = "rs-two-ask"
+
+[steps.viewport]
+key = "root"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.ask/remember"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.ask/other"
+
+[[steps]]
+kind = "wait"
+milliseconds = 2000
+
+# The show has its own window, and the script opened beside the app.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "viewport"
+state = "open"
+
+[steps.expectation.viewport]
+key = "present.show"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "viewport"
+state = "open"
+
+[steps.expectation.viewport]
+key = "present.presenter"
+
+# At the first beat: nothing to go back to.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "disabled"
+
+[steps.expectation.target]
+id = "present.show/deck/prev"
+
+# The arrow key, pressed on the SCRIPT's window, moves the SHOW.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "press"
+key = "arrow-right"
+
+[steps.action.viewport]
+key = "present.presenter"
+
+[[steps]]
+kind = "wait"
+milliseconds = 800
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "enabled"
+
+[steps.expectation.target]
+id = "present.show/deck/prev"
+
+# A RIGHT click on the stage goes back (R314): at the first beat again.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+button = "secondary"
+
+[steps.action.target]
+id = "present.show/deck/next"
+
+[[steps]]
+kind = "wait"
+milliseconds = 800
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "disabled"
+
+[steps.expectation.target]
+id = "present.show/deck/prev"
+
+# The app stays usable: the Present page says what is showing, and that
+# Run always shows on the remembered screen.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "focus-viewport"
+
+[steps.action.viewport]
+key = "root"
+
+[[steps]]
+kind = "wait"
+milliseconds = 600
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/present.now/stop"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/present.screens/forget"
+
+[[steps]]
+kind = "capture"
+name = "rs-two-now-showing"
+
+[steps.viewport]
+key = "root"
+
+# Stop closes the show's window.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.now/stop"
+
+[[steps]]
+kind = "wait"
+milliseconds = 1200
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "viewport"
+state = "closed"
+
+[steps.expectation.viewport]
+key = "present.show"
+
+# Forgetting the answer: Run asks again.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "root/present.screens/forget"
+
+[[steps]]
+kind = "wait"
+milliseconds = 500
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "root/present.screens/asks"
