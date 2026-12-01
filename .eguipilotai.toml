@@ -294,6 +294,21 @@ arguments = ["--route", "workbench/lessons", "--window", "1100x700", "--mood", "
 [fixtures.lessons-ls4a-1100.environment]
 CONTENT_ROOT = "target/eguipilotai/ls4a/content"
 
+# R311 M2: a list item tapped and changed in the editor (`list-items`,
+# `list-items-1100`) on a new Agenda card, over a scratch content root.
+# Clear `target/eguipilotai/m2/content` before each.
+[fixtures.author-m2]
+arguments = ["--route", "workbench/author", "--author-container", "lesson", "--author-layout", "agenda", "--window", "1440x900", "--mood", "0"]
+
+[fixtures.author-m2.environment]
+CONTENT_ROOT = "target/eguipilotai/m2/content"
+
+[fixtures.author-m2-1100]
+arguments = ["--route", "workbench/author", "--author-container", "lesson", "--author-layout", "agenda", "--window", "1100x700", "--mood", "0"]
+
+[fixtures.author-m2-1100.environment]
+CONTENT_ROOT = "target/eguipilotai/m2/content"
+
 # RL: run a lesson — make the taps and words (`rl-make`), then run it
 # (`rl-run`), in that order, over a scratch content root. Clear
 # `target/eguipilotai/rl/content` first; the `-1100` pair: `rl-make` (fresh),

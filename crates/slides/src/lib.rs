@@ -39,12 +39,3 @@ pub mod frame;
 pub mod motion;
 pub mod registry;
 pub mod render;
-
-/// The two-notch authoring knob. Spacing and type slots only — never color.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Density {
-    #[default]
-    Comfy,
-    Compact,
-}

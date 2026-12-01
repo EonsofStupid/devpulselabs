@@ -194,6 +194,14 @@ fn main() -> eframe::Result {
     // overlay editor at boot. The overlay opens only on a tap, so this is how
     // it gets photographed; pair it with `--content-root` to write to scratch.
     let author_editor = args.iter().any(|a| a == "--author-editor");
+    // `--author-layout <id>` — start a card from one layout (a component id)
+    // and open its editor, the same path a tapped Layouts card takes, so any
+    // component can be photographed as a real slide.
+    let author_layout: Option<String> = args
+        .iter()
+        .position(|a| a == "--author-layout")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
     // `--card-tab <slug>` — open the card editor on one tab (words/background/
     // movement/quote/picture/on-tap/help). Words is the default, so this is
     // how any other tab gets photographed.
@@ -678,6 +686,7 @@ fn main() -> eframe::Result {
                 focus,
                 lib_section,
                 author_editor,
+                author_layout,
                 author_container,
                 author_draft,
                 card_tab,
@@ -980,6 +989,7 @@ struct Boot {
     focus: Option<String>,
     lib_section: Option<String>,
     author_editor: bool,
+    author_layout: Option<String>,
     author_container: Option<String>,
     author_draft: usize,
     card_tab: Option<String>,
@@ -1101,6 +1111,7 @@ impl App {
             focus,
             lib_section,
             author_editor,
+            author_layout,
             author_container,
             author_draft,
             card_tab,
@@ -1158,6 +1169,9 @@ impl App {
         }
         if author_editor {
             workbench.open_author_editor();
+        }
+        if let Some(id) = &author_layout {
+            workbench.open_author_layout(id);
         }
         // After the editor seam: the tab only exists once the overlay is open,
         // and this opens one itself when nothing else did.

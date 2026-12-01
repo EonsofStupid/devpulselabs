@@ -8,6 +8,7 @@
 //! moods to an honest labeled plate.
 
 mod background;
+pub mod body;
 pub mod doc_slide;
 mod refs;
 mod stack;

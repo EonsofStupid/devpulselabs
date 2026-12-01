@@ -1,8 +1,8 @@
 # Move and organize: components on one pattern, data in `.userdata` and `.usr/.ai`
 
-**R311 (2026-11-24/25).** **Status:** M1 (#333) and M6 (#334) landed. M7 is
-built on `feat/m7-chats-per-project`. M2–M5 and M8 are written out to
-execute.
+**R311 (2026-11-24/25), R316 (2026-11-30).** **Status:** M1 (#333), M6
+(#334) and M7 landed. M2 is built on `feat/m2-list-bodies`. M3–M5 and M8 are
+written out to execute; R316 put the components first.
 
 This is the one work queue for the move. It does not restate design that
 already has an owner: component layout is
@@ -69,43 +69,61 @@ another's items.
 ### 4.2 Code: a body painter per component (M2–M5)
 
 The renderer keeps painting the text column from the contract's layout. A
-contract gains `layout.body: { "slot": "<list or data slot>" }`. The column
-anchors to the top, and the rest of the stage goes to that component's
-`paint.rs`:
+contract's layout gains `body: { "slots": [...] }`: the slots its own
+`paint.rs` draws. A layout with a body anchors its column to the top (a
+contract rule), and the column takes at most a third of the room, shrinking
+its words to fit there on a small stage. The rest goes to the painter
+(`crates/slides/src/render/body.rs`, as built in M2):
 
 ```rust
 pub struct Body<'a> {
     pub painter: &'a egui::Painter,
-    pub rect: egui::Rect,              // the stage under the column
+    pub rect: egui::Rect,         // the room under the column
     pub fluid: dpl_coldlight::Fluid,
-    pub accent: egui::Color32,         // the card's colour
-    pub font: egui::FontFamily,        // the card look's font
-    pub values: &'a serde_json::Map<String, serde_json::Value>, // list/data slots
-    pub props: &'a serde_json::Map<String, serde_json::Value>,
-    pub variant: &'a std::collections::BTreeMap<String, String>,
-    pub now: f64, pub t0: f64, pub step: Option<usize>, pub thumbnail: bool,
+    pub accent: egui::Color32,    // the card's colour
+    pub slide: &'a dpl_doc::Slide, // resolved: blocks, props, variant
+    pub now: f64,
+    pub t0: f64,
 }
-/// Returns one rect per item ("items/0", "items/1", …) for the editor.
-pub fn paint(body: &Body) -> Vec<(String, egui::Rect)>;
+/// One rect per item ("items/0", "items/1", …) for the editor.
+pub type Paint = fn(&Body) -> Vec<(String, egui::Rect)>;
 ```
+
+`Body::items(slot)` reads a list slot (through `Slide::items`), and
+`Body::fit(room, needed)` is the one factor an item's contents shrink by
+when its rect is smaller than they need, so nothing spills out of its box
+on a small stage. Fields join `Body` only when a painter reads them (the
+step for M5's reveals, a font when a painter needs one).
 
 Each component's existing paint code moves into its `paint.rs` and reads
 `Body` instead of its own struct. The paint is not rewritten, so the gallery
-look is kept (LS4a's first attempt failed that bar). The registry maps a
-component id to its painter. The component's struct, its `ui()` and its
-`SlideTemplate` impl are deleted; the gallery card is the contract's first
-example painted by the renderer.
+look is kept (LS4a's first attempt failed that bar). `registry::painter_of`
+maps a component id to its painter. The component's struct, its `ui()` and
+its `SlideTemplate` impl are deleted; its gallery card is
+`registry::Card::of(contract)`, the contract's first example painted by the
+renderer. `mod.rs` keeps only the doc comment, `pub mod paint;` and
+`component_contract!`.
+
+**The editor** (M2): every item a painter returns is its own tap target
+(`editor.item/<slot>/<n>`, named by its first words). A tapped item opens
+its tray: one field per text field the contract gives the list's items
+(`editor.item-field/<field>`), saving as you type through
+`Slide::set_item_words`.
 
 **The same seven steps for every component:**
-1. `component.json`: add `layout` (column slots, `body`), raise the minor
-   version.
+1. `component.json`: add `layout` (column slots, `anchor: top`, `body`),
+   raise the minor version.
 2. Create `paint.rs`; move the body of `ui()` into `paint(&Body)`.
-3. Register the painter (one line in `registry.rs`).
+3. Register it: `Card::of` in `demos()`, one line in `painter_of`.
 4. Delete the struct, `demo()`, `ui()` and the `SlideTemplate` impl.
-5. Tests: its example as a real slide paints one rect per item, inside the
-   stage, at full size and as a thumbnail.
+5. Tests: `every_body_paints_one_target_per_item` covers it (its example as
+   a real slide, full size and as a miniature, one rect per item inside the
+   stage and under the column's words), and
+   `every_body_survives_a_tiny_stage` (a painter draws nothing for an item
+   with no room; a negative row height once asked egui for a negative font
+   size).
 6. Shots of the gallery card and a real slide at 1440×900 and 1100×700,
-   beside the before shot.
+   beside the before shot (`--author-layout <id>` opens a real slide).
 7. `cargo green`.
 
 ### 4.3 Data: the library's final layout (M6–M8)
@@ -169,10 +187,10 @@ example painted by the renderer.
 | # | Milestone (one PR each) | What moves | Deleted in the same PR |
 |---|---|---|---|
 | **M1** | Component folders (built) | 28 folders to `components/<id>/`; `infographics/{stage,tone_cycle}` to `chart/`; `document.rs` split into `render/`; callers in editor, deck, workbench and home name real modules; contracts gate follows `id`; the pattern test | `templates/`, `infographics/`, `document.rs`, every `pub use` in `dpl-slides` |
-| **M2** | Lists | `Body`, `layout.body`, the registry's painter map; agenda, features, stats, timeline, code through the seven steps; list items selectable in the editor | those five structs and `ui()`s |
+| **M2** | Lists (built) | `Body`, `layout.body`, `painter_of`, `Card`; agenda, features, timeline through the seven steps; the six LS4a components (title, media, quote, section, stat, callout) onto `Card`; list items selectable and editable in the editor; `--author-layout <id>` | nine structs and `ui()`s; `Density` |
 | **M3** | Columns | split, compare | their structs and `ui()`s |
 | **M4** | Charts | the eight charts; `chart/` stays shared | their structs and `ui()`s |
-| **M5** | Interactive | checklist, reveal, choice, quiz, cost-meter, predict, drag-match; interaction state moves to `state.rs`, live on the deck and at rest in thumbnails and the editor | their structs and `ui()`s; the `SlideTemplate` trait once nothing implements it |
+| **M5** | Interactive | checklist, reveal, choice, quiz, cost-meter, predict, drag-match, stats (a card flips to its detail), code (Copy holds "Copied"); interaction state moves to `state.rs`, live on the deck and at rest in thumbnails and the editor | their structs and `ui()`s; the `SlideTemplate` trait and `contract::instantiate` once nothing implements it |
 | **M6** | `.usr/.ai` in the code (built) | `dpl-roots`: `Layout.ai` at `.usr/.ai`, `ai_root()`, the one-time carry; provider accounts, provider profiles and the role and room library write under it | `.aidata`, `aidata_root()`, the three AI paths under `userdata_root()` |
 | **M7** | Chats per project (built) | chats and each project's provider sessions under `.usr\.ai\projects\<id>\`; the project folder keeps only the link | the archive body under `<project>\.devpulse\chat` |
 | **M8** | The operator's move | "Bring in my existing library" and `cargo xtask move-library` end in this layout (the carry does the split); dry run first, then the operator taps **Move it** | reading the repo-root `content\`, `assets\`, `.userdata\` outside the drill seam |
@@ -240,9 +258,33 @@ place. M6's carry is the pattern: copy, verify, leave the source untouched.
   (`%LOCALAPPDATA%\DevPULSE\chat` does not exist), so no real project has
   ever been set up here.
 
+**M2** (2026-11-30, `feat/m2-list-bodies`):
+- **Shots.** 11 components as gallery card and real slide, at 1440×900
+  and 1100×700, before and after (`target/drills/m2/`):
+  - the six already-moved components: unchanged (0.0–0.4%, the Library's
+    moving backdrop);
+  - the lists' gallery cards: the same look (0.5–1.5%, the heading now set
+    by the column);
+  - the lists' real slides: rows painted where only the heading was, and
+    fitting their rows on the editor's small stage.
+- **Unit tests:**
+  - `every_body_paints_one_target_per_item`;
+  - `every_body_survives_a_tiny_stage` (fails without the painters'
+    guards);
+  - `every_body_has_a_painter_and_every_painter_a_body`;
+  - the folder test (`paint.rs` exactly when there is a painter);
+  - `a_body_names_what_the_component_paints`;
+  - `a_list_items_words_change_in_place`.
+- **Scenarios:**
+  - `list-items` and `list-items-1100`: tap row 2, change its title, and
+    the slide says it;
+  - 20 slide and editor scenarios pass (LS2a and LK, Library, Studio,
+    LS4a, LS3a, RL).
+- **Full `cargo green` on Windows:** 1,514 passed, 0 failed; contracts:
+  28 compared with `origin/main`, every one only grew.
+
 ## Decisions for the operator
 
-1. **Next:** the components (M2 to M5), or M8 (the operator's library
-   move)?
+1. **Next** — answered (R316, 2026-11-30): the components, M2 to M5.
 2. **Analytics and sign-in sessions** stay in `.userdata` (reasons in 4.3).
    Say if either should move under `.usr\.ai` too.

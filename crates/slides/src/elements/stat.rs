@@ -1,4 +1,4 @@
-//! Stat — a value + label pair, the unit BigNumber wall-sizes and a stats
+//! Stat — a value + label pair, the unit the big number wall-sizes and a stats
 //! grid repeats. Value color is the caller's (tone or ink); label is ink.
 
 use dpl_coldlight::{self as cl, Fluid};

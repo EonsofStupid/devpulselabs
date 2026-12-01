@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "agenda",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Agenda",
   "summary": "A numbered running order — tone chips, titles, one-line subs. Staggered fade-in.",
   "class": "static",
@@ -63,5 +63,13 @@
       }
     }
   ],
-  "provenance": {}
+  "provenance": {},
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [
+      { "slot": "heading", "size": "h2", "ink": "strong" }
+    ],
+    "body": { "slots": ["items"] }
+  }
 }

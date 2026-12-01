@@ -189,6 +189,13 @@ impl WorkbenchHub {
         self.author.open_editor_drill();
     }
 
+    /// Start a card from the layout `id` and open its editor — the
+    /// `--author-layout <id>` proof seam, so every component can be
+    /// photographed as a real slide.
+    pub fn open_author_layout(&mut self, id: &str) {
+        self.author.layout_drill(id);
+    }
+
     /// Open the card editor on one tab by slug — the `--card-tab <slug>`
     /// proof seam, so a tab other than Words is provable on the real exe.
     pub fn open_card_tab(&mut self, slug: &str) {

@@ -1,6 +1,6 @@
 //! StatsGrid — several numbers at once; cards flip to a detail back.
 //!
-//! The ensemble to BigNumber's single receipt, carried. Flip is a crossfade
+//! The ensemble to the big number's single receipt, carried. Flip is a crossfade
 //! (`flip-fade` — tap feedback, no settle) and a FLOURISH, not a beat: both
 //! faces are rest states, cards without detail are plain plates. Entrance:
 //! staggered layer-fade.

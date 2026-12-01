@@ -116,7 +116,7 @@ The tool depot is staged beside it from
   reuses another branch's compiled crates and reports false errors.
 - Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-07-27):
   `--screenshot <png> --shot-frame <n> --route <hub/sub> --focus <id>
-  --lib-section <slug> --author-editor --author-container <kind>
+  --lib-section <slug> --author-editor --author-layout <id> --author-container <kind>
   --author-draft <n> --card-tab <slug>
   --window <w>x<h> --mood 0 --viziwiz --viziwiz-snap --present <id> --run-lesson <id>
   --presenter-drill <n> --displays <Name:WxH@X,Y[*];…> --session-drill <s> --steps-hotkey-drill
