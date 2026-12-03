@@ -13,43 +13,45 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-03)
 
-**Milestone (a) is open, on branch `ai-folder`.** Its plan,
-[`plans/ai-folder.md`](plans/ai-folder.md), was approved by prompt on
-2026-12-02. On 2026-12-03 the operator approved the devtools boundary
-(§4.0): developer-only code lives in `crates/devtools/`, is shaken out of
-release builds, and the gate proves it. That added A5. The milestones:
-- **A1, one home in `.ai/`: built, and its PR rides this page.**
-  - The skills, agents and hooks live once in `.ai/`. Claude Code loads it
-    as the plugin `devpulse`; Cursor gets pointers that
-    `cargo xtask ai sync` writes and the `structure` phase checks.
-  - Every hook is `cargo xtask ai hook <event> --host claude|cursor`
-    (`crates/xtask/src/ai/`), replacing the sh, jq and python3 scripts.
-  - The ledgers are an overview plus one per group, with the groups as data
-    (`.ai/ledger/groups.json`). The old local ledger's 414 rows were
-    migrated once.
-  - Chats save themselves to `.ai/chat/<host>/`, which git ignores.
-  - `AGENTS.md` is the one contract; `CLAUDE.md` imports it.
-  - `session-os` folded into `milestone-loop`. `docs/ops/signals.jsonl`
-    and its schema are deleted.
-  - **Proof:**
-    - 23 new unit tests. Three deliberate breakages were each caught.
-    - In a headless Claude Code run here, `devpulse` loaded from `.ai` with
-      no plugin errors: 7 `devpulse:*` skills and 3 agents. The start feed
-      reached the model, and the session's chat was saved under its first
-      words.
-    - The `structure` phase fails on a hand-edited pointer.
-    - Cursor is owed on the operator's setup.
-- **A2:** the golden patterns, plus the devtools boundary and its gate.
-- **A3:** the fold dialog (`dpl-dev-fold`), then the requirements guard.
-- **A4:** a live view of the ledgers.
-- **A5:** the existing developer-only crates move into `crates/devtools/`.
+**Open now: the forge lane, on branch `forge-ci`** ([`plans/forge-ci.md`](plans/forge-ci.md),
+approved by prompt 2026-12-03). The operator asked for it ahead of A2 ("get
+it done").
+- **What it does:** every branch pushed from THE checkout runs the full
+  `cargo green` on Linux on the platinum server, with a warm cache, before
+  the PR merges.
+- **How it is built:**
+  - the private, push-only Forgejo repo `hades/devpulselabs`;
+  - the Incus container `dpl-ci-linux` (32 cores, 64 GiB), with a runner
+    that serves only that repo;
+  - `.githooks/pre-push` forwards each push to the forge;
+  - `cargo xtask forge-status` reads the result.
+- **Proof so far:**
+  - the first run, cold, was green in 9m41s, and a warm run (docs only) in
+    2m14s, against 26–49 minutes on the hosted lanes;
+  - the forge holds no `refs/pull`, and the repo is hidden from anonymous
+    reads.
+- Windows on the `win11` VM is phase 2.
+
+**Milestone (a), [`plans/ai-folder.md`](plans/ai-folder.md):**
+- **A1 landed** (#341, `505159e`), green on all three hosted lanes:
+  - one home in `.ai/`, loaded by Claude Code as the plugin `devpulse`;
+  - hooks that are code (`cargo xtask ai hook`);
+  - the ledgers, with the groups as data;
+  - chats saved by code;
+  - `AGENTS.md` as the one contract.
+- **Owed on the operator's setup:** one Cursor check.
+- **Next:**
+  - **A2:** the golden patterns, plus the devtools boundary and its gate.
+  - **A3:** the fold dialog (`dpl-dev-fold`), then the requirements guard.
+  - **A4:** a live view of the ledgers.
+  - **A5:** the existing developer-only crates move into `crates/devtools/`.
 
 **M2 landed** (#339, `b9370fe`). `main` is green on Windows, Linux and
 Linux ARM.
 
 **How to run it today:**
-- `target\release\devpulselabs.exe` was built from `b9370fe`
-  (2026-11-30 21:49), with the tool depot staged beside it.
+- `target\release\devpulselabs.exe` was built from A1's tree
+  (2026-12-03 16:18), with the tool depot staged beside it.
 - There is no published release; the nightly was deleted under R316.
 - No `roots.toml` sits at the project, and the project still holds the
   legacy `content/` tree. So a first launch should offer to bring in the
@@ -269,7 +271,8 @@ per event in `.ai/ledger/`, and no doubled baseline run.
 
 | Plan | State |
 |---|---|
-| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 built; A2–A5 next. |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 landed (#341); A2–A5 next. |
+| [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Linux lane built on branch `forge-ci`; Windows is phase 2. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
@@ -289,11 +292,12 @@ per event in `.ai/ledger/`, and no doubled baseline run.
 
 ## Next, in order
 
-1. **(a)**, by [its plan](plans/ai-folder.md): A1 lands, then A2 (the
-   golden patterns and the devtools gate, before any more feature code),
-   then A3, A4 and A5.
-2. **(b)**, then **(c)**, then **(d)**.
-3. **M3–M5**, the components.
+1. **The forge lane** lands ([its plan](plans/forge-ci.md)); its Windows
+   phase follows once `win11` is confirmed free.
+2. **(a)**, by [its plan](plans/ai-folder.md): A2 (the golden patterns and
+   the devtools gate, before any more feature code), then A3, A4 and A5.
+3. **(b)**, then **(c)**, then **(d)**.
+4. **M3–M5**, the components.
 
 ## Hazards outside this repo
 

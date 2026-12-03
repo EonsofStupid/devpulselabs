@@ -228,6 +228,12 @@ The tool depot is staged beside it from
 - `main`'s protection (R304) only blocks force pushes and branch deletion.
   It requires no PR, checks or review, and binds no admin rules. Work still
   lands by PR; GitHub deletes the branch on merge.
+- **The private forge lane** (since 2026-12-03, `docs/runbook/ci-runners.md`,
+  "Forge CI"): every branch pushed from THE checkout also runs `cargo green`
+  on Linux on the platinum server, through the pre-push hook and the
+  checkout's `forge` remote. The forge is push-only and never mirrors
+  GitHub, so no public PR reaches it. `cargo xtask forge-status` reads its
+  verdict. It is a signal, not a merge gate (R304).
 - Nightly builds are manual (R295): `gh workflow run nightly` publishes the
   rolling `nightly` release.
 - Workflow tokens have read-only default permissions and cannot approve

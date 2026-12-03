@@ -114,6 +114,7 @@ composer/ViziWiz production OS-temp writes (row 31) are removed in ST1.
 | 47 | sccache `D:\sccache` (absent) and `/root/.cache/sccache` on server1 | `docs/runbook/sccache-shared-build-cache.md` | Decide. |
 | 48 | **Repo visibility contradiction**: CLAUDE.md says PRIVATE (2026-08-07); README, product-vision, nightly.yml, release-contract §5.4 say PUBLIC | `CLAUDE.md:80-91`; `README.md:148-170`; `release-contract.md` §5.4 | Confirm PRIVATE; fix the docs. |
 | 49 | EguiPilot CI Dockerfile pins Rust 1.92.0; repo pins 1.97.1 | `ci/`; `rust-toolchain.toml` | Fix. |
+| 67 | **The private forge lane on the platinum server.** The Incus container `dpl-ci-linux` runs `cargo green` for pushes to the private Forgejo repo `hades/devpulselabs` (in the VM `forge-ci`), reached over the tailnet. THE checkout pushes there through its `forge` remote and `.githooks/pre-push`, with a repository-scoped token in Windows Credential Manager. The container downloads apt packages, rustup and the Forgejo runner (sha256-checked from code.forgejo.org). | `docs/plans/forge-ci.md`; `.forgejo/workflows/green.yml`; `docs/runbook/forge-runner-bootstrap.sh`; `docs/runbook/ci-runners.md` "Forge CI" | **Approved 2026-12-03 by prompt.** Push-only, never a GitHub mirror. |
 
 ## H · Agent tooling and stale paths
 

@@ -44,6 +44,88 @@ gh pr checks <number> --watch
 The expected visibility is `public` and runner count is `0`. These checks
 do not replace reviewing the workflow's `runs-on` values and permissions.
 
+## Forge CI: the private, push-only lane (since 2026-12-03)
+
+**What it is.** The private Forgejo on the platinum server runs the full
+`cargo green` on Linux for every branch pushed from THE checkout. It keeps a
+warm build cache, so it reports minutes after a push, before the PR merges.
+The plan is `docs/plans/forge-ci.md`. It is a signal, never a merge gate:
+R304 is unchanged, and the hosted lanes above still run on every PR and
+`main`.
+
+**Why it is safe.** The public-PR prohibition above stands, and this lane
+cannot break it:
+- **Push-only.** The repo `hades/devpulselabs` on the forge is private and
+  is **never** a mirror of GitHub, so strangers' PRs (`refs/pull/*`) never
+  reach the server. Only the operator's own pushes arrive.
+- **One repo per runner.** The runner `dpl-ci-linux` is registered to that
+  repo alone. The workflow asks only for its label, `dpl-linux`, so no other
+  runner takes our jobs.
+
+**How code gets there.**
+- The checkout's `forge` remote is
+  `http://<platinum's tailnet address>:3000/hades/devpulselabs.git`.
+- `.githooks/pre-push` forwards each push to `origin` to `forge`, plus
+  GitHub's `main` as the forge's `main`, because the gate compares contracts
+  with it. It forwards only a commit that carries
+  `.forgejo/workflows/green.yml`. Without that file, Forgejo would fall back
+  to `.github/workflows` and its hosted labels.
+- Off the tailnet, the hook says so and the GitHub push goes on.
+
+**Reading it.** `cargo xtask forge-status [<rev>]` prints the lane's state
+for a commit (the default is `HEAD`) and its web address. It exits non-zero
+when the lane failed.
+
+**Set up a checkout (once).**
+1. `git remote add forge http://<platinum's tailnet address>:3000/hades/devpulselabs.git`
+2. `git config --local credential.http://<address>:3000.allowUnsafeRemotes true`.
+   Git Credential Manager refuses plain HTTP unless told; the tailnet
+   encrypts the traffic.
+3. Store a push token with repository scope only. Mint it on the forge and
+   pipe it straight into the store, never onto the screen. On platinum:
+   `incus exec forge-ci -- docker exec -u git forge-forgejo-1 forgejo admin
+   user generate-access-token --username hades --token-name <name> --scopes
+   write:repository --raw`. On the laptop, feed it to `git credential
+   approve` as `protocol=http`, `host=<address>:3000`, `username=hades`,
+   `password=<token>`.
+
+**Rebuild the runner from blank** (on platinum, as a member of
+`incus-admin`):
+1. `incus launch images:ubuntu/24.04 dpl-ci-linux --storage fast -c limits.cpu=32 -c limits.memory=64GiB -d root,size=150GiB < /dev/null`
+2. Mint a registration token scoped to the repo:
+   `incus exec forge-ci -- docker exec -u git forge-forgejo-1 forgejo forgejo-cli actions generate-runner-token --scope hades/devpulselabs < /dev/null`
+3. Copy `docs/runbook/forge-runner-bootstrap.sh` in (`incus file push`),
+   then run it with `--url http://<forge-ci's bridge address>:3000 --token
+   <token>`. It is idempotent and ends with verify-or-die; `--verify-only`
+   audits without changing anything.
+
+**The cache** is `/ci/cargo/devpulselabs`, outside every checkout:
+- the workflow wipes it, so that run builds cold, past 50 GB or under 15 GB
+  free;
+- to wipe it by hand, delete the folder.
+
+The persistent clone is `/ci/src/devpulselabs`.
+
+**Gotchas, each hit on 2026-12-03:**
+- **Incus and stdin.** `incus launch` and `incus exec` read stdin, and a
+  piped script becomes their YAML. Give every such call `< /dev/null`.
+- **The tailnet address.** The container cannot reach the forge's tailnet
+  address, which is its public root URL. The runner hands jobs
+  `DPL_FORGE_GIT`, the bridge address, so no address is written into this
+  public repo.
+- **The fallback workflow.** Without `.forgejo/workflows`, Forgejo runs
+  `.github/workflows/green.yml`. Devagotchi's shared Docker runner then takes
+  its `ubuntu-24.04` job, and the Windows and ARM jobs wait for ever. The
+  hook's check prevents this.
+- **No cancel API.** Forgejo 17's API cannot cancel a run: use the web
+  view's Cancel. Stopping a job's container on the runner also ends that job.
+- **Creating a repo.** It needs a token with the user scope. Mint that one
+  on the server, use it there once, and keep the laptop's token
+  repository-only.
+
+**Phase 2: Windows.** Phase 2 adds a Windows lane on the `win11` VM, once it
+is confirmed free to use.
+
 ## Historical estate recovery reference
 
 The sections below document the former private-repository estate. They
