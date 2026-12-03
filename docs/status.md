@@ -244,7 +244,7 @@ commit as the audit table.
 
 | Plan | State |
 |---|---|
-| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02. A1 next, then A2–A4. |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 next, then A2–A5. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
@@ -265,7 +265,7 @@ commit as the audit table.
 ## Next, in order
 
 1. **(a)**, by [its plan](plans/ai-folder.md): A1, then A2 (the golden
-   patterns, before any more feature code), then A3, then A4.
+   patterns, before any more feature code), then A3, A4 and A5.
 2. **(b)**, then **(c)**, then **(d)**.
 3. **M3–M5**, the components.
 

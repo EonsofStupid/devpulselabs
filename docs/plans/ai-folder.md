@@ -9,10 +9,15 @@
   single ledger first proposed;
 - a live view of them is added as A4, after the dialog.
 
+**Amended 2026-12-03 by prompt** ("do it", to the devtools proposal): the
+devtools boundary in §4.0. Developer-only code lives in `crates/devtools/`,
+is shaken out of release builds, and the gate proves it. That moves the fold
+dialog's program to `crates/devtools/fold` and adds A5.
+
 These are decisions for the work, not requirements; nothing here adds to
 `requirements.md`.
 
-Four milestones, one PR each, merged on the local gate (R296, R304):
+Five milestones, one PR each, merged on the local gate (R296, R304):
 
 - **A1, one home.** Claude Code and Cursor load the project's AI setup from
   `.ai/`: one copy of each skill, agent and hook, and one loop. The ledgers
@@ -20,13 +25,16 @@ Four milestones, one PR each, merged on the local gate (R296, R304):
   `.ai/chat/`.
 - **A2, golden patterns.** One short pattern per major boundary, built on the
   adopted rule *code defines kinds, data declares instances*. The census law
-  in `design/architecture.md` is amended to match.
+  in `design/architecture.md` is amended to match. The devtools boundary
+  (§4.0) lands here, with its gate.
 - **A3, the fold dialog, then the requirements guard.** The dialog ships
   first. The guard closes the PR and never lands without it.
 - **A4, the ledger view.** A live window, built from the same chat cards,
   shows what the AIs are doing:
   - an overview, plus one tab per group;
   - AI-to-AI exchanges as threads.
+- **A5, devtools in one place.** The developer-only crates that exist today
+  move into `crates/devtools/` (§4.0). Nothing changes behaviour.
 
 `.ai/` at the repo root is the coding AIs' setup for this codebase. It is
 not the app's own AI data, which lives in each library's `.usr/.ai/` (R311
@@ -161,6 +169,60 @@ EguiPilotAI installer.
 
 ## 4. Design
 
+### 4.0 The devtools boundary (A2, A3, A5)
+
+**Three homes, one rule each.**
+- `crates/` holds what ships.
+- `crates/devtools/` holds what only developers run: the test harness, the
+  overlay, the test kits, and the programs behind `.ai/`. A crate there is
+  `dpl-dev-<tool>` in `crates/devtools/<tool>`. The `egui-pilot-ai*`
+  tooling keeps its ratified name (architecture §4, ruling 2026-07-30).
+- `.ai/` holds the coding AIs' setup and data, and no source code. Its hooks
+  call `xtask` and the devtools programs.
+
+**One direction.** A devtools crate may depend on product crates. A product
+crate never depends on a devtools crate, with one exception: the app, through
+one optional feature that release builds leave off.
+
+**Shaken out, and proven.** "Not in the release build" is checked, not
+trusted. The gate:
+- resolves what the release build links (`devpulselabs` and
+  `dpl-lottie-render`, default features, normal dependencies) and fails if
+  any devtools crate is in it;
+- fails if a product crate lists a devtools crate as a dependency (the app's
+  optional edge is the one exception);
+- builds the app with its devtools feature on, so developer code cannot rot
+  unseen (Known broken 16).
+
+**What exists today, classified** (read 2026-12-03):
+- **Ships.** `egui-pilot-ai` and `egui-pilot-ai-protocol` are the widget
+  tags that product UI writes, like accessibility ids. They hold no process
+  or network transport (`crates/egui-pilot-ai/src/lib.rs:1-4`), and about 28
+  product files use them.
+- **Developer-only.** These move in A5:
+  - the harness tools: `egui-pilot-ai-runtime`, `-transport`, `-runner`,
+    `-cli` and `-lab`;
+  - `dpl-chat-testkit`;
+  - `dpl-coach-overlay`, already ruled devtools-only (architecture §3);
+  - `desktop-spike`, an orphan the operator may delete.
+- **`xtask`** stays at `crates/xtask`, as cargo's convention, and is a
+  developer rail.
+- **The coach engines** (`coach-daemon`, `-inventory`, `-fabric`,
+  `-runtime`, `-pack`) serve the coach hub and are not reclassified here.
+
+**Until A5 moves them,** the gate's devtools set is the named list above,
+recorded in architecture §3 as an exception owed. After A5 it is the folder.
+
+**Where each piece lands.**
+- **A2:** the devtools pattern (pattern 10, §4.4), the architecture
+  amendment, and the gate, with the audit table in the same commit.
+- **A3:** the fold dialog's program is the first crate built in the folder.
+- **A4:** the ledger view goes there too.
+- **A5:**
+  - the existing crates move;
+  - the app's feature `eguipilotai-devtools` becomes `devtools`;
+  - the gate switches from the list to the folder.
+
 ### 4.1 The layout (A1)
 
 ```text
@@ -289,7 +351,8 @@ One pattern per major boundary, at most about 60 lines each:
 6. engines and tools;
 7. library and storage;
 8. hubs, shell and app;
-9. the gate and tests.
+9. the gate and tests;
+10. devtools (§4.0).
 
 Each pattern has the same sections:
 - *Kinds:* where they live, and how to add one.
@@ -318,12 +381,16 @@ pattern is a DRAFT until the operator approves it by prompt.
   `dpl-chat-interactions`: a question, its choices, and an editable example.
   It is painted where chat paints its other cards, in ColdLight. The in-app
   chat can later ask the operator the same way.
-- **The host.** A new binary crate, `crates/chat/fold` (`dpl-chat-fold`).
+- **The host.** A new binary crate, `crates/devtools/fold` (`dpl-dev-fold`),
+  the first crate in the devtools folder (§4.0).
   - It opens one window for one fold, and speaks MCP over stdio in the shape
     of `egui-pilot-ai-cli`.
   - `.ai/.mcp.json` registers it for Claude, and `.cursor/mcp.json` for
     Cursor, so both hosts can use it.
-  - It is a dev tool. It is not in the release zip.
+  - It is a dev tool. The gate proves it is not in the release build.
+  - The `Fold` kind and its painter stay in chat (above), because the in-app
+    chat will ask the same way. Only the program that hosts them for the
+    coding AIs is a dev tool.
 - **The flow:**
   1. The AI calls `fold_ask` with the question, choices, example and kind.
      The window opens.
@@ -372,10 +439,10 @@ pattern is a DRAFT until the operator approves it by prompt.
 - Each event is a card, painted by the chat renderers in ColdLight. It
   reuses A3's cards and window code rather than adding a second look.
 - It reads the files only. It never writes, and never runs an AI.
-- **Where:** its own binary crate under `crates/chat/`. Showing the ledger
-  is a different concern from asking a question, so it does not join
-  `dpl-chat-fold` (architecture §4, one concern). The two share their cards
-  through the chat renderers. Its name is put to the operator when A4
+- **Where:** its own binary crate under `crates/devtools/` (§4.0). Showing
+  the ledger is a different concern from asking a question, so it does not
+  join `dpl-dev-fold` (architecture §4, one concern). The two share their
+  cards through the chat renderers. Its name is put to the operator when A4
   starts.
 - It follows new rows as they are written, so the operator can watch the
   coding AIs work.
@@ -404,13 +471,19 @@ pattern is a DRAFT until the operator approves it by prompt.
 
 **A2:**
 1. The rule's README.
-2. Nine patterns, each shown for approval.
+2. Ten patterns, each shown for approval.
 3. The census-law amendment and the §3 exceptions.
+4. The devtools boundary (§4.0):
+   - architecture §1 gains the devtools layer, §4 its naming, §3 the owed
+     list and §6 the checks, with the audit table in the same commit;
+   - the release-graph check and the direction check, with tests on
+     synthetic dependency graphs;
+   - the devtools build joins `cargo green`.
 
 **A3:**
 1. The `Fold` kind and the round document, with tests.
 2. Its card painter.
-3. `dpl-chat-fold`: the window and MCP, with the new-crate checklist
+3. `dpl-dev-fold`: the window and MCP, with the new-crate checklist
    (architecture §5) and its tests.
 4. `.ai/.mcp.json` and `.cursor/mcp.json`.
 5. The guard, last, with its tests.
@@ -421,6 +494,14 @@ pattern is a DRAFT until the operator approves it by prompt.
 2. The view: an event card, threads and tabs.
 3. Its binary crate, with the new-crate checklist (architecture §5) and a
    screenshot at a real size.
+
+**A5:**
+1. Move each developer-only crate in §4.0 with `git mv`, updating the
+   workspace members and paths. Names stay.
+2. Rename the app's feature to `devtools`, everywhere it is named: the
+   manifests, xtask, CI, `AGENTS.md` and the runbooks.
+3. Switch the gate's devtools set from the list to the folder, and delete
+   the owed list from architecture §3.
 
 ## 6. Proof
 
@@ -440,7 +521,12 @@ pattern is a DRAFT until the operator approves it by prompt.
   - the `structure` phase fails on a hand-edited pointer;
   - `cargo green` passes.
 
-**A2:** each pattern is approved by prompt, and `cargo green` passes.
+**A2:**
+- Each pattern is approved by prompt.
+- The gate's checks are shown to fail:
+  - when a devtools crate is made a plain dependency of the app;
+  - when a product crate depends on one.
+- The gate passes on the real graph, and `cargo green` passes.
 
 **A3:**
 - **Tests:**
@@ -466,7 +552,16 @@ pattern is a DRAFT until the operator approves it by prompt.
     appears.
 - `cargo green` passes.
 
+**A5:**
+- The release-graph check passes with the gate reading the folder.
+- The devtools build passes.
+- The EguiPilotAI CLI's `doctor` runs.
+- `cargo green` passes.
+
 ## 7. Risks
+
+- **The devtools build makes the gate slower.** It is added, not traded for
+  anything else (the gate is never reduced).
 
 - **If the plugin fails to load, every skill and hook is gone.** The start
   feed's first line names the plugin. `.ai/README.md` says how to check
