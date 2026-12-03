@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "default": "code",
+  "groups": [
+    { "id": "image", "title": "Image" },
+    { "id": "video", "title": "Video" },
+    { "id": "research", "title": "Research" },
+    { "id": "planning", "title": "Planning" },
+    { "id": "code", "title": "Code" }
+  ]
+}

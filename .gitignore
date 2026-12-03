@@ -18,16 +18,10 @@ proof-*.png
 # The old Tauri app kept only as a READ-ONLY reference — never committed.
 /PORT/
 
-# Session OS: bulky transcript tails (docs/status.md stays committed).
-/docs/ops/resume/raw/
-/docs/ops/resume/LAST_COMPACT.txt
-
-# Milestone-loop ledger: local operator telemetry, never committed
-.claude/ledger/ledger.jsonl
-.claude/ledger/last-session.txt
-
-# chatmirror — local AI session mirrors (never commit: may contain tokens)
-.chat/
+# The coding AIs' saved chats and ledgers (.ai/README.md): local, and may
+# hold private text. Never committed.
+/.ai/chat/
+/.ai/ledger/*.jsonl
 
 # Local machine artifacts (editor tasks, ad-hoc run output)
 /.vscode/

@@ -1,34 +1,10 @@
 {
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/ledger/session-start.sh"
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/ledger/pre-compact.sh"
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/ledger/session-end.sh"
-          }
-        ]
-      }
-    ]
+  "extraKnownMarketplaces": {
+    "devpulse": {
+      "source": { "source": "directory", "path": "./.ai" }
+    }
+  },
+  "enabledPlugins": {
+    "devpulse@devpulse": true
   }
 }

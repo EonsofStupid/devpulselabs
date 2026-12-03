@@ -75,12 +75,14 @@ Stated so it is not rediscovered in the middle of a pass.
 In rough order of force:
 
 1. **This file** — the definition of done.
-2. **`CLAUDE.md`** — the operating contract; read first, every session.
-3. **`.claude/hooks/`** — mechanical enforcement. A hook cannot be forgotten,
-   which an instruction can. The pre-push gate and the pre-compact journal
+2. **`AGENTS.md`** — the operating contract; read first, every session
+   (`CLAUDE.md` imports it).
+3. **The hooks** — mechanical enforcement. A hook cannot be forgotten,
+   which an instruction can. The pre-push gate (`.githooks/`) and the
+   pre-compact journal (`.ai/hooks/hooks.json`, `cargo xtask ai hook`)
    already work this way.
-4. **`.claude/skills/`** — named workflows the operator invokes by name.
-5. **`docs-history-2026-10-12:docs/ops/resume/CURRENT.md`** — what is true right now.
+4. **`.ai/skills/`** — named workflows the operator invokes by name.
+5. **`docs/status.md`** — what is true right now.
 6. **The memory directory** — durable operator preferences across sessions.
 
 The strongest of these is (3). An instruction is followed most of the time; a

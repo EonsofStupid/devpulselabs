@@ -1,0 +1,11 @@
+{
+  "name": "devpulse",
+  "owner": { "name": "DevPULSE Labs" },
+  "plugins": [
+    {
+      "name": "devpulse",
+      "source": "./",
+      "description": "The coding AIs' skills, agents and hooks for this repo, loaded in place from .ai/."
+    }
+  ]
+}

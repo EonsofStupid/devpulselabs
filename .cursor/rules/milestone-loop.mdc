@@ -1,0 +1,11 @@
+---
+description: The milestone loop's boot — every agent reads the docs on disk before acting
+alwaysApply: true
+---
+
+# The milestone loop (boot only)
+
+1. Read `docs/status.md`, then `docs/requirements.md` (the operator's words), then `docs/README.md` (the doc map).
+2. Adopt the skill `milestone-loop` for the whole loop: journal at ~75–85% context, resume after a compact or clear, the three agents, the caps.
+3. Do not take a parallel lane (`active_lane` in `docs/status.md`; `gh pr list`). The laws in `AGENTS.md` win.
+4. Record each step with `cargo xtask ai emit <group> <event> <milestone> [detail] --host cursor` (`.ai/ledger/README.md`). The ops ledger is not the product `dpl-ledger`.

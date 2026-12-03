@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-02
+updated: 2026-12-03
 active_lane: ai-folder
-dirty: true
+dirty: false
 ---
 
 # Status — where DevPULSE Labs is right now
@@ -11,18 +11,38 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-02)
+## Now (2026-12-03)
 
-**Milestone (a) is open, on branch `ai-folder`.**
-- Its plan, [`plans/ai-folder.md`](plans/ai-folder.md), was approved by
-  prompt on 2026-12-02. It has four milestones:
-  - **A1:** one home in `.ai/`, one loop, an overview ledger plus one per
-    group, and saved chats;
-  - **A2:** the golden patterns;
-  - **A3:** the fold dialog, then the requirements guard;
-  - **A4:** a live view of the ledgers.
-- No code has changed yet. A1 is next.
-- This page and the plan ride with A1's PR (R296).
+**Milestone (a) is open, on branch `ai-folder`.** Its plan,
+[`plans/ai-folder.md`](plans/ai-folder.md), was approved by prompt on
+2026-12-02. On 2026-12-03 the operator approved the devtools boundary
+(§4.0): developer-only code lives in `crates/devtools/`, is shaken out of
+release builds, and the gate proves it. That added A5. The milestones:
+- **A1, one home in `.ai/`: built, and its PR rides this page.**
+  - The skills, agents and hooks live once in `.ai/`. Claude Code loads it
+    as the plugin `devpulse`; Cursor gets pointers that
+    `cargo xtask ai sync` writes and the `structure` phase checks.
+  - Every hook is `cargo xtask ai hook <event> --host claude|cursor`
+    (`crates/xtask/src/ai/`), replacing the sh, jq and python3 scripts.
+  - The ledgers are an overview plus one per group, with the groups as data
+    (`.ai/ledger/groups.json`). The old local ledger's 414 rows were
+    migrated once.
+  - Chats save themselves to `.ai/chat/<host>/`, which git ignores.
+  - `AGENTS.md` is the one contract; `CLAUDE.md` imports it.
+  - `session-os` folded into `milestone-loop`. `docs/ops/signals.jsonl`
+    and its schema are deleted.
+  - **Proof:**
+    - 23 new unit tests. Three deliberate breakages were each caught.
+    - In a headless Claude Code run here, `devpulse` loaded from `.ai` with
+      no plugin errors: 7 `devpulse:*` skills and 3 agents. The start feed
+      reached the model, and the session's chat was saved under its first
+      words.
+    - The `structure` phase fails on a hand-edited pointer.
+    - Cursor is owed on the operator's setup.
+- **A2:** the golden patterns, plus the devtools boundary and its gate.
+- **A3:** the fold dialog (`dpl-dev-fold`), then the requirements guard.
+- **A4:** a live view of the ledgers.
+- **A5:** the existing developer-only crates move into `crates/devtools/`.
 
 **M2 landed** (#339, `b9370fe`). `main` is green on Windows, Linux and
 Linux ARM.
@@ -192,7 +212,7 @@ commit as the audit table.
 15. **The UI still states the old split**: "Raw material, never app
     ingredients" and "ADR-010 is this hub's law"
     (`crates/hubs/wiredfront/src/lib.rs:42`, `:1518`).
-16. **`cargo green` never builds the devtools feature.**
+16. **`cargo green` never builds the devtools feature.** A2's gate adds it.
 17. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest`, and
     `dpl-engine-ae` has no dependent.
 18. **Chat** (not rechecked):
@@ -231,20 +251,25 @@ commit as the audit table.
 
 ## Waiting on the operator
 
+**Owed on the operator's own setup for A1:** open Cursor once in this repo.
+There should be one `milestone-loop` skill (no `session-os`), one ledger row
+per event in `.ai/ledger/`, and no doubled baseline run.
+
 **Decisions:**
 1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own prompt with the exact text.
 2. **Dependabot #340** (16 cargo updates) is open against the
    one-PR-at-a-time rule.
-3. **CLAUDE.md still says never delete `D:\localdev\devpulselabs`.** The
-   operator is deleting it, so the edit needs approval.
+3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
+   there word for word from `CLAUDE.md`). The operator is deleting it, so
+   the edit needs approval.
 
 **Plans:**
 
 | Plan | State |
 |---|---|
-| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 next, then A2–A5. |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 built; A2–A5 next. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
@@ -264,12 +289,22 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **(a)**, by [its plan](plans/ai-folder.md): A1, then A2 (the golden
-   patterns, before any more feature code), then A3, A4 and A5.
+1. **(a)**, by [its plan](plans/ai-folder.md): A1 lands, then A2 (the
+   golden patterns and the devtools gate, before any more feature code),
+   then A3, A4 and A5.
 2. **(b)**, then **(c)**, then **(d)**.
 3. **M3–M5**, the components.
 
 ## Hazards outside this repo
+
+- **Claude Code trusts a folder by its exact path string.** This folder is
+  trusted as `d:/projects/devpulselabs`. A session started as
+  `D:\projects\devpulselabs` (capital drive letter) counts as untrusted, so
+  it silently ignores `.claude/settings.json`, and with it the `devpulse`
+  plugin. Seen 2026-12-03 in headless runs. Start from the trusted spelling,
+  or trust the other spelling once.
+- **The first trusted session after A1 only registers the plugin**; the
+  hooks and skills load from the next one.
 
 - **Public CI uses hosted runners.** Never reconnect a self-hosted runner to
   public PR workflows. Since R304, merges do not wait for the hosted checks;

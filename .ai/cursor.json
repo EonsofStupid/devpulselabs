@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "agents": {
+    "executor": { "model": "cursor-grok-4.5-high-fast" },
+    "gap-closer": { "model": "claude-opus-5-thinking-high", "readonly": true },
+    "grounder": { "model": "claude-fable-5-thinking-high", "readonly": true }
+  }
+}

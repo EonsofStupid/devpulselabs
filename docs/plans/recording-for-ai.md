@@ -135,7 +135,7 @@ model being tuned are chosen, not hard-coded.
 | **RA3 First real score** | Recording to dataset to tuned local model, as a depot tool, with a before/after score in the app. | A score on **real third-party apps**, labelled from UI Automation, on questions never trained on. |
 | **RA4 Scripted events** | Recording to replayable script: selectors, parameters, checks. AI fills gaps only. | A recorded task replays with no AI, and verifies by reading state back rather than trusting the screen. |
 | **RA5 Generated clips** | The script drives clips from the native renderer (Q-RA-1), with exact labels per frame. | Used as test fixtures first. They train only if they lift the score on held-out real recordings. |
-| **RA6 What the AIs get** | Skills (`.agents/skills` and `.claude/skills`), connectors, workflows, proposed features. | Each skill passes a replay test before it ships, and an agent finishes more tasks with it than without. |
+| **RA6 What the AIs get** | Skills (`.ai/skills`: Claude Code loads it as the plugin, Cursor gets generated pointers), connectors, workflows, proposed features. | Each skill passes a replay test before it ships, and an agent finishes more tasks with it than without. |
 
 RA3 comes before the scripted events and clips because it produces a number
 first, and every later pass is judged by that number.
@@ -184,7 +184,7 @@ What the reading found:
   the gallery (`hubs/wiredfront/src/lib.rs:895-908`), the session player (`:184,980`),
   Composer's Guide review (`composer/src/lib.rs:2003-2017,6055`), `--export-guide` and
   DG1 (`guide/src/lib.rs:470,495`), and four drills. Removing a flag fails the census
-  unless `CLAUDE.md` changes too (`xtask/src/main.rs:1737`).
+  unless `AGENTS.md` changes too (the harness-flag census in `xtask/src/main.rs`).
 
 Bugs this must fix, not inherit:
 
@@ -218,7 +218,7 @@ which moves them up from RA2. **Proves:** the injected-click alignment error, an
 password never reaches disk.
 
 **RA1d: one recorder** (one PR). Consumers move to v1; the old tabs, drills, flags and
-duplicates go; `CLAUDE.md` changes with them. The readers of old guides and sessions
+duplicates go; `AGENTS.md` changes with them. The readers of old guides and sessions
 stay (Q-RA-4). **Proves:** old captures still open.
 
 Recording is the **whole monitor** (Q-RA-3): one monitor, chosen when recording

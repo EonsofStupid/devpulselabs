@@ -40,7 +40,7 @@ fn retired(root: &Path) -> Option<String> {
         .filter(|note| !note.is_empty())
 }
 
-fn verify(root: &Path, starting: bool) -> Result<String, String> {
+pub(super) fn verify(root: &Path, starting: bool) -> Result<String, String> {
     if let Some(note) = retired(root) {
         return Err(format!(
             "STOP: this checkout is retired and must not be worked in. {note}"

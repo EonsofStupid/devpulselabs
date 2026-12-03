@@ -228,8 +228,9 @@ audit): ceiling exact-sets (§2) · egui-free census · no lateral hub deps ·
 `crates/chat/*` crate, except `dpl-ai-codex → dpl-chat-projects` (§1) ·
 manifest hygiene (lints + publish) ·
 no orphan crate folders (allowlist §3) · harness-flag census (flags
-parsed in `crates/app/src/main.rs` + `--content-root` ⇔ CLAUDE.md's
-list, both directions) · the naming law (crate = `dpl-` + folder · kebab
+parsed in `crates/app/src/main.rs` + `--content-root` ⇔ AGENTS.md's
+list, both directions) · Cursor's generated pointers ⇔ `.ai/`
+(`cargo xtask ai sync --check`: none missing, edited or stray) · the naming law (crate = `dpl-` + folder · kebab
 binaries · snake `src/bin` sources, with §4's ratified exceptions).
 
 Sibling laws: `doctrine.md` (treatments/paint) · `design-system.md`

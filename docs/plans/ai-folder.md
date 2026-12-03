@@ -464,8 +464,12 @@ pattern is a DRAFT until the operator approves it by prompt.
    `docs/ops/references/signals-schema.md`.
 6. Docs:
    - `AGENTS.md` becomes the contract, with `CLAUDE.md`'s two imports;
-   - update `definition-of-done.md` §6, `docs/README.md`, `.gitignore`, the
-     four plans' paths, and `status.md`.
+   - update `definition-of-done.md` §6, `docs/README.md`, `.gitignore`,
+     and `status.md`;
+   - update the paths in the two open plans, `external-reach-inventory` and
+     `recording-for-ai`. (Amended 2026-12-03: `docs-one-truth` names the
+     old paths only as the record of a landed pass, and `internal-build`
+     only as general kinds of AI files, so both stay as written.)
 7. Add the pointer-sync check to the `structure` phase, amending
    `architecture.md` §6 in the same commit.
 

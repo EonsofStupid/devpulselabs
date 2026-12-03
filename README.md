@@ -152,7 +152,8 @@ Full law, ceilings, and the standing exceptions:
 | [`docs/requirements.md`](docs/requirements.md) | The operator's requirements, verbatim: what gets built |
 | [`docs/README.md`](docs/README.md) | The map: the one doc that is the truth for each subject |
 | [`docs/design/architecture.md`](docs/design/architecture.md) | The layer law, gate-enforced |
-| `CLAUDE.md` / `AGENTS.md` | The operating contract for AI agents working in this repo |
+| [`AGENTS.md`](AGENTS.md) | The operating contract for AI agents working in this repo (`CLAUDE.md` imports it) |
+| [`.ai/README.md`](.ai/README.md) | The coding AIs' home: their skills, agents, hooks and ledgers |
 | [`SECURITY.md`](SECURITY.md) | How to report a suspected vulnerability privately |
 
 ---
