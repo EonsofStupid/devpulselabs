@@ -1,0 +1,195 @@
+# Forge CI: a fast private lane on the platinum server
+
+**Status:** APPROVED 2026-12-03 by prompt. The operator asked for it ("get
+it done", answering the recommendation to run CI on Forgejo on the platinum
+server) and approved §4 as written. The Windows lane is phase 2: it comes
+after the Linux lane is green, once `win11` is confirmed free to use. These
+are decisions for the work, not requirements.
+
+One milestone, one PR (R296), merged on the local gate (R304).
+
+## 1. Context
+
+Since R304 a PR merges on the local `cargo green`. The three hosted lanes
+run afterwards, so a break on another OS shows up late. A1's run on `main`
+took 26 minutes on Windows, 34 on Linux ARM and 49 on Linux x86 (run
+47205387651). Earlier runs took 18–35 minutes in total. The local gate takes
+about 6 minutes, warm.
+
+The operator has a private Forgejo with Actions on the platinum server, and
+asked to use it to make CI faster and better.
+
+## 2. Goal and non-goals
+
+**Goal.** Every branch the operator pushes runs the full `cargo green` on
+Linux, on the platinum server, with a warm build cache, minutes after the
+push and before the PR merges. Nothing public can trigger it.
+
+**Non-goals.**
+- **Changing the hosted lanes.** `.github/workflows/green.yml` stays exactly
+  as it is: R304 rules that the hosted lanes run on every PR and on `main`.
+- **A second definition of green.** The forge lane runs `cargo green` and
+  nothing else, so the gate stays one command.
+- **The Windows lane on the server.** That is phase 2, decided separately.
+- **EguiPilotAI drills, the devtools build and mutation testing.** These
+  are later phases that this lane makes possible.
+- **Linux ARM.** The hosted `ubuntu-24.04-arm` lane keeps covering the GB10
+  (R315).
+
+## 3. Ground truth (read 2026-12-03, read-only)
+
+**The platinum server** (`ssh platinum`, on the tailnet):
+- 2 × Xeon Platinum 8280M (112 threads), 598 GB RAM, Debian 13, bare
+  metal, run with Incus.
+- Load average 6–12.
+- Eight instances, capped at 92 vCPUs between them.
+- ZFS pools `default`, `fast`, `bulk` and `archive`; the instances share
+  the bridge `incusbr0`.
+
+**Forgejo** runs in the VM `forge-ci` (16 vCPU, 64 GiB; pool `fast`), from
+`/opt/forge/compose.yml`:
+- Forgejo 17.0.2 (`+gitea-1.22.0`), with SQLite and SSH disabled.
+- `DISABLE_REGISTRATION = true`, but `REQUIRE_SIGNIN_VIEW = false`: a
+  public repo would be readable by anyone who reaches it, so ours must be
+  private.
+- The host forwards only its tailnet address, on port 3000, to the
+  VM (the Incus proxy device `web`). This laptop reaches it.
+- One user, `hades` (admin), and one repo, `hades/devagotchi`. That repo is
+  pushed to directly: it is not a mirror and holds no `refs/pull`.
+- One runner (Forgejo runner 13.3.0, in Docker, capacity 4, labels
+  `ubuntu-24.04` and `ubuntu-latest`), busy with devagotchi's jobs.
+
+**This laptop:** git uses Windows Credential Manager (`credential.helper
+manager`); `origin` is GitHub.
+
+## 4. Design
+
+### 4.1 Trust: push only, never a mirror
+
+Only code the operator pushes from THE checkout reaches the server.
+- The Forgejo repo `hades/devpulselabs` is **private** and is **not** a pull
+  mirror. GitHub's `refs/pull/*` (strangers' fork PRs) never reach it, so
+  the public-PR prohibition (`docs/runbook/ci-runners.md`) holds by
+  construction.
+- The runner is registered to that one repo, so it runs no other repo's
+  jobs, and devagotchi's runner never runs ours.
+
+### 4.2 The runner: `dpl-ci-linux`
+
+A new Incus **system container** on platinum, `dpl-ci-linux`:
+- Ubuntu 24.04 (`images:ubuntu/24.04`), so the hosted lane's apt list
+  applies as written.
+- `limits.cpu 32`, `limits.memory 64GiB`, a 150 GiB root on pool `fast`.
+- The build prerequisites are installed once: the same apt list as
+  `green.yml`, plus `nodejs` for JavaScript actions.
+- rustup, with the pinned toolchain coming from `rust-toolchain.toml`.
+- Forgejo runner 13.3.0 in **host mode**, with the label `dpl-linux`,
+  capacity 1, as a systemd service running as the user `ci`.
+- **A warm cache.** `CARGO_TARGET_DIR=/ci/cargo/devpulselabs` lives outside
+  the checkout, so a run rebuilds only what changed (the estate's lesson in
+  the runbook). The same 50 GB / 15 GB-free guard applies.
+
+### 4.3 Getting code there
+
+- **The remote.** THE checkout gets the remote `forge`,
+  `http://<platinum's tailnet address>:3000/hades/devpulselabs.git`. The traffic stays on
+  the tailnet.
+- **The credential.** A push token for `hades`, scoped to repositories, is
+  stored in Windows Credential Manager. It is never shown or committed.
+- **The hook.** `.githooks/pre-push` forwards each push to `origin` to
+  `forge` (the same refs, plus `origin/main` as `main`) after its checks
+  pass. A push to `forge` itself runs no local checks, because the forge
+  lane is the check. If the forge cannot be reached (off the tailnet), the
+  hook says so and the GitHub push goes on.
+
+### 4.4 The workflow
+
+`.forgejo/workflows/green.yml` (Forgejo reads `.forgejo/workflows` before
+`.github/workflows`; GitHub ignores `.forgejo/`):
+- runs on a push to any branch, plus `workflow_dispatch`, on
+  `runs-on: dpl-linux`;
+- checks out the code, then runs `cargo green`, with `CARGO_TARGET_DIR` set
+  by the runner's environment;
+- `concurrency`: a newer push to the same branch cancels the older run.
+
+### 4.5 Reading the result
+
+Forgejo Actions sets a commit status. `cargo xtask forge-status [<rev>]`
+prints the forge lane's state for a commit (the default is `HEAD`), reading
+the token from the credential store, so an AI session can check it with one
+command. The web view is
+the forge's `/hades/devpulselabs/actions` page (`cargo xtask forge-status` prints its address).
+
+## 5. Wiring
+
+1. **Forgejo.** Create the private repo `hades/devpulselabs`, enable
+   Actions on it, mint the repo-scoped runner token, and mint the push token
+   straight into the laptop's credential store.
+2. **Platinum.** Create `dpl-ci-linux`, provision it, register the runner,
+   and start the service.
+3. **THE checkout.** Add the remote `forge`. In `.githooks/pre-push`, add
+   the forwarding.
+4. **Repo files.**
+   - `.forgejo/workflows/green.yml`.
+   - `cargo xtask forge-status`, with unit tests for parsing the status.
+   - The provisioning script `docs/runbook/forge-runner-bootstrap.sh`
+     (idempotent, ends with verify-or-die, like the estate scripts).
+5. **Docs.**
+   - `docs/runbook/ci-runners.md` gains "Forge CI (private, push-only)".
+   - The CI section of `AGENTS.md`.
+   - A row in `docs/plans/external-reach-inventory.md`.
+   - `docs/status.md`.
+
+## 6. Proof
+
+- **The forge lane runs `cargo green` green on this branch:**
+  - one cold run, then one warm run after a one-line change;
+  - both times recorded against the hosted lanes' 26–49 minutes.
+- A push to `origin` lands on `forge` through the hook, and
+  `cargo xtask forge-status` reports it.
+- **The trust checks:**
+  - the repo is private;
+  - an anonymous API read of it fails;
+  - the runner is listed only on `hades/devpulselabs`;
+  - `refs/pull/*` is absent from the forge repo.
+- `cargo green` passes locally.
+
+## 7. Risks
+
+- **A second CI to maintain.** The bootstrap script and the runbook section
+  are the rebuild path. A failing forge lane is a signal, never a merge
+  gate: R304 is unchanged.
+- **A shared host.** The caps keep the lane inside 32 threads and 64 GiB.
+  Platinum's load is low.
+- **The token on the laptop.** It is scoped to repositories, kept in the
+  credential store, and can be revoked in Forgejo at any time.
+- **Off the tailnet,** the hook skips the forward and says so; GitHub still
+  gets the push.
+
+## 8. Evidence
+
+- 2026-12-03: the read-only survey of platinum and forge-ci (§3), and CI
+  run 47205387651's timings.
+- 2026-12-03: forge runs on `dpl-ci-linux`:
+  - run 2 was cold (a fresh container, the toolchain installed in the run):
+    green in 9m41s;
+  - run 3 was warm (a docs-only change on top): green in 2m14s.
+
+  The hosted lanes took 26–49 minutes for A1. A code change rebuilds only
+  what it touches.
+- **The trust checks:**
+  - `git ls-remote forge` lists only `HEAD`, `main` and the branch: no
+    `refs/pull/*`;
+  - an anonymous API read of the repo gets 404;
+  - the forge's runner table shows `dpl-ci-linux` scoped to
+    `hades/devpulselabs` with the label `dpl-linux`;
+  - devagotchi's `forge-ci` runner is instance-wide, with the hosted labels.
+- **The hook,** dry-run on four cases:
+  - a branch carrying the forge workflow is forwarded;
+  - `main` without it is not;
+  - a delete is not forwarded;
+  - a push to `forge` runs nothing.
+- **The fallback, seen once:** pushing a `main` without `.forgejo/` ran
+  `.github/workflows` (run 1). Its Linux job was stopped on the shared
+  runner. That is why the hook forwards only commits that carry the forge
+  workflow.

@@ -1,0 +1,57 @@
+name: green
+
+# The private forge lane (docs/plans/forge-ci.md; docs/runbook/ci-runners.md,
+# "Forge CI"). Every branch pushed from THE checkout runs the full gate on the
+# platinum server with a warm build cache. Only the operator's own pushes
+# reach this forge: it is never a mirror of the public GitHub repository.
+# Forgejo reads .forgejo/workflows; GitHub ignores this folder.
+#
+# The runner (docs/runbook/forge-runner-bootstrap.sh) supplies:
+# - DPL_FORGE_GIT: Forgejo as the runner reaches it;
+# - CARGO_TARGET_DIR: the warm build cache, outside every checkout.
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  green-linux:
+    runs-on: dpl-linux
+    timeout-minutes: 90
+    steps:
+      - name: check out the pushed commit, with main to compare contracts against
+        run: |
+          set -eu
+          src=/ci/src/devpulselabs
+          [ -d "$src/.git" ] || git init -q "$src"
+          cd "$src"
+          repo="$DPL_FORGE_GIT/${{ github.repository }}.git"
+          auth="http.extraHeader=Authorization: token ${{ github.token }}"
+          git -c "$auth" fetch -q --no-tags --depth=1 "$repo" \
+            "+${{ github.sha }}:refs/ci/head" "+refs/heads/main:refs/remotes/origin/main"
+          git checkout -q --force --detach refs/ci/head
+          git clean -q -ffdx
+          git log --oneline -1
+
+      - name: keep the build cache inside its bounds (50 GB, 15 GB free)
+        run: |
+          set -eu
+          mkdir -p "$CARGO_TARGET_DIR"
+          used=$(du -s --block-size=1G "$CARGO_TARGET_DIR" | cut -f1)
+          free=$(df --output=avail --block-size=1G "$CARGO_TARGET_DIR" | tail -1 | tr -d ' ')
+          echo "build cache ${used} GB, ${free} GB free"
+          if [ "$used" -gt 50 ] || [ "$free" -lt 15 ]; then
+            echo "outside its bounds: this run builds cold"
+            rm -rf "$CARGO_TARGET_DIR"
+          fi
+
+      - name: cargo green (the xtask gate)
+        working-directory: /ci/src/devpulselabs
+        run: |
+          rustup toolchain install
+          cargo green

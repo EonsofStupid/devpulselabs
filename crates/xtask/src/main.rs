@@ -27,6 +27,7 @@
 
 mod ai;
 mod baseline;
+mod forge;
 
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -2630,6 +2631,9 @@ fn main() -> ExitCode {
         // The coding AIs' hooks, ledgers, saved chats and Cursor pointers
         // (`.ai/README.md`).
         "ai" => ai::run(&arguments),
+        // The private forge lane's verdict on a commit
+        // (docs/runbook/ci-runners.md, "Forge CI").
+        "forge-status" => forge::run(&arguments),
         "fix" => run("fmt", &["fmt", "--all"]).and_then(|()| {
             run(
                 "clippy --fix",
@@ -2643,7 +2647,7 @@ fn main() -> ExitCode {
             )
         }),
         other => Err(format!(
-            "unknown task \"{other}\" — tasks: green, sweep, docs-status, structure, coverage, smoke, lock, stage-tool-deps, stage-roots, move-library, adopt-tool, update-tool-deps, vendor-schema, ai-catalog, dev, baseline, ai, fix"
+            "unknown task \"{other}\" — tasks: green, sweep, docs-status, structure, coverage, smoke, lock, stage-tool-deps, stage-roots, move-library, adopt-tool, update-tool-deps, vendor-schema, ai-catalog, dev, baseline, ai, forge-status, fix"
         )),
     };
     match result {

@@ -1,9 +1,54 @@
 #!/bin/sh
 # Fast check before a push: formatting and clippy -D warnings (R295).
-# The full gate, `cargo green`, runs on both hosted lanes for every PR.
+# The full gate, `cargo green`, runs on the hosted lanes for every PR, and on
+# the private forge lane for every branch pushed from this checkout
+# (docs/runbook/ci-runners.md, "Forge CI").
 # Wired via `git config core.hooksPath .githooks` (see AGENTS.md).
 set -e
+remote="$1"
+
+# A push to the forge is the forge lane's trigger, and its run is the check.
+if [ "$remote" = "forge" ]; then
+  exit 0
+fi
+
+updates=$(cat)
 cargo xtask baseline check
 echo "[pre-push] fmt + clippy"
 cargo fmt --all -- --check
 cargo gate
+
+# Forward the same commits to the private forge, when this checkout has one,
+# plus GitHub's main as the forge's main (the gate compares contracts with it).
+if [ "$remote" = "origin" ] && git remote get-url forge >/dev/null 2>&1; then
+  zero=0000000000000000000000000000000000000000
+  refspecs=""
+  pushes_main=no
+  # Only a commit that carries the forge workflow is forwarded: without it,
+  # Forgejo would fall back to .github/workflows, whose hosted labels no
+  # forge runner should serve.
+  forgeable() { git cat-file -e "$1:.forgejo/workflows/green.yml" 2>/dev/null; }
+  while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "$local_ref" ] || continue
+    # A deleted branch stays deleted on GitHub only.
+    [ "$local_sha" = "$zero" ] && continue
+    [ "$remote_ref" = "refs/heads/main" ] && pushes_main=yes
+    if forgeable "$local_sha"; then
+      refspecs="$refspecs +$local_sha:$remote_ref"
+    else
+      echo "[pre-push] $remote_ref has no .forgejo/workflows/green.yml; not forwarded to the forge"
+    fi
+  done <<EOF
+$updates
+EOF
+  if [ "$pushes_main" = no ] && forgeable refs/remotes/origin/main; then
+    refspecs="$refspecs +refs/remotes/origin/main:refs/heads/main"
+  fi
+  if [ -n "$refspecs" ]; then
+    echo "[pre-push] forwarding to the forge lane (cargo xtask forge-status reads its result)"
+    # Each refspec is one word, so $refspecs is left unquoted on purpose.
+    if ! GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never timeout 60 git push --quiet forge $refspecs; then
+      echo "[pre-push] the forge was not reached; the GitHub push goes on (docs/runbook/ci-runners.md)"
+    fi
+  fi
+fi
