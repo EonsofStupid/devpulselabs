@@ -1,6 +1,6 @@
 ---
-updated: 2026-11-30
-active_lane: m2-list-bodies
+updated: 2026-12-03
+active_lane: ai-folder
 dirty: false
 ---
 
@@ -11,106 +11,234 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-11-30)
+## Now (2026-12-03)
 
-**R316 (2026-11-30):** no nightly for now; organize the existing code before
-more drift. The component library is to be authored on clear, boring,
-predictable patterns, with variants kept with the lesson or slide. The old
-public `nightly` release and its tag were deleted on the operator's word.
-R316 answered the organize plan's open question: the components come first.
+**Milestone (a) is open, on branch `ai-folder`.** Its plan,
+[`plans/ai-folder.md`](plans/ai-folder.md), was approved by prompt on
+2026-12-02. On 2026-12-03 the operator approved the devtools boundary
+(§4.0): developer-only code lives in `crates/devtools/`, is shaken out of
+release builds, and the gate proves it. That added A5. The milestones:
+- **A1, one home in `.ai/`: built, and its PR rides this page.**
+  - The skills, agents and hooks live once in `.ai/`. Claude Code loads it
+    as the plugin `devpulse`; Cursor gets pointers that
+    `cargo xtask ai sync` writes and the `structure` phase checks.
+  - Every hook is `cargo xtask ai hook <event> --host claude|cursor`
+    (`crates/xtask/src/ai/`), replacing the sh, jq and python3 scripts.
+  - The ledgers are an overview plus one per group, with the groups as data
+    (`.ai/ledger/groups.json`). The old local ledger's 414 rows were
+    migrated once.
+  - Chats save themselves to `.ai/chat/<host>/`, which git ignores.
+  - `AGENTS.md` is the one contract; `CLAUDE.md` imports it.
+  - `session-os` folded into `milestone-loop`. `docs/ops/signals.jsonl`
+    and its schema are deleted.
+  - **Proof:**
+    - 23 new unit tests. Three deliberate breakages were each caught.
+    - In a headless Claude Code run here, `devpulse` loaded from `.ai` with
+      no plugin errors: 7 `devpulse:*` skills and 3 agents. The start feed
+      reached the model, and the session's chat was saved under its first
+      words.
+    - The `structure` phase fails on a hand-edited pointer.
+    - Cursor is owed on the operator's setup.
+- **A2:** the golden patterns, plus the devtools boundary and its gate.
+- **A3:** the fold dialog (`dpl-dev-fold`), then the requirements guard.
+- **A4:** a live view of the ledgers.
+- **A5:** the existing developer-only crates move into `crates/devtools/`.
 
-**RS1 and RS2 landed** (#337, #338; `main` green on Windows, Linux and the
-new Linux ARM lane):
-- the show runs on any screen;
-- a second copy runs cleanly;
-- the Providers list fits the window.
-The release exe was rebuilt from `b8ed766`.
+**M2 landed** (#339, `b9370fe`). `main` is green on Windows, Linux and
+Linux ARM.
 
-**M2 is built** on `feat/m2-list-bodies`, landing as one PR
-([move and organize](plans/organize-code-and-data.md)):
-- **Lists paint on real slides.** Agenda, feature grid and timeline used to
-  show only their heading outside the gallery. Now their rows draw in the
-  editor, on the deck and in every thumbnail.
-- **One pattern for every moved component.** The contract's layout names
-  the words the renderer paints, and the `body` its `paint.rs` draws. The
-  library holds only the component; variants stay on the slide and the
-  lesson. Nine Rust structs are gone: the three lists, plus title, media,
-  quote, section, big number and callout, which the renderer already drew.
-- **A list item is tappable in the editor**, with a tray for its words that
-  saves as you type.
-- **Fixed on the way:** the timeline's first and last labels ran off the
-  stage, the gallery included.
-- **Stats and code wait for M5,** because both keep state: a stats card
-  flips, and code's Copy button holds "Copied".
-- **New harness flag:** `--author-layout <id>` opens a real slide of any
-  component, for proof shots.
+**How to run it today:**
+- `target\release\devpulselabs.exe` was built from `b9370fe`
+  (2026-11-30 21:49), with the tool depot staged beside it.
+- There is no published release; the nightly was deleted under R316.
+- No `roots.toml` sits at the project, and the project still holds the
+  legacy `content/` tree. So a first launch should offer to bring in the
+  existing library (M8, owed). Read from `crates/roots/src/lib.rs`; not run.
+- The dev run (R278) has not run since 2026-10-20: that is the last line
+  of `target\debug\dev-run.log`.
 
-**Evidence:**
-- **Before and after shots** of 11 components, as gallery card and real
-  slide, at 1440×900 and 1100×700 (`target/drills/m2/`). The six
-  already-moved components are unchanged. The lists now paint on the real
-  slide and fit their rows at both sizes.
-- **Unit tests:**
-  - `every_body_paints_one_target_per_item`;
-  - `every_body_survives_a_tiny_stage` (it caught a crash on the Layouts
-    shelf's small live cards before landing);
-  - `every_body_has_a_painter_and_every_painter_a_body`;
-  - `a_body_names_what_the_component_paints`;
-  - `a_list_items_words_change_in_place`.
-- **Scenarios:**
-  - `list-items` and `list-items-1100` pass: tap row 2, change its title,
-    and the slide says it;
-  - 20 slide and editor scenarios pass: the LS2a and LK chain, the
-    Library and Studio, LS4a, LS3a and RL. `look-spread` and `own-looks`
-    need their folders cleared first, as their notes say.
-- **The full gate:** `cargo green` passes on Windows (1,514 tests passed,
-  0 failed; 28 contracts compared, every one only grew). The hosted lanes
-  run on the PR.
+**Decided 2026-12-01, in this order** (decisions for work, not
+requirements; recorded in
+`D:\projects\devpulselabs-salvage\HANDOFF-2026-12-01.txt`):
+
+a. **The `.ai/` plugin.** Everything AI-related lives and loads under
+   `.ai/`:
+   - the Claude and Cursor setup;
+   - the golden patterns, one per major boundary;
+   - the saved chats, which code names and saves automatically, using no
+     tokens and ignored by git.
+
+   The work also includes:
+   - **An edit-and-fold dialog,** built as a Claude Code plugin. The
+     question sits on the left and an editable example on the right. The
+     AI folds the operator's edits into one version, then executes. Every
+     round is kept as data.
+   - **A deterministic hook** that refuses a requirements edit unless a
+     confirmed "Record this as a requirement?" prompt carries the exact
+     text. The hook never ships before the dialog.
+
+   Verified constraint: Claude Code loads project setup only from
+   `.claude/`.
+
+   **Throwaway proof (2026-12-02).** It ran in the session scratchpad, and
+   the user's plugin config was restored to its backup afterwards.
+   - **Claude Code: `.ai/` works as the plugin root.** One folder held the
+     plugin and its marketplace (`.ai/.claude-plugin/`), one skill and one
+     start hook. In a headless run the skill was available and the hook's
+     line reached the model.
+   - **The committed settings can point at it by a relative path**
+     (`extraKnownMarketplaces` `./.ai`, plus `enabledPlugins`). The first
+     session registers it, and it loads from the second. It loads in place,
+     so an edit to `.ai/` applies at the next session.
+     - This was proven through `--settings`.
+     - The plain project-settings route also needs each person to trust
+       the folder once. That is documented, not run.
+   - **Cursor cannot load `.ai/`.** cursor.com's docs now redirect to
+     docs.grok.com ("Grok Build").
+     - It loads rules only from `.cursor/rules/*.mdc`, and plugins only
+       from the user's home or a git marketplace.
+     - It reads `AGENTS.md`.
+     - It runs hooks from `.cursor/hooks.json`, and from
+       `.claude/settings.json` by default, with commands relative to the
+       project root.
+
+     So Cursor keeps a thin `.cursor/` that points into `.ai/`.
+b. **Run fix.** Run opens the show in an ordinary window on the app's
+   display:
+   - no ask modal, nothing remembered, and a show already open is left
+     alone;
+   - a "Move to the other display" button appears only when 2 or more
+     displays are reported;
+   - the Remember row and the words "big screen" go.
+
+   The code is `crates/hubs/present/src/lib.rs`: the blurb at :44,
+   `run()` near 569, `settle()` near 656 and `ask_ui()` near 783.
+c. **`requirements.md` into one file per group,** plus a README of links.
+   The text moves word for word and the R-ids stay. The grouping is shown
+   for approval before anything moves.
+d. **Tests (paused).**
+   - The draft standard is `docs/design/test-doctrine.md`, in commit
+     `449bd60` on the unpushed branch `feat/t1-test-pattern`. It stays a
+     DRAFT until the operator approves it.
+   - The held results are in
+     `D:\projects\devpulselabs-salvage\session-2026-12-01\`.
+
+**Also decided 2026-12-01** (the operator's answers to the audit; decisions
+for work, not requirements):
+- **The pattern rule is adopted: code defines kinds, data declares
+  instances.** See below. It lands in (a)'s golden patterns.
+- **(a) starts with a throwaway proof.** A tiny plugin proves loading from
+  `.ai/` in VS Code Claude and in terminal Claude, and Cursor is checked.
+  This comes before the real plugin or any file move.
+- **The in-app AI may drive the app in the internal build only, with each
+  action approved.** The customer build never has it. AGENTS.md is amended
+  to say so.
+- **After a–d come the components, M3–M5** (R316), ahead of the backbone
+  (R312) and the internal build (R313).
+
+**Audit 2026-12-01: the operator's capability list against the code.** Every
+item is ruled. Each waits on one of five foundations that are not built:
+
+| Foundation | Unlocks | State |
+|---|---|---|
+| F1. One component runtime that works in a running show (M3–M5, then LS4c) | picking a premade template from the Library; interactive components; tap-to-play video with pause; moments that open a modal | 9 of 28 components on the M2 pattern. Interactive cards respond only in the gallery. Slide video is muted and looped with no pause (`crates/video/src/lib.rs`). The slide's `recipe` field is reserved and unused (`crates/doc/src/lib.rs:95`). Library has no "use this". |
+| F2. A Claude Code connection, a channel for role instructions, and a room runner (RM2–RM4) | Claude and Codex in one channel, each with a role | Only Codex and Grok have adapters (`crates/ai/core/src/catalog.rs:658`). Roles and rooms are data only; nothing runs a room. |
+| F3. A ruled path for the in-app AI to drive the app, with checks on the seam | impersonation (R24, R103); the AI demonstrating in the viewport | Ruled 2026-12-01: internal build only, each action approved. AGENTS.md still says devtools builds only, until it is amended. Chat only tags its buttons for tests. |
+| F4. Windows UI Automation, plus each app's own route (Blender's Python) | working with external apps; scanning an app's inputs; Blender | Scanning and the coach run on Linux only (`crates/coach-runtime/src/lib.rs:278`). The Blender bridge is a research spike. |
+| F5. A supervisor that starts, tracks and shows the background programs, plus the Postgres backbone (R276, R312) | clear services and a visible startup | `dpl-proc` only hides console windows. No Postgres. |
+
+Machine awareness works on Windows: installed and running AIs, scanned once
+at startup (`crates/ai/host/src/machine.rs`). Workflows run, but no stage
+calls an AI, drives an interface or runs a tool.
+
+**The pattern rule (adopted 2026-12-01).** The
+code follows one consistent pattern: each list is a Rust registry function
+with a census test (`docs/design/architecture.md` §4, the census law). That
+is safe, but it compiles *instances* in, so each new AI, workflow, template,
+role or room needs a code change and a rebuild:
+- the AI catalog is JSON compiled in, by law (the architecture's
+  `dpl-ai-core` row), which conflicts with AH2, add any AI (R305–R307);
+- the built-in workflows are written in Rust
+  (`crates/workflows/src/lib.rs:1047`), though `WorkflowDoc` already loads
+  and saves from disk;
+- painters are chosen by component id (`crates/slides/src/registry.rs:92`);
+- tool depot ids are Rust constants (`crates/tools-deps/src/lib.rs:21`);
+- tests pin hand-written lists: the Codex and Grok adapters, and the usage
+  adapters.
+
+The rule, for the golden patterns in (a): **code defines kinds, data
+declares instances.**
+- *Behaviour* is Rust, registered once per kind: a painter per body kind, a
+  provider protocol, a workflow stage kind, an app driver.
+- *Instances* are schema-checked documents loaded at runtime from the
+  library or `.ai/`, with compiled-in copies kept only as seeds: templates,
+  workflows, AIs, roles, rooms, tool entries and app packs.
+
+The architecture's census law and `dpl-ai-core` row are amended in the same
+commit as the audit table.
 
 ## Known broken (rechecked 2026-11-29 unless marked)
 
 1. **A cold first launch can sit blank for about 25 seconds** before the AI
-   sign-in checks finish. Seen in the release exe's log on 2026-11-29
-   (seam up at :44, AI checks logged at :09). A first-run scenario timed out
-   waiting for it. New; the cause is not confirmed.
+   sign-in checks finish. Seen in the release exe's log on 2026-11-29. The
+   cause is not confirmed.
 2. **Scenarios are not hermetic.** Chains share scratch libraries under
    `target/eguipilotai/`. They pass in their documented order on fresh
    libraries, and fail when run alphabetically over old state.
 3. **EguiPilotAI cannot photograph a child window.** eframe delivers no
-   screenshot for an immediate or a deferred viewport. So the chat provider
-   scenarios that capture the main window while the chat window is open
-   fail (`platform-sees-providers`, `providers-control`). The show's and the
-   script's windows are proven through their nodes.
+   screenshot for an immediate or a deferred viewport, so
+   `platform-sees-providers` and `providers-control` fail.
 4. **Rescan sees only the top of `content/inbox`** (`scan_inbox`,
    `crates/index/src/lib.rs:465`).
-5. **`content/artifacts.db.corrupt`** (2026-07-24). Never delete it. A
-   second copy writing the index at the same time may have caused it; since
-   RS2 windows take turns, and a busy index is never set aside. Not proven.
-6. **The library is about 15 parallel systems**, and four folder walkers
-   disagree. Not rechecked.
+5. **`content/artifacts.db.corrupt`** (2026-07-24). Never delete it. Not
+   proven to be fixed by RS2.
+6. **The library is about 15 parallel systems,** and its folder walkers
+   disagree on file types, links and depth (audit 2026-12-01; the walker
+   list came from a code search, not re-read).
 7. **`promote_asset` could delete a shipped backdrop**
    (`crates/composer/src/import.rs:282`; reached only from a test).
 8. **The editor status bar is too short** (`status_h = 58.0`,
    `crates/composer/src/lib.rs:3577`).
 9. **A failing Lottie renderer is reopened every frame.**
 10. **The release zip ships without the tool depot.**
-11. **Codex is not smooth** (verified 2026-10-20): the depot's Codex lacks
-    `codex-resources/` and `codex-path/`; unmapped notifications become
-    UNKNOWN cards; native resume is written but off.
+11. **Codex is not smooth** (verified 2026-10-20):
+    - the depot's Codex lacks `codex-resources/` and `codex-path/`;
+    - unmapped notifications become UNKNOWN cards;
+    - native resume is written but off.
 12. **Columns, charts and the interactive cards paint only their words on a
-    real slide** until R311 M3–M5 (lists fixed in M2).
+    real slide** until M3–M5.
 13. **No engine shows its startup** (R276).
 14. **Analytics can write but not query** (no DataFusion).
 15. **The UI still states the old split**: "Raw material, never app
     ingredients" and "ADR-010 is this hub's law"
     (`crates/hubs/wiredfront/src/lib.rs:42`, `:1518`).
-16. **`cargo green` never builds the devtools feature.**
-17. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest`;
+16. **`cargo green` never builds the devtools feature.** A2's gate adds it.
+17. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest`, and
     `dpl-engine-ae` has no dependent.
-18. **Chat** (not rechecked): Log in before a project exists reaches "choose
-    a project first"; Attach says it is not connected; Grok's crate
-    re-exports its runtime from its root; the staged Grok sign-in card does
-    not draw (`chat-grok-device-authorization`).
+18. **Chat** (not rechecked):
+    - Log in before a project exists reaches "choose a project first";
+    - Attach says it is not connected;
+    - Grok's crate re-exports its runtime from its root;
+    - the staged Grok sign-in card does not draw.
+19. **Green says more than the tests prove** (2026-12-01).
+    - Each flow scenario run alone on a fresh library: 41 pass, 21 fail and
+      20 are skipped.
+    - A hand review found five real defects behind unit tests that pass.
+      Gemini's sign-in is a dead end. Cursor has no usage adapter. Two
+      tests never exercise what they name, and one loops over an empty
+      list.
+    - The details are held with (d).
+20. **The seam starts in every build** on `127.0.0.1:7341` unless
+    `--no-seam` is passed (`crates/app/src/main.rs:438`). It can navigate,
+    render and write comps. No request check was found in
+    `crates/seam/src/lib.rs` (read, not proven).
+21. **A looping slide video may leave its ffmpeg running** after the slide
+    is gone (`crates/video/src/lib.rs:250`; a code search reported it, not
+    confirmed). The app has no audio anywhere.
+22. **Plans are not pruned.**
+    - There are 60 plan files, and some marked implemented were never
+      deleted: private-tool-depot, recorder-stop-save and coach-seam-s3b.
+    - `plans/product-vision.md` has awaited the operator since 2026-07-30.
 
 **Fixed:**
 - a second copy colliding silently on the estate, the seam's port, the
@@ -121,53 +249,73 @@ The release exe was rebuilt from `b8ed766`.
 - the arrow keys doing nothing while the teleprompter's window had focus
   (RS1).
 
-## Plans waiting on the operator
+## Waiting on the operator
+
+**Owed on the operator's own setup for A1:** open Cursor once in this repo.
+There should be one `milestone-loop` skill (no `session-os`), one ledger row
+per event in `.ai/ledger/`, and no doubled baseline run.
+
+**Decisions:**
+1. **Whether to record the 2026-12-01 capability message as a
+   requirement.** Blender and "other tools" have no ruling yet. The next
+   free id is R317, asked by its own prompt with the exact text.
+2. **Dependabot #340** (16 cargo updates) is open against the
+   one-PR-at-a-time rule.
+3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
+   there word for word from `CLAUDE.md`). The operator is deleting it, so
+   the edit needs approval.
+
+**Plans:**
 
 | Plan | State |
 |---|---|
-| [Run on any screen](plans/run-on-any-screen.md), R314, R315 | RS1 (#337) and RS2 (#338) landed. A real two-screen run is owed on the operator's setup. |
-| Moments, R314 | Not written yet: a tap plays a moment that opens into a modal to drill into; cues on the stage, advanced by left and right clicks; drag and drop on the live stage (LS4c's interactive components running in the show). Keys assigned to events come later, with an OBS module (ruled). |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 built; A2–A5 next. |
+| (b) Run fix | Not written. |
+| (c) Requirements split | The grouping is to be shown before anything moves. |
+| (d) Tests | Draft standard in `449bd60`; results held. |
+| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. Next M3–M5, then M8. |
+| Moments, R314 | Not written. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | Ruled first; BE0 waits on the operator. No code. |
-| [Internal build](plans/internal-build.md), R312, R313 | Order ruled 2026-11-27: IB1, then code context. The devtools family is "Not yet". No code. |
+| [Internal build](plans/internal-build.md), R312, R313 | IB1, then code context. No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
-| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M6, M7 landed. M2 built (this PR). M3–M5, then M8. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
+| [Run on any screen](plans/run-on-any-screen.md), R314, R315 | RS1 and RS2 landed; (b) simplifies it. |
 | [Portable storage](plans/portable-storage.md) | ST1–ST3 and ST5 done. |
 
 **Owed on the operator's own setup:**
-- Run on the 75" with the laptop beside it: the ask, Remember, Swap,
-  unplugging mid-show, the keys from the laptop, both clicks — on Windows,
-  and on the GB10 (ARM Linux), where the show finds its display by looking;
+- a two-screen Run after (b) lands, on Windows and on the GB10;
 - the library move (**Bring in my existing library…**, then **Move it**);
 - Codex's four click checks (CW1).
 
 ## Next, in order
 
-1. **Land M2,** then read `main`'s run on all three lanes; a red lane is the
-   next work.
-2. **M3 to M5** ([move and organize](plans/organize-code-and-data.md)):
-   - M3: columns (split, compare);
-   - M4: the eight charts;
-   - M5: the interactive cards, stats and code included, with their state in
-     `state.rs`.
-   Each goes through the same seven steps, with before and after shots.
-3. **M8:** the operator's library move.
-4. **Moments** (R314), once the components are on one pattern:
-   - a tap plays a moment that opens into a modal;
-   - stage cues advanced by clicks;
-   - drag and drop on the live stage.
-5. **Scenarios that tell the truth:** hermetic libraries, and the chat
-   captures.
+1. **(a)**, by [its plan](plans/ai-folder.md): A1 lands, then A2 (the
+   golden patterns and the devtools gate, before any more feature code),
+   then A3, A4 and A5.
+2. **(b)**, then **(c)**, then **(d)**.
+3. **M3–M5**, the components.
 
 ## Hazards outside this repo
 
+- **Claude Code trusts a folder by its exact path string.** This folder is
+  trusted as `d:/projects/devpulselabs`. A session started as
+  `D:\projects\devpulselabs` (capital drive letter) counts as untrusted, so
+  it silently ignores `.claude/settings.json`, and with it the `devpulse`
+  plugin. Seen 2026-12-03 in headless runs. Start from the trusted spelling,
+  or trust the other spelling once.
+- **The first trusted session after A1 only registers the plugin**; the
+  hooks and skills load from the next one.
+
 - **Public CI uses hosted runners.** Never reconnect a self-hosted runner to
-  public PR workflows. Since R304 merges do not wait for the hosted checks;
+  public PR workflows. Since R304, merges do not wait for the hosted checks;
   when the operator says "on green", wait for them.
 - **`D:\localdev\platform_devpulse`'s `cargo xtask run-dev`** kills every
-  `xtask.exe` at startup. A `cargo green` that dies silently with exit 1 was
-  killed by it: check its `run-dev.log`, then re-run.
-- **Screenshot pixel size is the window times the display's scale.** Compare
-  runs by the footer's `dpr`.
+  `xtask.exe` at startup. If `cargo green` dies silently with exit 1, that
+  is why: check its `run-dev.log`, then re-run.
+- **Screenshot pixel size is the window size times the display's scale.**
+  Compare runs by the footer's `dpr`.
 - **The second clone, `D:\localdev\devpulselabs`, is retired**
-  (`dpl.retiredCheckout`). Never work in it, and never delete it.
+  (`dpl.retiredCheckout`). Never work in it. CLAUDE.md says never to delete
+  it either; see decision 7.
+- **Today's decisions and held results live outside the repo** in
+  `D:\projects\devpulselabs-salvage\`, until (a) brings them in.

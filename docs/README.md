@@ -15,7 +15,7 @@ named first and the others are marked **P2**: they merge into it during
 - **The prior app** is cited as `old-app:<path>`: a file under
   `D:\localdev\review-archive\devpulse labs`. It is read-only, never built
   on.
-- **The rules** (CLAUDE.md, "One truth"):
+- **The rules** (AGENTS.md, "One truth"):
   - an operator quote lives only in `requirements.md`;
   - a replaced doc is deleted, never marked superseded;
   - a pass plan is deleted when it lands.
@@ -92,6 +92,7 @@ named first and the others are marked **P2**: they merge into it during
 | [`plans/control-shelf-button.md`](plans/control-shelf-button.md) | Control shelf (not yet built). |
 | [`plans/entity-inspector-scaffold.md`](plans/entity-inspector-scaffold.md) | Entity inspector (not yet built). |
 | [`design/slide-type-checklist.md`](design/slide-type-checklist.md) | Slide-type checklist (draft). **P2**. |
+| [`plans/ai-folder.md`](plans/ai-folder.md) | Approved 2026-12-02, decision (a): one home in `.ai/` for the coding AIs (A1), the golden patterns (A2), the fold dialog and requirements guard (A3), and the ledger view (A4). |
 | [`plans/run-on-any-screen.md`](plans/run-on-any-screen.md) | R314, proposed: Run on whatever displays the system reports (the ask, the picker, Settings › Presenting), one key and click map for both windows, and a clean second copy (RS1, RS2). |
 
 ## Chat and AI
@@ -187,5 +188,6 @@ and its proof folder are preserved historical evidence, not current acceptance.
 | Path | What |
 |---|---|
 | [`journal/`](journal/) | The newest milestone handoff only (the session hooks read it). |
-| [`ops/references/signals-schema.md`](ops/references/signals-schema.md) | The ops signal vocabulary. |
+| [`../.ai/README.md`](../.ai/README.md) | The coding AIs' home: skills, agents, hooks, saved chats, and how Claude Code and Cursor load them. |
+| [`../.ai/ledger/README.md`](../.ai/ledger/README.md) | The coding AIs' ledgers: the event shape, the groups and the vocabulary. |
 | [`plans/docs-one-truth.md`](plans/docs-one-truth.md) | This reorganization (in flight). |

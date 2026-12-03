@@ -25,6 +25,7 @@
 //!   printed. It also runs inside `green`, where it REPORTS and never gates
 //!   (pass 1) — the one phase that can see authored data nothing consumes.
 
+mod ai;
 mod baseline;
 
 use serde::Deserialize;
@@ -1806,7 +1807,7 @@ fn structure_audit() -> Result<(), String> {
         }
     }
 
-    // Harness-flag census: the flags the app parses ⇔ the flags CLAUDE.md
+    // Harness-flag census: the flags the app parses ⇔ the flags AGENTS.md
     // documents, both directions. `--content-root` is parsed inside
     // dpl-roots (the library resolver), hence the one addition.
     let flag_set = |text: &str| -> HashSet<String> {
@@ -1834,11 +1835,11 @@ fn structure_audit() -> Result<(), String> {
         .flat_map(&flag_set)
         .collect();
     parsed.insert("--content-root".into());
-    let claude =
-        fs::read_to_string("CLAUDE.md").map_err(|e| format!("structure: CLAUDE.md: {e}"))?;
+    let contract =
+        fs::read_to_string("AGENTS.md").map_err(|e| format!("structure: AGENTS.md: {e}"))?;
     let mut documented = HashSet::new();
     let mut in_block = false;
-    for line in claude.lines() {
+    for line in contract.lines() {
         if line.starts_with("- Harness flags") {
             in_block = true;
         } else if in_block && line.starts_with("- ") {
@@ -1850,13 +1851,20 @@ fn structure_audit() -> Result<(), String> {
     }
     for flag in parsed.difference(&documented) {
         failures.push(format!(
-            "{flag}: parsed by the app but missing from CLAUDE.md's harness list"
+            "{flag}: parsed by the app but missing from AGENTS.md's harness list"
         ));
     }
     for flag in documented.difference(&parsed) {
         failures.push(format!(
-            "{flag}: documented in CLAUDE.md but no app code parses it (phantom flag)"
+            "{flag}: documented in AGENTS.md but no app code parses it (phantom flag)"
         ));
+    }
+
+    // Cursor's pointers into `.ai/` are generated; a hand edit, a missing
+    // pointer or a stray file fails here (`cargo xtask ai sync` repairs).
+    let pointer_problems = ai::sync::problems(Path::new("."))?;
+    if !pointer_problems.is_empty() {
+        failures.push(ai::sync::report(&pointer_problems));
     }
 
     if failures.is_empty() {
@@ -2568,8 +2576,14 @@ fn today_utc() -> String {
     let days = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs() / 86_400);
-    // Howard Hinnant's civil-from-days, for the proleptic Gregorian calendar.
-    let z = days as i64 + 719_468;
+    let (year, month, day) = civil_from_days(days as i64);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// The calendar date `days` after 1970-01-01: Howard Hinnant's
+/// civil-from-days, for the proleptic Gregorian calendar.
+fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
     let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
@@ -2578,7 +2592,7 @@ fn today_utc() -> String {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02}")
+    (year, month, day)
 }
 
 fn main() -> ExitCode {
@@ -2613,6 +2627,9 @@ fn main() -> ExitCode {
         // debug app, not only the release exe.
         "dev" => dev(&arguments),
         "baseline" => baseline::run(&arguments),
+        // The coding AIs' hooks, ledgers, saved chats and Cursor pointers
+        // (`.ai/README.md`).
+        "ai" => ai::run(&arguments),
         "fix" => run("fmt", &["fmt", "--all"]).and_then(|()| {
             run(
                 "clippy --fix",
@@ -2626,7 +2643,7 @@ fn main() -> ExitCode {
             )
         }),
         other => Err(format!(
-            "unknown task \"{other}\" — tasks: green, sweep, docs-status, structure, coverage, smoke, lock, stage-tool-deps, stage-roots, move-library, adopt-tool, update-tool-deps, vendor-schema, ai-catalog, dev, fix"
+            "unknown task \"{other}\" — tasks: green, sweep, docs-status, structure, coverage, smoke, lock, stage-tool-deps, stage-roots, move-library, adopt-tool, update-tool-deps, vendor-schema, ai-catalog, dev, baseline, ai, fix"
         )),
     };
     match result {

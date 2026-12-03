@@ -3,18 +3,28 @@
   "hooks": {
     "sessionStart": [
       {
-        "command": ".cursor/hooks/session-start.sh"
+        "command": "cargo -q xtask ai hook session-start --host cursor"
       }
     ],
     "preCompact": [
       {
-        "command": ".cursor/hooks/pre-compact.sh"
+        "command": "cargo -q xtask ai hook pre-compact --host cursor"
       }
     ],
     "stop": [
       {
-        "command": ".cursor/hooks/stop-journal.sh",
+        "command": "cargo -q xtask ai hook stop --host cursor",
         "loop_limit": 1
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "cargo -q xtask ai hook session-end --host cursor"
+      }
+    ],
+    "subagentStop": [
+      {
+        "command": "cargo -q xtask ai hook subagent-stop --host cursor"
       }
     ]
   }
