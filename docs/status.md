@@ -13,10 +13,16 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-04)
 
-**Open now: A2, the devtools gate and the approval card,** on branch
-`feat/a2-devtools-approval-card` ([`plans/ai-folder.md`](plans/ai-folder.md),
-amended by prompt 2026-12-04: the card comes before the golden patterns, so
-the ten pattern approvals run through it).
+**A2 landed: the devtools gate and the approval card** (#344, `3afc717`;
+[`plans/ai-folder.md`](plans/ai-folder.md), amended by prompt 2026-12-04:
+the card comes before the golden patterns, so the ten pattern approvals run
+through it).
+- **The new devtools phase turned `main`'s Linux lanes red at once**,
+  forge and hosted alike. It found real rot: `chat-native-proof`, a
+  devtools-only proof binary, runs on Windows only, and on Linux its
+  imports and constants were unused. The follow-up fix puts them under the
+  same Windows-only condition as the code that uses them; its Linux check
+  is clean on the forge's runner.
 - **The devtools boundary is gated** (architecture §1, §6). The `structure`
   phase fails when a developer-only crate is in what the release build
   links, or when a product crate depends on one; each failure names the
@@ -34,11 +40,10 @@ the ten pattern approvals run through it).
     checked.
   - Claude Code's own permission prompts open the same card (Allow or Deny),
     through the `PermissionRequest` hook.
-- **Found:** `egui-pilot-ai-lab` ships today. The Workbench's Test Lab and
-  Experiments link it, so the gate treats it as product code until the
-  operator rules (see Waiting).
-- `cargo green` passed (1,572 tests). `target\release\devpulselabs.exe` was
-  rebuilt from this branch at 14:50.
+- **The card's first real use** was its live drill: through Claude, the
+  operator ruled that the Workbench's Test Lab ships. So
+  `egui-pilot-ai-lab` stays product code, and A5 does not move it.
+- `cargo green` passed (1,572 tests).
 
 **The forge landed** (#342 Linux, #343 Windows). Every branch pushed from THE
 checkout runs `cargo green` on the platinum server before the PR merges.
@@ -53,8 +58,8 @@ as the one contract.
 Linux ARM.
 
 **How to run it today:**
-- `target\release\devpulselabs.exe` was built from A2's branch
-  (2026-12-04 14:50), with the tool depot staged beside it.
+- `target\release\devpulselabs.exe` is rebuilt from `main` with each
+  landing (A2: 2026-12-04), with the tool depot staged beside it.
 - There is no published release; the nightly was deleted under R316.
 - No `roots.toml` sits at the project, and the project still holds the
   legacy `content/` tree. So a first launch should offer to bring in the
@@ -261,8 +266,6 @@ commit as the audit table.
   one `milestone-loop` skill (no `session-os`), one ledger row per event in
   `.ai/ledger/`, no doubled baseline run, and the `devpulse-fold` MCP server
   connected.
-- **The live card drill:** answer the card Claude opened (the Test Lab
-  question). That finishes A2's last proof, a fold start to finish.
 - **The keep-up timer on platinum.** Auto mode blocked my install twice. The
   script is in the runbook ("Forge CI"); run it, or allow it once in the
   default permission mode.
@@ -270,15 +273,12 @@ commit as the audit table.
   `devpulselabs-setup-2026-12-03`, and cancel run 1.
 
 **Decisions:**
-1. **Does the Workbench's Test Lab ship?** It links `egui-pilot-ai-lab`,
-   which the plan had listed as developer-only. If not, A5 moves the lab
-   into `crates/devtools/` and the Test Lab shows only in a devtools build.
-2. **Whether to record the 2026-12-01 capability message as a
+1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own prompt with the exact text.
-3. **Dependabot #340** (16 cargo updates) is open against the
+2. **Dependabot #340** (16 cargo updates) is open against the
    one-PR-at-a-time rule.
-4. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
+3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
    the edit needs approval.
 
@@ -286,7 +286,7 @@ commit as the audit table.
 
 | Plan | State |
 |---|---|
-| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03 and 2026-12-04. A1 landed (#341); A2 (gate and card) on its branch; A3–A5 next. |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03 and 2026-12-04. A1 (#341) and A2 (#344) landed; A3–A5 next. |
 | [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Both lanes landed (#342, #343). Backlog: mutation testing, EguiPilotAI drills, nightly builds. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
@@ -307,7 +307,7 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **A2 lands** (gate and card).
+1. **`main` green again** on every lane, after the Linux fix.
 2. **A3**: the ten golden patterns, each approved through the card, then
    the requirements guard. Then A4 (the ledger view) and A5 (the
    developer-only crates move into `crates/devtools/`).
@@ -340,6 +340,6 @@ commit as the audit table.
   Compare runs by the footer's `dpr`.
 - **The second clone, `D:\localdev\devpulselabs`, is retired**
   (`dpl.retiredCheckout`). Never work in it. CLAUDE.md says never to delete
-  it either; see decision 4.
+  it either; see decision 3.
 - **Today's decisions and held results live outside the repo** in
   `D:\projects\devpulselabs-salvage\`, until (a) brings them in.

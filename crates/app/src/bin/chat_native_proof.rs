@@ -5,14 +5,24 @@
 //! on Windows. Keeping this harness out-of-process both avoids that deadlock
 //! guard and proves that Chat is a discoverable native OS window.
 
+// Everything below `main` runs on Windows only, and so do these: on another
+// platform they would be unused, which the devtools phase of the gate rejects.
+#[cfg(target_os = "windows")]
 use std::path::PathBuf;
+#[cfg(target_os = "windows")]
 use std::process::{Child, Command, Stdio};
+#[cfg(target_os = "windows")]
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "windows")]
 const DEFAULT_TITLE: &str = "DevPULSE Chat";
+#[cfg(target_os = "windows")]
 const WINDOW_TIMEOUT: Duration = Duration::from_secs(20);
+#[cfg(target_os = "windows")]
 const RENDER_TIMEOUT: Duration = Duration::from_secs(8);
+#[cfg(target_os = "windows")]
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
+#[cfg(target_os = "windows")]
 const STABLE_POLLS: u8 = 6;
 
 fn main() {
