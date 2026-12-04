@@ -218,12 +218,12 @@ used by product tests, and a test build never ships.
   tags that product UI writes, like accessibility ids. They hold no process
   or network transport (`crates/egui-pilot-ai/src/lib.rs:1-4`), and about 28
   product files use them.
-- **Ships today: `egui-pilot-ai-lab`.** The 2026-12-03 list called it
+- **Ships: `egui-pilot-ai-lab`.** The 2026-12-03 list called it
   developer-only, but the Workbench hub's Test Lab and Experiments views
   link it as a plain dependency (`crates/hubs/workbench/src/lib.rs:148`,
-  `experiments.rs:15`), so the release exe carries it. Whether the Test Lab
-  ships is the operator's question; until it is answered, the gate treats
-  the lab as product code.
+  `experiments.rs:15`), so the release exe carries it. Ruled 2026-12-04
+  through the approval card (round `question-1796413460942-104012`): the
+  Test Lab ships, and A5 does not move the lab.
 - **Developer-only.** These move in A5:
   - the harness tools: `egui-pilot-ai-runtime`, `-transport`, `-runner` and
     `-cli`;
@@ -686,7 +686,8 @@ directly rather than through `xtask`, because `xtask` stays egui-free.
       960×600 and 720×520 on the real binary;
     - headless Claude lists `plugin:devpulse:fold` as connected, with
       `fold_ask` and `fold_final`;
-    - in the live drill, Claude called `fold_ask`, and the card opened on
-      the operator's screen (`.ai/fold/question-1796413460942-104012.json`).
+    - the live drill ran start to finish through headless Claude: ask, the
+      operator's answer ("It ships"), Claude's folded version, and the
+      operator's approval (`.ai/fold/question-1796413460942-104012.json`).
   - **`cargo green` passed:** 1,572 tests.
 - A3 evidence lands with its milestone.

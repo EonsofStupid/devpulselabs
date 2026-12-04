@@ -127,8 +127,8 @@ the audit, same commit, with the reason.
   the audit's `OWED` in `crates/xtask/src/devtools.rs`): `egui-pilot-ai-runtime`,
   `-transport`, `-runner` and `-cli`, `dpl-chat-testkit`,
   `dpl-coach-overlay` and `dpl-desktop-spike`. `egui-pilot-ai-lab` is NOT on
-  it: the Workbench hub's Test Lab and Experiments link it, so it ships
-  until the operator rules otherwise.
+  it: the Workbench hub's Test Lab and Experiments link it, and the Test Lab
+  ships (operator, 2026-12-04, through the approval card).
 - **crates/desktop-spike/**: orphan spike probes (never a dep of `app`);
   workspace member; Linux-gated AT-SPI/x11rb. Operator may delete later.
 - **crates/coach-overlay/** (`dpl-coach-overlay`): ratified **devtools-only**
