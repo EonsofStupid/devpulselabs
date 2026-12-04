@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "fold": {
+      "command": "cargo",
+      "args": [
+        "run",
+        "-q",
+        "--manifest-path",
+        "${CLAUDE_PLUGIN_ROOT}/../Cargo.toml",
+        "-p",
+        "dpl-dev-fold",
+        "--",
+        "mcp",
+        "--host",
+        "claude"
+      ]
+    }
+  }
+}

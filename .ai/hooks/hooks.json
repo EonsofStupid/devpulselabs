@@ -43,6 +43,17 @@
           }
         ]
       }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cargo -q run -q -p dpl-dev-fold -- permission",
+            "timeout": 1800
+          }
+        ]
+      }
     ]
   }
 }

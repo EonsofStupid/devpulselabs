@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "devpulse-fold": {
+      "command": "cargo",
+      "args": [
+        "run",
+        "-q",
+        "--manifest-path",
+        "${workspaceFolder}/Cargo.toml",
+        "-p",
+        "dpl-dev-fold",
+        "--",
+        "mcp",
+        "--host",
+        "cursor",
+        "--root",
+        "${workspaceFolder}"
+      ]
+    }
+  }
+}

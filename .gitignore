@@ -18,9 +18,10 @@ proof-*.png
 # The old Tauri app kept only as a READ-ONLY reference — never committed.
 /PORT/
 
-# The coding AIs' saved chats and ledgers (.ai/README.md): local, and may
+# The coding AIs' saved chats, fold rounds and ledgers (.ai/README.md): local, and may
 # hold private text. Never committed.
 /.ai/chat/
+/.ai/fold/
 /.ai/ledger/*.jsonl
 
 # Local machine artifacts (editor tasks, ad-hoc run output)

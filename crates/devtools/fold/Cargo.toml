@@ -1,0 +1,25 @@
+[package]
+name = "dpl-dev-fold"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# Developer-only (architecture.md §1, devtools): the coding AIs' approval
+# card. Never a dependency of a product crate; never in the release build.
+[[bin]]
+name = "dpl-dev-fold"
+path = "src/main.rs"
+
+[dependencies]
+eframe.workspace = true
+egui.workspace = true
+dpl-chat-interactions.workspace = true
+dpl-chat-renderers.workspace = true
+dpl-coldlight.workspace = true
+dpl-doc.workspace = true
+dpl-proc.workspace = true
+dpl-shell.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

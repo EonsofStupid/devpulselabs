@@ -13,7 +13,6 @@ mod chat;
 mod coach_fabric;
 #[cfg(feature = "eguipilotai-devtools")]
 mod coach_signals;
-mod screenshot;
 mod storage_startup;
 #[cfg(test)]
 mod test_isolation;
@@ -1881,9 +1880,12 @@ impl App {
     /// fonts settled; pass a later frame to let sweeps reach rest first),
     /// save it when the event arrives, exit.
     fn screenshot_harness(&mut self, ctx: &egui::Context) {
-        if let Some(ok) =
-            screenshot::frame(ctx, self.shot.as_deref(), &mut self.frames, self.shot_frame)
-        {
+        if let Some(ok) = dpl_shell::screenshot::frame(
+            ctx,
+            self.shot.as_deref(),
+            &mut self.frames,
+            self.shot_frame,
+        ) {
             // process::exit skips Drop: flush durable events before leaving.
             if let Some(tap) = self.ledger.take() {
                 tap.flush_and_join();

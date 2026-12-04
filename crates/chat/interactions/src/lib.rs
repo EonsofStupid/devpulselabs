@@ -3,6 +3,8 @@
 //! Content is declarative. Providers cannot supply egui callbacks, geometry,
 //! colors, z-order, filesystem paths, shell handles, or arbitrary actions.
 
+pub mod fold;
+
 use dpl_ai_core::capability::Capability;
 use dpl_ai_core::provider::ProviderId;
 use dpl_chat_core::{ChatEventId, ChatSessionId};

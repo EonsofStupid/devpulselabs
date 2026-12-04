@@ -14,6 +14,8 @@ dpl-ai-core.workspace = true
 dpl-backdrop.workspace = true
 dpl-intent.workspace = true
 egui-pilot-ai.workspace = true
+# The real-window screenshot harness writes PNGs (`screenshot`).
+image.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true

@@ -1145,7 +1145,7 @@ impl eframe::App for Startup {
             });
             ui.add_space(fluid.sp_6());
         });
-        if let Some(ok) = crate::screenshot::frame(
+        if let Some(ok) = dpl_shell::screenshot::frame(
             ui.ctx(),
             self.screenshot.as_deref(),
             &mut self.frames,

@@ -1,4 +1,5 @@
-//! The real-window screenshot harness shared by startup and the main app.
+//! The real-window screenshot harness, shared by the app's startup, the app
+//! itself, and the coding AIs' approval card (`dpl-dev-fold`).
 
 use std::path::Path;
 

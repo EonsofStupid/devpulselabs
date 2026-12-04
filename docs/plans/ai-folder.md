@@ -14,6 +14,17 @@ devtools boundary in §4.0. Developer-only code lives in `crates/devtools/`,
 is shaken out of release builds, and the gate proves it. That moves the fold
 dialog's program to `crates/devtools/fold` and adds A5.
 
+**Amended 2026-12-04 by prompt** (the operator asked for the approval card
+first: whenever the coding AI needs approval, a separate visual card opens to
+review and approve). The card moves ahead of the patterns, so the ten pattern
+approvals run through it:
+- A2 is now the devtools gate and the approval card. The card's program is
+  the first devtools crate, and the gate is what proves it stays out of the
+  release build.
+- A3 is now the golden patterns, approved through the card, then the
+  requirements guard.
+- The card also answers Claude Code's own permission prompts (§4.5b).
+
 These are decisions for the work, not requirements; nothing here adds to
 `requirements.md`.
 
@@ -23,12 +34,15 @@ Five milestones, one PR each, merged on the local gate (R296, R304):
   `.ai/`: one copy of each skill, agent and hook, and one loop. The ledgers
   are an overview plus one per group. Chats are saved by code into
   `.ai/chat/`.
-- **A2, golden patterns.** One short pattern per major boundary, built on the
-  adopted rule *code defines kinds, data declares instances*. The census law
-  in `design/architecture.md` is amended to match. The devtools boundary
-  (§4.0) lands here, with its gate.
-- **A3, the fold dialog, then the requirements guard.** The dialog ships
-  first. The guard closes the PR and never lands without it.
+- **A2, the devtools gate and the approval card.** The devtools boundary
+  (§4.0) lands with its gate. The fold dialog (§4.5) is the first crate in
+  `crates/devtools/`, and it also answers the host's permission prompts
+  (§4.5b).
+- **A3, golden patterns, then the requirements guard.** One short pattern
+  per major boundary, built on the adopted rule *code defines kinds, data
+  declares instances*, each approved through the card. The census law in
+  `design/architecture.md` is amended to match. The guard closes the PR and
+  never lands without the card.
 - **A4, the ledger view.** A live window, built from the same chat cards,
   shows what the AIs are doing:
   - an overview, plus one tab per group;
@@ -85,7 +99,7 @@ the operator can produce.
   the folder that (c) will make.
 - **The app's own chat and its library data** (`.usr/.ai/`), and the
   EguiPilotAI agent installer, which writes into the user's home folders.
-- **Pruning old plans and journals** (Known broken 22).
+- **Pruning old plans and journals** (Known broken 21).
 
 ## 3. Ground truth (read 2026-12-02 on `b9370fe`)
 
@@ -191,20 +205,31 @@ trusted. The gate:
   any devtools crate is in it;
 - fails if a product crate lists a devtools crate as a dependency (the app's
   optional edge is the one exception);
-- builds the app with its devtools feature on, so developer code cannot rot
-  unseen (Known broken 16).
+- checks the app with its devtools feature on (clippy, every target), so
+  developer code cannot rot unseen. A check, not a build:
+  a release build with the feature on would replace the exe the operator
+  runs.
 
-**What exists today, classified** (read 2026-12-03):
+Dev-dependencies are allowed in every direction: a test kit exists to be
+used by product tests, and a test build never ships.
+
+**What exists today, classified** (read 2026-12-03, corrected 2026-12-04):
 - **Ships.** `egui-pilot-ai` and `egui-pilot-ai-protocol` are the widget
   tags that product UI writes, like accessibility ids. They hold no process
   or network transport (`crates/egui-pilot-ai/src/lib.rs:1-4`), and about 28
   product files use them.
+- **Ships today: `egui-pilot-ai-lab`.** The 2026-12-03 list called it
+  developer-only, but the Workbench hub's Test Lab and Experiments views
+  link it as a plain dependency (`crates/hubs/workbench/src/lib.rs:148`,
+  `experiments.rs:15`), so the release exe carries it. Whether the Test Lab
+  ships is the operator's question; until it is answered, the gate treats
+  the lab as product code.
 - **Developer-only.** These move in A5:
-  - the harness tools: `egui-pilot-ai-runtime`, `-transport`, `-runner`,
-    `-cli` and `-lab`;
+  - the harness tools: `egui-pilot-ai-runtime`, `-transport`, `-runner` and
+    `-cli`;
   - `dpl-chat-testkit`;
   - `dpl-coach-overlay`, already ruled devtools-only (architecture §3);
-  - `desktop-spike`, an orphan the operator may delete.
+  - `dpl-desktop-spike`, an orphan the operator may delete.
 - **`xtask`** stays at `crates/xtask`, as cargo's convention, and is a
   developer rail.
 - **The coach engines** (`coach-daemon`, `-inventory`, `-fabric`,
@@ -214,9 +239,10 @@ trusted. The gate:
 recorded in architecture §3 as an exception owed. After A5 it is the folder.
 
 **Where each piece lands.**
-- **A2:** the devtools pattern (pattern 10, §4.4), the architecture
-  amendment, and the gate, with the audit table in the same commit.
-- **A3:** the fold dialog's program is the first crate built in the folder.
+- **A2:** the architecture amendment and the gate, with the audit table in
+  the same commit; the fold dialog's program is the first crate built in
+  the folder.
+- **A3:** the devtools pattern (pattern 10, §4.4).
 - **A4:** the ledger view goes there too.
 - **A5:**
   - the existing crates move;
@@ -229,16 +255,16 @@ recorded in architecture §3 as an exception owed. After A5 it is the folder.
 .ai/                        one home for the coding AIs (committed)
 ├─ README.md                what lives here, and how each host loads it
 ├─ .claude-plugin/          plugin.json + marketplace.json, both "devpulse"
-├─ .mcp.json                the fold dialog's server (A3)
+├─ .mcp.json                the fold dialog's server (A2)
 ├─ skills/<name>/SKILL.md   every skill, once
 ├─ agents/*.md              grounder, gap-closer, executor, once
 ├─ hooks/hooks.json         Claude's hooks → cargo xtask ai hook …
 ├─ cursor.json              Cursor-only choices (each agent's model)
 ├─ ledger/README.md         the event shape and the vocabulary
 ├─ ledger/groups.json       the groups, as data (§4.2b)
-├─ patterns/                golden patterns (A2)
+├─ patterns/                golden patterns (A3)
 ├─ chat/                    saved chats            (ignored by git)
-├─ fold/                    the dialog's rounds    (ignored by git, A3)
+├─ fold/                    the dialog's rounds    (ignored by git, A2)
 └─ ledger/*.jsonl           overview + one per group (ignored by git)
 .claude/settings.json       enables the plugin, and nothing else
 .cursor/                    generated pointers into .ai/, plus hooks.json
@@ -332,7 +358,7 @@ The vocabulary moves into `.ai/ledger/README.md`.
   words are `chat`.
 - The SessionEnd timeout is raised to 30 s, covering a cold `cargo`.
 
-### 4.4 Golden patterns (A2)
+### 4.4 Golden patterns (A3)
 
 The rule, stated once in `.ai/patterns/README.md`:
 - **Kinds are Rust**, registered once per kind: a painter per body kind, a
@@ -375,36 +401,67 @@ pattern is a DRAFT until the operator approves it by prompt.
 - **The audit table changes only if a ceiling does.** A2 changes no crate
   dependencies.
 
-### 4.5 The fold dialog (A3)
+### 4.5 The fold dialog (A2)
 
-- **The kind (code).** A `Fold` card joins `InteractionContent` in
-  `dpl-chat-interactions`: a question, its choices, and an editable example.
-  It is painted where chat paints its other cards, in ColdLight. The in-app
-  chat can later ask the operator the same way.
+- **The kind (code).** The fold round and its card are defined in
+  `dpl-chat-interactions` (module `fold`): a question, its choices, and an
+  example, which is editable unless the round is a permission. Its painter
+  is in `dpl-chat-renderers`, in ColdLight, so the in-app chat can later ask
+  the operator the same way. (Amended 2026-12-04: it joins
+  `InteractionContent` when the in-app chat first creates one, not before.
+  A variant that nothing creates would be dead code in the chat window.)
 - **The host.** A new binary crate, `crates/devtools/fold` (`dpl-dev-fold`),
-  the first crate in the devtools folder (§4.0).
-  - It opens one window for one fold, and speaks MCP over stdio in the shape
-    of `egui-pilot-ai-cli`.
-  - `.ai/.mcp.json` registers it for Claude, and `.cursor/mcp.json` for
-    Cursor, so both hosts can use it.
+  the first crate in the devtools folder (§4.0). One program, three ways in:
+  - `dpl-dev-fold mcp` speaks MCP over stdio, in the shape of
+    `egui-pilot-ai-cli`. `.ai/.mcp.json` registers it for Claude, and
+    `.cursor/mcp.json` for Cursor.
+  - `dpl-dev-fold card <round>` opens one window for one round. The MCP
+    server starts it as a child process, so a crash in a window never takes
+    the server down. `--window <w>x<h>` and `--screenshot <png>` serve the
+    proofs, as in the app.
+  - `dpl-dev-fold permission` is the permission hook (§4.5b).
   - It is a dev tool. The gate proves it is not in the release build.
-  - The `Fold` kind and its painter stay in chat (above), because the in-app
-    chat will ask the same way. Only the program that hosts them for the
-    coding AIs is a dev tool.
 - **The flow:**
   1. The AI calls `fold_ask` with the question, choices, example and kind.
      The window opens.
-  2. The operator picks a choice and edits the example, then sends. The
-     window shows a spinner saying the AI is folding the edits.
+  2. The operator picks a choice, edits the example, and adds a note if
+     wanted, then sends. The window shows a spinner saying the AI is
+     folding the edits. If nothing needs changing, **Approve as is** ends
+     the round at once, and the AI goes straight to step 4.
   3. The AI calls `fold_final` with the one folded version. The window shows
-     it, with **Approve** and **Edit again**.
+     it, with **Approve** and **Edit again**. **Edit again** returns to
+     step 2.
   4. On **Approve**, the AI executes.
-  - While it waits, the server sends progress every minute, keeping it under
-    MCP's 30-minute idle limit.
-- **The data.** Each round is one document in `.ai/fold/`, the format
-  `dpl.fold-round/1`. It holds the proposal, the edit, the final text, the
-  verdict and the times. The type is defined once, in
-  `dpl-chat-interactions`.
+  - Closing the window ends the round as closed, and the AI is told so.
+  - While it waits, the server answers pings, honours a cancel, and sends
+    progress every minute when the host asked for progress. Claude Code's
+    tool-call limit is about 28 hours by default (its MCP docs, read
+    2026-12-04).
+- **The data.** Each round is one document in `.ai/fold/`, ignored by git,
+  the format `dpl.fold-round/1` (`v: 1`; a newer version is refused). It
+  keeps every step in order: the ask, each answer, each folded version,
+  and the verdict, each with its time. It is written through `dpl-doc`'s
+  one crash-safe writer, made public for this.
+- **The screenshot harness** moves from the app to `dpl-shell`, so the app
+  and the card share one copy.
+
+### 4.5b The card answers permission prompts (A2)
+
+Claude Code runs a `PermissionRequest` hook just before it would show a
+permission prompt (its hooks docs, read 2026-12-04). `.ai/hooks/hooks.json`
+registers `dpl-dev-fold permission` there:
+- the card shows which tool Claude wants to use and its input, read-only,
+  with **Allow** and **Deny**, and a note sent back with a denial;
+- the hook prints the decision in the shape Claude expects
+  (`hookSpecificOutput.decision.behavior`);
+- closing the card prints nothing, so the host's own prompt follows;
+- each answer is kept as a round of kind `permission` in `.ai/fold/`.
+
+Auto mode decides most calls itself. What its classifier refuses fires
+`PermissionDenied`, which can report a refusal but not overturn it, so the
+card does not appear for those. Cursor has no equivalent hook, so there the
+card serves the AI's questions only. The hook calls the devtools program
+directly rather than through `xtask`, because `xtask` stays egui-free.
 
 ### 4.6 The requirements guard (A3, last)
 
@@ -474,23 +531,25 @@ pattern is a DRAFT until the operator approves it by prompt.
    `architecture.md` §6 in the same commit.
 
 **A2:**
-1. The rule's README.
-2. Ten patterns, each shown for approval.
-3. The census-law amendment and the §3 exceptions.
-4. The devtools boundary (§4.0):
+1. The devtools boundary (§4.0):
    - architecture §1 gains the devtools layer, §4 its naming, §3 the owed
      list and §6 the checks, with the audit table in the same commit;
-   - the release-graph check and the direction check, with tests on
-     synthetic dependency graphs;
-   - the devtools build joins `cargo green`.
+   - the release-graph check, the direction check and the folder's naming,
+     with tests on synthetic dependency graphs;
+   - the devtools check joins `cargo green`.
+2. The fold round and its card view, with tests.
+3. Its card painter in `dpl-chat-renderers`; the screenshot harness moves
+   to `dpl-shell`.
+4. `dpl-dev-fold`: the window, MCP and the permission hook, with the
+   new-crate checklist (architecture §5) and its tests.
+5. `.ai/.mcp.json`, `.cursor/mcp.json`, the `PermissionRequest` hook, and
+   `.ai/fold/` in `.gitignore`.
 
 **A3:**
-1. The `Fold` kind and the round document, with tests.
-2. Its card painter.
-3. `dpl-dev-fold`: the window and MCP, with the new-crate checklist
-   (architecture §5) and its tests.
-4. `.ai/.mcp.json` and `.cursor/mcp.json`.
-5. The guard, last, with its tests.
+1. The rule's README.
+2. Ten patterns, each approved through the card.
+3. The census-law amendment and the §3 exceptions.
+4. The guard, last, with its tests.
 
 **A4:**
 1. The ledger reader. It follows the files and groups by `groups.json`, and
@@ -526,20 +585,25 @@ pattern is a DRAFT until the operator approves it by prompt.
   - `cargo green` passes.
 
 **A2:**
-- Each pattern is approved by prompt.
 - The gate's checks are shown to fail:
   - when a devtools crate is made a plain dependency of the app;
   - when a product crate depends on one.
 - The gate passes on the real graph, and `cargo green` passes.
+- **Tests:**
+  - unit tests for the round document and its steps;
+  - the MCP handshake, its bounded tool list, and a fold driven end to end
+    against a stand-in window;
+  - the permission hook on recorded Claude inputs: allow, deny with a
+    note, and closed.
+- **The real binary:** screenshots of the card at a real size (`--window`),
+  for a question, a folded version and a permission.
+- **The real hosts:** a headless Claude run lists the fold server's tools.
+  One live drill: an operator fold, start to finish, through Claude.
 
 **A3:**
-- **Tests:**
-  - unit tests for the round document;
-  - the guard's table: no proof, proof, a used proof, a shell write, a
-    shell read, Cursor's input shape;
-  - the MCP handshake and its bounded tool list.
-- **The real binary:** a screenshot of the window at a real size
-  (`--window`). One drill: an operator fold, start to finish.
+- Each pattern is approved through the card.
+- **Tests:** the guard's table: no proof, proof, a used proof, a shell
+  write, a shell read, Cursor's input shape.
 - **The guard on the real hosts:**
   - a requirements edit in Claude is refused without proof and asks with
     proof;
@@ -593,4 +657,36 @@ pattern is a DRAFT until the operator approves it by prompt.
   to `run4.jsonl`.
 - 2026-12-02: Cursor's docs on skills, subagents, third-party hooks, rules
   and hook input, read through docs.grok.com.
-- A1, A2 and A3 evidence lands with each milestone.
+- 2026-12-04: Claude Code's hooks, plugins and MCP docs, read for §4.5b
+  (code.claude.com: `PermissionRequest`, `PermissionDenied`, the MCP
+  tool-call limit).
+- 2026-12-04, A2:
+  - **The gate on synthetic graphs:** 8 tests in
+    `crates/xtask/src/devtools.rs`.
+  - **The gate on the real graph:**
+    - when `dpl-chat-testkit` was made a plain dependency of the app, the
+      structure phase failed twice: the direction check, and the release
+      graph (`devpulselabs → dpl-chat-testkit`);
+    - when the home hub was given `egui-pilot-ai-runner`, it failed three
+      times, naming each chain
+      (`devpulselabs → dpl-hub-home → egui-pilot-ai-runner →
+      egui-pilot-ai-transport`);
+    - restored, it passes with 8 devtools crates kept out of the release
+      build.
+  - **The devtools check is clean** on first run (34 s warm), which closes the
+    old Known broken 16 (`cargo green` never checked the devtools feature).
+  - **The card:**
+    - 7 tests for the round, 2 for the painter (headless, every stage) and
+      11 in `dpl-dev-fold`: the round store, the MCP handshake with its two
+      tools, a fold end to end against a stand-in window, a closed window,
+      a cancel with a ping and a queued request, tool errors, and the
+      permission hook on a recorded Claude input (allow, deny with a note,
+      closed);
+    - screenshots of a question, a folded version and a permission, at
+      960×600 and 720×520 on the real binary;
+    - headless Claude lists `plugin:devpulse:fold` as connected, with
+      `fold_ask` and `fold_final`;
+    - in the live drill, Claude called `fold_ask`, and the card opened on
+      the operator's screen (`.ai/fold/question-1796413460942-104012.json`).
+  - **`cargo green` passed:** 1,572 tests.
+- A3 evidence lands with its milestone.

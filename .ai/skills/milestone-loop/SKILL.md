@@ -104,6 +104,12 @@ agents have no chat history. Still obey the house law: plan in
 `docs/plans/<pass>.md`, and get the operator's approval before code. Each
 agent's answer is recorded as `agent.handoff` by the subagent-stop hook.
 
+**Ask through the approval card.** When the operator must approve or decide,
+call `fold_ask` (`.ai/README.md`, "The approval card"): the question, its
+choices, and the text to approve as the example. After an edited answer,
+fold it into one version and call `fold_final`. Go ahead only on
+`approved`, with `approved_text` exactly as written.
+
 ## 5. ANTI-DRIFT (the plan polices the work)
 
 The plan's steps are the ONLY work queue. At every step change, and whenever
