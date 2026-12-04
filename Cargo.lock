@@ -2075,6 +2075,8 @@ version = "0.1.0"
 dependencies = [
  "dpl-ai-core",
  "dpl-chat-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2090,6 +2092,7 @@ name = "dpl-chat-renderers"
 version = "0.1.0"
 dependencies = [
  "dpl-ai-core",
+ "dpl-chat-interactions",
  "dpl-coldlight",
  "egui",
 ]
@@ -2310,6 +2313,21 @@ dependencies = [
  "egui",
  "x11rb 0.14.0",
  "zbus",
+]
+
+[[package]]
+name = "dpl-dev-fold"
+version = "0.1.0"
+dependencies = [
+ "dpl-chat-interactions",
+ "dpl-chat-renderers",
+ "dpl-coldlight",
+ "dpl-doc",
+ "dpl-proc",
+ "dpl-shell",
+ "eframe",
+ "egui",
+ "serde_json",
 ]
 
 [[package]]
@@ -2625,6 +2643,7 @@ dependencies = [
  "egui",
  "egui-pilot-ai",
  "egui_kittest",
+ "image",
  "tokio",
 ]
 

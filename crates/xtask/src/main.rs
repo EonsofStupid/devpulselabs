@@ -27,6 +27,7 @@
 
 mod ai;
 mod baseline;
+mod devtools;
 mod forge;
 
 use serde::Deserialize;
@@ -278,6 +279,22 @@ fn green() -> Result<(), String> {
             "clippy",
             "--workspace",
             "--all-targets",
+            "--",
+            "-D",
+            "warnings",
+        ],
+    )?;
+    // The code behind the app's devtools feature is checked as well, or it
+    // rots unseen (architecture.md §6). A check, not a build: a release
+    // build with the feature on would replace the exe the operator runs.
+    run(
+        "devtools",
+        &[
+            "clippy",
+            "--workspace",
+            "--all-targets",
+            "--features",
+            "devpulselabs/eguipilotai-devtools",
             "--",
             "-D",
             "warnings",
@@ -1501,8 +1518,8 @@ fn git_show(base: &str, rel: &str) -> Result<String, String> {
 /// enforced as fitness functions (amending a table there means amending
 /// the matching table HERE in the same commit). Graph shape only: exact
 /// dep ceilings, the egui-free census, no lateral hub deps, the one FFI
-/// leaf, manifest hygiene, orphan crate folders, and the harness-flag
-/// census. Cheap: one `cargo metadata --no-deps` + text scans.
+/// leaf, manifest hygiene, orphan crate folders, the harness-flag census,
+/// and the devtools boundary. Cheap: two `cargo metadata` runs + text scans.
 fn structure_audit() -> Result<(), String> {
     println!("── structure audit ───────────────────────────");
 
@@ -1868,17 +1885,24 @@ fn structure_audit() -> Result<(), String> {
         failures.push(ai::sync::report(&pointer_problems));
     }
 
+    // The devtools boundary: nothing developer-only in the release build,
+    // no product crate depending on it, and the folder's naming.
+    let (devtools_crates, devtools_problems) = devtools::audit()?;
+    failures.extend(devtools_problems);
+
     if failures.is_empty() {
         println!(
             "structure: {} ceilings · {} egui-free · {} ai crates ↛ chat · {} members hygienic \
-             · {} flags in census · {} crates + {} binaries named",
+             · {} flags in census · {} crates + {} binaries named \
+             · {} devtools crates kept out of the release build",
             CEILINGS.len(),
             EGUI_FREE.len(),
             ai_crates,
             manifests.len(),
             parsed.len(),
             manifests.len(),
-            binaries
+            binaries,
+            devtools_crates
         );
         Ok(())
     } else {

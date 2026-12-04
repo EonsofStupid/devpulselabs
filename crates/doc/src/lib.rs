@@ -734,8 +734,9 @@ pub fn writable(dir: &Path) -> Result<PathBuf, DocError> {
 /// Crash-safe pretty-JSON+LF write: the full content lands in a sibling
 /// tmp first, then swaps in (Windows cannot rename over an existing file,
 /// so the old file steps aside as `.bak` for the swap and the bak is
-/// removed on success). One writer for every document kind.
-fn save_json<T: serde::Serialize>(dir: &Path, file: &str, value: &T) -> Result<(), DocError> {
+/// removed on success). One writer for every document kind, the coding AIs'
+/// fold rounds (`dpl-dev-fold`) included.
+pub fn save_json<T: serde::Serialize>(dir: &Path, file: &str, value: &T) -> Result<(), DocError> {
     let dir = &writable(dir)?;
     std::fs::create_dir_all(dir).map_err(DocError::Io)?;
     let target = dir.join(file);

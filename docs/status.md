@@ -13,46 +13,48 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-04)
 
-**Open now: the forge's Windows lane, on branch `forge-windows`**
-([`plans/forge-ci.md`](plans/forge-ci.md) §4.6 and §4.7, approved by prompt
-2026-12-03).
-- **The Windows lane.** The dedicated VM `dpl-ci-windows` (48 vCPU, 96 GiB)
-  runs the Windows lane:
-  - run 7 was green, with Windows cold in 26m01s and Linux in 2m21s;
-  - run 8 was warm, with Windows in 12m16s and Linux in 2m15s, against
-    19–26 minutes for the hosted Windows lane.
-- **The Linux runner** now has 64 cores and 128 GiB.
-- **Awaiting the operator:**
-  - the keep-up timer, which needs root on platinum (runbook, "Forge CI");
-  - deleting two leftover Forgejo tokens, and cancelling the old run 1.
-- **Further jobs** are a backlog: mutation testing, EguiPilotAI drills,
-  nightly builds.
+**Open now: A2, the devtools gate and the approval card,** on branch
+`feat/a2-devtools-approval-card` ([`plans/ai-folder.md`](plans/ai-folder.md),
+amended by prompt 2026-12-04: the card comes before the golden patterns, so
+the ten pattern approvals run through it).
+- **The devtools boundary is gated** (architecture §1, §6). The `structure`
+  phase fails when a developer-only crate is in what the release build
+  links, or when a product crate depends on one; each failure names the
+  chain. Shown failing on two mutations of the real graph. A new `devtools`
+  phase checks the app with its devtools feature on, which closed the old
+  Known broken 16.
+- **The approval card** (`dpl-dev-fold`, the first crate in
+  `crates/devtools/`). When a coding AI needs approval, a separate window
+  shows the question and choices beside an editable example. The operator
+  approves as is, says no, or edits and sends. The AI folds the edits into
+  one version, then the operator approves or edits again. Every round is
+  kept in `.ai/fold/`.
+  - Claude reaches it through MCP (`fold_ask`, `fold_final`); headless Claude
+    lists it as connected. Cursor is wired through `.cursor/mcp.json`, not yet
+    checked.
+  - Claude Code's own permission prompts open the same card (Allow or Deny),
+    through the `PermissionRequest` hook.
+- **Found:** `egui-pilot-ai-lab` ships today. The Workbench's Test Lab and
+  Experiments link it, so the gate treats it as product code until the
+  operator rules (see Waiting).
+- `cargo green` passed (1,572 tests). `target\release\devpulselabs.exe` was
+  rebuilt from this branch at 14:50.
 
-**The forge's Linux lane landed** (#342): every branch pushed from THE
-checkout runs `cargo green` on the platinum server, before the PR merges.
-It took 9m41s cold and about 2m20s warm, against 15–49 minutes on the
-hosted lanes.
+**The forge landed** (#342 Linux, #343 Windows). Every branch pushed from THE
+checkout runs `cargo green` on the platinum server before the PR merges.
+`main`'s run after #343 was green on both forge lanes (Linux 2m20s, Windows
+14m08s) and on all three hosted lanes.
 
-**Milestone (a), [`plans/ai-folder.md`](plans/ai-folder.md):**
-- **A1 landed** (#341, `505159e`), green on all three hosted lanes:
-  - one home in `.ai/`, loaded by Claude Code as the plugin `devpulse`;
-  - hooks that are code (`cargo xtask ai hook`);
-  - the ledgers, with the groups as data;
-  - chats saved by code;
-  - `AGENTS.md` as the one contract.
-- **Owed on the operator's setup:** one Cursor check.
-- **Next:**
-  - **A2:** the golden patterns, plus the devtools boundary and its gate.
-  - **A3:** the fold dialog (`dpl-dev-fold`), then the requirements guard.
-  - **A4:** a live view of the ledgers.
-  - **A5:** the existing developer-only crates move into `crates/devtools/`.
+**A1 landed** (#341): one home in `.ai/`, loaded by Claude Code as the plugin
+`devpulse`; hooks that are code; the ledgers; chats saved by code; `AGENTS.md`
+as the one contract.
 
 **M2 landed** (#339, `b9370fe`). `main` is green on Windows, Linux and
 Linux ARM.
 
 **How to run it today:**
-- `target\release\devpulselabs.exe` was built from A1's tree
-  (2026-12-03 16:18), with the tool depot staged beside it.
+- `target\release\devpulselabs.exe` was built from A2's branch
+  (2026-12-04 14:50), with the tool depot staged beside it.
 - There is no published release; the nightly was deleted under R316.
 - No `roots.toml` sits at the project, and the project still holds the
   legacy `content/` tree. So a first launch should offer to bring in the
@@ -215,15 +217,14 @@ commit as the audit table.
 15. **The UI still states the old split**: "Raw material, never app
     ingredients" and "ADR-010 is this hub's law"
     (`crates/hubs/wiredfront/src/lib.rs:42`, `:1518`).
-16. **`cargo green` never builds the devtools feature.** A2's gate adds it.
-17. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest`, and
+16. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest`, and
     `dpl-engine-ae` has no dependent.
-18. **Chat** (not rechecked):
+17. **Chat** (not rechecked):
     - Log in before a project exists reaches "choose a project first";
     - Attach says it is not connected;
     - Grok's crate re-exports its runtime from its root;
     - the staged Grok sign-in card does not draw.
-19. **Green says more than the tests prove** (2026-12-01).
+18. **Green says more than the tests prove** (2026-12-01).
     - Each flow scenario run alone on a fresh library: 41 pass, 21 fail and
       20 are skipped.
     - A hand review found five real defects behind unit tests that pass.
@@ -231,19 +232,20 @@ commit as the audit table.
       tests never exercise what they name, and one loops over an empty
       list.
     - The details are held with (d).
-20. **The seam starts in every build** on `127.0.0.1:7341` unless
+19. **The seam starts in every build** on `127.0.0.1:7341` unless
     `--no-seam` is passed (`crates/app/src/main.rs:438`). It can navigate,
     render and write comps. No request check was found in
     `crates/seam/src/lib.rs` (read, not proven).
-21. **A looping slide video may leave its ffmpeg running** after the slide
+20. **A looping slide video may leave its ffmpeg running** after the slide
     is gone (`crates/video/src/lib.rs:250`; a code search reported it, not
     confirmed). The app has no audio anywhere.
-22. **Plans are not pruned.**
+21. **Plans are not pruned.**
     - There are 60 plan files, and some marked implemented were never
       deleted: private-tool-depot, recorder-stop-save and coach-seam-s3b.
     - `plans/product-vision.md` has awaited the operator since 2026-07-30.
 
 **Fixed:**
+- `cargo green` never checking the devtools feature (A2);
 - a second copy colliding silently on the estate, the seam's port, the
   index and the capture chords (RS2);
 - the Providers list running off the window (RS2);
@@ -254,17 +256,29 @@ commit as the audit table.
 
 ## Waiting on the operator
 
-**Owed on the operator's own setup for A1:** open Cursor once in this repo.
-There should be one `milestone-loop` skill (no `session-os`), one ledger row
-per event in `.ai/ledger/`, and no doubled baseline run.
+**Owed on the operator's own setup:**
+- **A1 and A2 in Cursor:** open Cursor once in this repo. There should be
+  one `milestone-loop` skill (no `session-os`), one ledger row per event in
+  `.ai/ledger/`, no doubled baseline run, and the `devpulse-fold` MCP server
+  connected.
+- **The live card drill:** answer the card Claude opened (the Test Lab
+  question). That finishes A2's last proof, a fold start to finish.
+- **The keep-up timer on platinum.** Auto mode blocked my install twice. The
+  script is in the runbook ("Forge CI"); run it, or allow it once in the
+  default permission mode.
+- **Forgejo:** delete the tokens `devpulselabs-push` and
+  `devpulselabs-setup-2026-12-03`, and cancel run 1.
 
 **Decisions:**
-1. **Whether to record the 2026-12-01 capability message as a
+1. **Does the Workbench's Test Lab ship?** It links `egui-pilot-ai-lab`,
+   which the plan had listed as developer-only. If not, A5 moves the lab
+   into `crates/devtools/` and the Test Lab shows only in a devtools build.
+2. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own prompt with the exact text.
-2. **Dependabot #340** (16 cargo updates) is open against the
+3. **Dependabot #340** (16 cargo updates) is open against the
    one-PR-at-a-time rule.
-3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
+4. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
    the edit needs approval.
 
@@ -272,8 +286,8 @@ per event in `.ai/ledger/`, and no doubled baseline run.
 
 | Plan | State |
 |---|---|
-| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 landed (#341); A2–A5 next. |
-| [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Linux lane landed (#342); the Windows lane is on branch `forge-windows`. |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03 and 2026-12-04. A1 landed (#341); A2 (gate and card) on its branch; A3–A5 next. |
+| [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Both lanes landed (#342, #343). Backlog: mutation testing, EguiPilotAI drills, nightly builds. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
@@ -293,9 +307,10 @@ per event in `.ai/ledger/`, and no doubled baseline run.
 
 ## Next, in order
 
-1. **The forge's Windows lane** lands ([its plan](plans/forge-ci.md)).
-2. **(a)**, by [its plan](plans/ai-folder.md): A2 (the golden patterns and
-   the devtools gate, before any more feature code), then A3, A4 and A5.
+1. **A2 lands** (gate and card).
+2. **A3**: the ten golden patterns, each approved through the card, then
+   the requirements guard. Then A4 (the ledger view) and A5 (the
+   developer-only crates move into `crates/devtools/`).
 3. **(b)**, then **(c)**, then **(d)**.
 4. **M3–M5**, the components.
 
@@ -309,6 +324,11 @@ per event in `.ai/ledger/`, and no doubled baseline run.
   or trust the other spelling once.
 - **The first trusted session after A1 only registers the plugin**; the
   hooks and skills load from the next one.
+- **The card answers Claude's permission prompts.** Its hook and server
+  start with `cargo run`, so the first prompt after a code change waits for
+  a build, and a build already holding the target folder makes it wait
+  longer (hook limit 30 minutes). Close the card to fall back to Claude's
+  own prompt.
 
 - **Public CI uses hosted runners.** Never reconnect a self-hosted runner to
   public PR workflows. Since R304, merges do not wait for the hosted checks;
@@ -320,6 +340,6 @@ per event in `.ai/ledger/`, and no doubled baseline run.
   Compare runs by the footer's `dpr`.
 - **The second clone, `D:\localdev\devpulselabs`, is retired**
   (`dpl.retiredCheckout`). Never work in it. CLAUDE.md says never to delete
-  it either; see decision 7.
+  it either; see decision 4.
 - **Today's decisions and held results live outside the repo** in
   `D:\projects\devpulselabs-salvage\`, until (a) brings them in.

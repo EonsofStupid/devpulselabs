@@ -22,6 +22,7 @@
 //! Every navigation publishes `ShellEvent::RouteChanged` on the fabric.
 
 pub mod providers;
+pub mod screenshot;
 pub mod status;
 
 use dpl_coldlight::{self as cl, Tone};

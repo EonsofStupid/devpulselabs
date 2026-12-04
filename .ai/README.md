@@ -15,14 +15,16 @@ repo root; this folder holds the tools that carry it out.
 | `.claude-plugin/` | yes | `plugin.json` and `marketplace.json`: the plugin `devpulse`, in a marketplace of the same name. |
 | `skills/<name>/SKILL.md` | yes | Every skill, once. Its frontmatter names its ledger group (`metadata.group`). |
 | `agents/<name>.md` | yes | `grounder`, `gap-closer`, `executor`, once. |
-| `hooks/hooks.json` | yes | Claude Code's hooks. Each runs `cargo xtask ai hook`. |
+| `hooks/hooks.json` | yes | Claude Code's hooks. Each runs `cargo xtask ai hook`, except the permission card (below). |
+| `.mcp.json` | yes | The approval card's server, `fold`, for Claude Code. |
 | `cursor.json` | yes | What only Cursor needs: each agent's Cursor model. |
 | `ledger/README.md`, `ledger/groups.json` | yes | The event shape, the vocabulary, and the groups as data. |
 | `ledger/*.jsonl` | no | The overview ledger plus one per group. |
 | `chat/<host>/` | no | Every chat, saved by code at each compact and session end. |
+| `fold/` | no | Every approval card's round, one file each, with every step. |
 
-Git ignores the last two: they may hold private text, and nothing in them is
-ever committed.
+Git ignores the last three: they may hold private text, and nothing in them
+is ever committed.
 
 ## How each host loads it
 
@@ -49,6 +51,8 @@ code writes:
 - `.cursor/hooks.json` runs the same `cargo xtask ai hook` as Claude, with
   `--host cursor`.
 - `.cursor/rules/` holds two short rules that point at the docs.
+- `.cursor/mcp.json` starts the same approval card server, with
+  `--host cursor`.
 
 ## The hooks
 
@@ -66,6 +70,29 @@ Every hook is one deterministic command, `cargo xtask ai hook <event>
 A saved chat is `chat/<host>/<yyyy-mm-dd>-<first words>-<id8>.jsonl`: a
 copy of the host's transcript, named from the first six words of the first
 prompt and the start of the session id. One session keeps one file.
+
+## The approval card
+
+When a coding AI needs the operator's approval, a separate window opens:
+the question and its choices on the left, an example the operator can edit
+on the right. The program is `dpl-dev-fold` (`crates/devtools/fold`), a
+developer-only crate that the gate keeps out of the release build.
+
+- **The AI asks** with the MCP tool `fold_ask`. The operator approves the
+  example as it is, says no, or picks a choice, edits and sends. After an
+  edit, the AI folds everything into one version and calls `fold_final`;
+  the operator approves it or edits again. Closing the window ends the
+  round as closed, and the AI is told.
+- **Claude Code's own permission prompts** come to the card too: the
+  `PermissionRequest` hook runs `dpl-dev-fold permission`, which shows what
+  Claude wants to do, read-only, with **Allow** and **Deny**. Closing that
+  card hands the decision back to Claude's own prompt. Auto mode decides
+  most calls itself, so there the card appears only for what still asks.
+- **Every round is kept** in `fold/<id>.json` (`dpl.fold-round/1`): the
+  question, each answer, each folded version, and the verdict, with times.
+- Both hosts start the server with `cargo run`, so the first call after a
+  change builds it. **Check it:** `/mcp` lists `plugin:devpulse:fold` as
+  connected.
 
 ## The ledgers
 

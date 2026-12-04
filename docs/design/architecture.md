@@ -32,7 +32,20 @@ HUB crates         crates/hubs/* — one line each in the app registry;
 SHELL → APP        dpl-shell → devpulselabs (the only crate that wires all)
 side rails         dpl-fabric (signals) · dpl-seam (agent HTTP) ·
                    egui-pilot-ai-* (semantic harness) · xtask (automation)
+DEVTOOLS           crates/devtools/* (dpl-dev-<tool>) + the owed list (§3)
+                   — developer-only; never in the release build
 ```
+
+**The devtools boundary** (plan `ai-folder` §4.0). Three homes: `crates/`
+holds what ships, `crates/devtools/` holds what only developers run, and
+`.ai/` holds the coding AIs' setup and data, with no source code. One
+direction: a devtools crate may depend on product crates, and a product
+crate never depends on a devtools crate, except the app, through its one
+optional devtools feature (`eguipilotai-devtools` until A5 renames it
+`devtools`), which release builds leave off. Dev-dependencies are allowed in
+every direction: a test kit exists to be used by product tests, and a test
+build never ships. The gate proves the release build, `devpulselabs` plus
+`dpl-lottie-render`, links no devtools crate (§6).
 
 `ai/*` owns every provider and subscription concern (chat plan §4.3, R301).
 `dpl-ai-core` (`crates/ai/core`) is the provider vocabulary: identities,
@@ -110,6 +123,12 @@ the audit, same commit, with the reason.
   per-crate `[lints.rust] unsafe_code = "allow"` (the C API demands
   `unsafe`; every other crate inherits the workspace deny) — allowlisted
   in the audit's hygiene check.
+- **The devtools owed list** (until A5 moves each into `crates/devtools/`;
+  the audit's `OWED` in `crates/xtask/src/devtools.rs`): `egui-pilot-ai-runtime`,
+  `-transport`, `-runner` and `-cli`, `dpl-chat-testkit`,
+  `dpl-coach-overlay` and `dpl-desktop-spike`. `egui-pilot-ai-lab` is NOT on
+  it: the Workbench hub's Test Lab and Experiments link it, so it ships
+  until the operator rules otherwise.
 - **crates/desktop-spike/**: orphan spike probes (never a dep of `app`);
   workspace member; Linux-gated AT-SPI/x11rb. Operator may delete later.
 - **crates/coach-overlay/** (`dpl-coach-overlay`): ratified **devtools-only**
@@ -184,7 +203,8 @@ the audit, same commit, with the reason.
   `egui-pilot-ai*` family, which stays unprefixed as its own product
   surface (operator ruling 2026-07-30 — "not everything has to be dpl-").
   A new exception amends this bullet and the audit table in the SAME
-  commit.
+  commit. A developer-only crate lives in `crates/devtools/<tool>` and is
+  named `dpl-dev-<tool>`; a `dpl-dev-` crate lives nowhere else.
 - **Census law**: anywhere a LIST of things exists (templates, workflows,
   stages, coach ids, harness flags), ONE registry function enumerates it
   and a census test (or the structure audit) fails when reality and the
@@ -219,6 +239,8 @@ the audit, same commit, with the reason.
    census entry to the structure audit + §2/§3 here, same commit.
 6. If it registers things: the registry fn + census test land WITH the
    first registered thing.
+7. If only developers run it: `crates/devtools/<tool>`, named
+   `dpl-dev-<tool>`, and no product crate depends on it (§1, devtools).
 
 ## 6. The audit (what fails the gate)
 
@@ -231,7 +253,15 @@ no orphan crate folders (allowlist §3) · harness-flag census (flags
 parsed in `crates/app/src/main.rs` + `--content-root` ⇔ AGENTS.md's
 list, both directions) · Cursor's generated pointers ⇔ `.ai/`
 (`cargo xtask ai sync --check`: none missing, edited or stray) · the naming law (crate = `dpl-` + folder · kebab
-binaries · snake `src/bin` sources, with §4's ratified exceptions).
+binaries · snake `src/bin` sources, with §4's ratified exceptions) · the
+devtools boundary (§1): no devtools crate in what the release build links
+(the resolved graph from `devpulselabs` and `dpl-lottie-render`, normal
+edges, every platform), no product crate depending on one (normal or build;
+the app's optional edge excepted), and `crates/devtools/<tool>` named
+`dpl-dev-<tool>`. After clippy, `cargo green` also checks the app with its
+devtools feature on (clippy, every target), so developer code cannot rot
+unseen; a check, not a build, because a release build with the feature
+would replace the exe the operator runs.
 
 Sibling laws: `doctrine.md` (treatments/paint) · `design-system.md`
 (composable UI model) · `signal-doctrine.md` (facts) · ADR-009

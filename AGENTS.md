@@ -157,6 +157,10 @@ The tool depot is staged beside it from
   ceilings, named exceptions, new-crate checklist) is enforced by the
   `structure` phase of `cargo green` — amend the doc AND the audit table
   in `crates/xtask/src/main.rs` in the SAME commit.
+- **Developer-only code never ships**: it lives in `crates/devtools/<tool>`
+  as `dpl-dev-<tool>` (architecture §1, devtools). No product crate depends
+  on it, except the app through its optional devtools feature, and the
+  `structure` phase proves the release build links none of it.
 - Proof-shot exe runs are SEQUENTIAL (parallel runs corrupted the index).
 
 ## Commands
@@ -208,6 +212,11 @@ The tool depot is staged beside it from
   Kill any orphaned `devpulselabs` process after CLI runs.
 - The coding AIs: `cargo xtask ai hook|emit|sync` runs their hooks, writes
   their ledgers and generates Cursor's pointers (`.ai/README.md`).
+- The approval card: when a coding AI needs the operator's approval, it asks
+  through `fold_ask` and `fold_final` (MCP server `fold`), and Claude Code's
+  permission prompts open the same card. One round's card by hand:
+  `cargo run -p dpl-dev-fold -- card <round.json> [--window <w>x<h>]
+  [--screenshot <png>]` (`.ai/README.md`, "The approval card").
 
 ## CI (public repository — GitHub-hosted runners)
 
