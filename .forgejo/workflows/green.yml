@@ -6,9 +6,12 @@ name: green
 # reach this forge: it is never a mirror of the public GitHub repository.
 # Forgejo reads .forgejo/workflows; GitHub ignores this folder.
 #
-# The runner (docs/runbook/forge-runner-bootstrap.sh) supplies:
-# - DPL_FORGE_GIT: Forgejo as the runner reaches it;
-# - CARGO_TARGET_DIR: the warm build cache, outside every checkout.
+# Two lanes, each on its own dedicated runner on the platinum server:
+# - green-linux: the container dpl-ci-linux (docs/runbook/forge-runner-bootstrap.sh);
+# - green-windows: the VM dpl-ci-windows (docs/runbook/forge-windows-bootstrap.ps1).
+# Each runner supplies DPL_FORGE_GIT (Forgejo as the runner reaches it) and
+# CARGO_TARGET_DIR (its warm build cache, outside every checkout); the Windows
+# runner also supplies LIBCLANG_PATH.
 
 on:
   push:
@@ -55,3 +58,47 @@ jobs:
         run: |
           rustup toolchain install
           cargo green
+
+  green-windows:
+    runs-on: dpl-windows
+    timeout-minutes: 120
+    env:
+      # The hosted Windows lane's settings for the complete gate (debug info
+      # off keeps PDBs and the linker's memory bounded).
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: check out the pushed commit, with main to compare contracts against
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = 'C:\ci\src\devpulselabs'
+          if (-not (Test-Path "$src\.git")) { git init -q $src; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          Set-Location $src
+          $repo = "$env:DPL_FORGE_GIT/${{ github.repository }}.git"
+          git -c "http.extraHeader=Authorization: token ${{ github.token }}" fetch -q --no-tags --depth=1 $repo `
+            "+${{ github.sha }}:refs/ci/head" "+refs/heads/main:refs/remotes/origin/main"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git checkout -q --force --detach refs/ci/head
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git clean -q -ffdx
+          git log --oneline -1
+
+      - name: keep the build cache inside its bounds (30 GB free)
+        run: |
+          $free = [math]::Floor((Get-PSDrive C).Free / 1GB)
+          Write-Output "C: has $free GB free"
+          if ($free -lt 30 -and (Test-Path $env:CARGO_TARGET_DIR)) {
+            Write-Output "under its bound: this run builds cold"
+            Remove-Item -Recurse -Force $env:CARGO_TARGET_DIR
+          }
+
+      - name: cargo green (the xtask gate)
+        working-directory: C:\ci\src\devpulselabs
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo green
+          exit $LASTEXITCODE
