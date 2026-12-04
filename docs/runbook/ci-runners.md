@@ -47,7 +47,8 @@ do not replace reviewing the workflow's `runs-on` values and permissions.
 ## Forge CI: the private, push-only lane (since 2026-12-03)
 
 **What it is.** The private Forgejo on the platinum server runs the full
-`cargo green` on Linux for every branch pushed from THE checkout. It keeps a
+`cargo green` on Linux and on Windows for every branch pushed from THE
+checkout. It keeps a
 warm build cache, so it reports minutes after a push, before the PR merges.
 The plan is `docs/plans/forge-ci.md`. It is a signal, never a merge gate:
 R304 is unchanged, and the hosted lanes above still run on every PR and
@@ -58,9 +59,10 @@ cannot break it:
 - **Push-only.** The repo `hades/devpulselabs` on the forge is private and
   is **never** a mirror of GitHub, so strangers' PRs (`refs/pull/*`) never
   reach the server. Only the operator's own pushes arrive.
-- **One repo per runner.** The runner `dpl-ci-linux` is registered to that
-  repo alone. The workflow asks only for its label, `dpl-linux`, so no other
-  runner takes our jobs.
+- **One repo per runner.** The runners `dpl-ci-linux` (label `dpl-linux`)
+  and `dpl-ci-windows` (label `dpl-windows`) are registered to that repo
+  alone. The workflow asks only for those labels, so no other runner takes
+  our jobs.
 
 **How code gets there.**
 - The checkout's `forge` remote is
@@ -89,15 +91,33 @@ when the lane failed.
    approve` as `protocol=http`, `host=<address>:3000`, `username=hades`,
    `password=<token>`.
 
-**Rebuild the runner from blank** (on platinum, as a member of
+**Rebuild the Linux runner from blank** (on platinum, as a member of
 `incus-admin`):
-1. `incus launch images:ubuntu/24.04 dpl-ci-linux --storage fast -c limits.cpu=32 -c limits.memory=64GiB -d root,size=150GiB < /dev/null`
+1. `incus launch images:ubuntu/24.04 dpl-ci-linux --storage fast -c limits.cpu=64 -c limits.memory=128GiB -d root,size=150GiB < /dev/null`
 2. Mint a registration token scoped to the repo:
    `incus exec forge-ci -- docker exec -u git forge-forgejo-1 forgejo forgejo-cli actions generate-runner-token --scope hades/devpulselabs < /dev/null`
 3. Copy `docs/runbook/forge-runner-bootstrap.sh` in (`incus file push`),
    then run it with `--url http://<forge-ci's bridge address>:3000 --token
    <token>`. It is idempotent and ends with verify-or-die; `--verify-only`
    audits without changing anything.
+
+**The keep-up timer** (`docs/runbook/dpl-ci-keepup.sh`) needs root on
+platinum and is installed only with the operator's approval:
+- **Why.** Incus handles a guest reboot as stop-then-start. On 2026-12-03
+  the stop failed ("Failed unmounting instance … device or resource busy",
+  probably the vTPM's `swtpm` still exiting), which left the Windows VM
+  STOPPED after each of Setup's reboots.
+- **Until it is installed,** `incus start dpl-ci-windows` brings the VM
+  back. The VM turns off Windows Update's automatic restarts, which makes a
+  stop rare.
+- **To install it,** on platinum:
+  1. `sudo install -m 0755 dpl-ci-keepup.sh /usr/local/sbin/dpl-ci-keepup`.
+  2. Create a oneshot `dpl-ci-keepup.service` whose `ExecStart` is that
+     script.
+  3. Create a `dpl-ci-keepup.timer` with `OnUnitActiveSec=1min`.
+  4. `sudo systemctl enable --now dpl-ci-keepup.timer`.
+- **To stop an instance on purpose,** hold it first:
+  `sudo touch /etc/dpl-ci/hold/<instance>`.
 
 **The cache** is `/ci/cargo/devpulselabs`, outside every checkout:
 - the workflow wipes it, so that run builds cold, past 50 GB or under 15 GB
@@ -122,9 +142,49 @@ The persistent clone is `/ci/src/devpulselabs`.
 - **Creating a repo.** It needs a token with the user scope. Mint that one
   on the server, use it there once, and keep the laptop's token
   repository-only.
+- **Never change a device on a running VM.** A failed live change to the
+  Windows VM's root disk (`boot.priority`) detached the disk in the middle
+  of Setup, and the install stalled. Set the boot order when creating the
+  VM, or stop it first.
+- **One key per `--device` flag:** `-d root,size=400GiB -d root,boot.priority=20`.
+- **The Windows boot prompt** ("Press any key to boot from CD") cannot be
+  answered without a screen. The fix is the no-prompt ISO with the disk
+  first in the boot order (above). The prompt exists so that reboots fall
+  through to the disk, and the disk-first order does that job.
 
-**Phase 2: Windows.** Phase 2 adds a Windows lane on the `win11` VM, once it
-is confirmed free to use.
+**Rebuild the Windows runner from blank.** `dpl-ci-windows` is an Incus VM
+(48 vCPU, 96 GiB, 400 GiB on `fast`, Secure Boot and a vTPM). The operator's
+own `win11` desktop VM is never touched. On platinum:
+1. **The install ISO** (once):
+   - Run `sudo distrobuilder repack-windows /tank/iso/Win11_x64_English.iso
+     <out> --drivers=/tank/iso/virtio-win.iso --windows-version=w11
+     --windows-arch=amd64`.
+   - Then give the copy the no-prompt UEFI boot image.
+     `xorriso -report_el_torito plain` shows where `efisys.bin` sits, and
+     `efisys_noprompt.bin` is the same size; copy its sectors over with
+     `dd ... conv=notrunc`.
+   - The result is `/tank/iso/Win11_x64_English-virtio-noprompt.iso`.
+2. **The answers.**
+   - Fill in the templates `docs/runbook/forge-windows-autounattend.xml`
+     (saved as `autounattend.xml`) and `forge-windows-firstlogon.ps1`
+     (saved as `dpl-firstlogon.ps1`). `@@PASSWORD@@` comes from
+     `~/.config/dpl-ci/dpl-ci-windows.password` and `@@PUBKEY@@` from
+     `~/.ssh/dpl_ci_windows.pub`.
+   - Build them into a small ISO with `genisoimage -J -r`. Delete it after
+     the install: it holds the password.
+3. **The VM, with its boot order set at creation:**
+   - `incus init dpl-ci-windows --empty --vm --storage fast -c limits.cpu=48 -c limits.memory=96GiB -c security.secureboot=true -c boot.autostart=true -c image.os=Windows -d root,size=400GiB -d root,boot.priority=20 < /dev/null`
+   - add `tpm`, the install ISO (`boot.priority=10`) and the answer ISO;
+   - `incus start`.
+
+   Setup takes about 20 minutes, including the first logon and installing
+   OpenSSH. Then `ssh -i ~/.ssh/dpl_ci_windows ci@<vm address>`.
+4. **The toolchain and the runner.**
+   - Copy the pinned installers and `docs/runbook/forge-windows-bootstrap.ps1`
+     to `C:\ci\installers`.
+   - Run the script with `-Url`, `-Token` (a registration token scoped to
+     `hades/devpulselabs`) and `-PasswordFile`.
+   - `-VerifyOnly` audits without changing anything.
 
 ## Historical estate recovery reference
 

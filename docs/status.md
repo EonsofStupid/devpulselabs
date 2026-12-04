@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-03
+updated: 2026-12-04
 active_lane: ai-folder
 dirty: false
 ---
@@ -11,26 +11,27 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-03)
+## Now (2026-12-04)
 
-**Open now: the forge lane, on branch `forge-ci`** ([`plans/forge-ci.md`](plans/forge-ci.md),
-approved by prompt 2026-12-03). The operator asked for it ahead of A2 ("get
-it done").
-- **What it does:** every branch pushed from THE checkout runs the full
-  `cargo green` on Linux on the platinum server, with a warm cache, before
-  the PR merges.
-- **How it is built:**
-  - the private, push-only Forgejo repo `hades/devpulselabs`;
-  - the Incus container `dpl-ci-linux` (32 cores, 64 GiB), with a runner
-    that serves only that repo;
-  - `.githooks/pre-push` forwards each push to the forge;
-  - `cargo xtask forge-status` reads the result.
-- **Proof so far:**
-  - the first run, cold, was green in 9m41s, and a warm run (docs only) in
-    2m14s, against 26–49 minutes on the hosted lanes;
-  - the forge holds no `refs/pull`, and the repo is hidden from anonymous
-    reads.
-- Windows on the `win11` VM is phase 2.
+**Open now: the forge's Windows lane, on branch `forge-windows`**
+([`plans/forge-ci.md`](plans/forge-ci.md) §4.6 and §4.7, approved by prompt
+2026-12-03).
+- **The Windows lane.** The dedicated VM `dpl-ci-windows` (48 vCPU, 96 GiB)
+  runs the Windows lane:
+  - run 7 was green, with Windows cold in 26m01s and Linux in 2m21s;
+  - run 8 was warm, with Windows in 12m16s and Linux in 2m15s, against
+    19–26 minutes for the hosted Windows lane.
+- **The Linux runner** now has 64 cores and 128 GiB.
+- **Awaiting the operator:**
+  - the keep-up timer, which needs root on platinum (runbook, "Forge CI");
+  - deleting two leftover Forgejo tokens, and cancelling the old run 1.
+- **Further jobs** are a backlog: mutation testing, EguiPilotAI drills,
+  nightly builds.
+
+**The forge's Linux lane landed** (#342): every branch pushed from THE
+checkout runs `cargo green` on the platinum server, before the PR merges.
+It took 9m41s cold and about 2m20s warm, against 15–49 minutes on the
+hosted lanes.
 
 **Milestone (a), [`plans/ai-folder.md`](plans/ai-folder.md):**
 - **A1 landed** (#341, `505159e`), green on all three hosted lanes:
@@ -272,7 +273,7 @@ per event in `.ai/ledger/`, and no doubled baseline run.
 | Plan | State |
 |---|---|
 | [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; devtools boundary added 2026-12-03. A1 landed (#341); A2–A5 next. |
-| [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Linux lane built on branch `forge-ci`; Windows is phase 2. |
+| [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Linux lane landed (#342); the Windows lane is on branch `forge-windows`. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
@@ -292,8 +293,7 @@ per event in `.ai/ledger/`, and no doubled baseline run.
 
 ## Next, in order
 
-1. **The forge lane** lands ([its plan](plans/forge-ci.md)); its Windows
-   phase follows once `win11` is confirmed free.
+1. **The forge's Windows lane** lands ([its plan](plans/forge-ci.md)).
 2. **(a)**, by [its plan](plans/ai-folder.md): A2 (the golden patterns and
    the devtools gate, before any more feature code), then A3, A4 and A5.
 3. **(b)**, then **(c)**, then **(d)**.
