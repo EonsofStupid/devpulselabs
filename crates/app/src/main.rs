@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai_backfill;
+mod backend;
 mod chat;
 #[cfg(feature = "eguipilotai-devtools")]
 mod coach_fabric;
@@ -850,6 +851,7 @@ impl Root {
         app.location_watch = dpl_roots::watch_locations(move || repaint.request_repaint())
             .map_err(|error| tracing::warn!(%error, "locations won't be watched"))
             .ok();
+        app.backend = backend::BackendCell::start(ctx);
         #[cfg(feature = "eguipilotai-devtools")]
         let app = {
             let mut app = app;
@@ -1115,6 +1117,8 @@ struct App {
     /// Looks at every location every two seconds while the library is open
     /// (ST5a′), and repaints when one went, came back or moved.
     location_watch: Option<dpl_roots::Watch>,
+    /// The backend's worker and the status bar's Backend cell (BE1).
+    backend: Option<backend::BackendCell>,
     /// The locations' change count the indexer last looked at (ST5b).
     locations_seen: u64,
     /// The last-written ColdLight picks, so a write only happens when the
@@ -1679,6 +1683,7 @@ impl App {
             library_watch: None,
             library_job: None,
             location_watch: None,
+            backend: None,
             locations_seen: 0,
             chrome_choices,
             fabric,
@@ -2381,6 +2386,9 @@ impl eframe::App for App {
         fit_window(ui.ctx());
         self.watch_library(ui.ctx());
         self.library_card(ui.ctx());
+        if let Some(backend) = &mut self.backend {
+            backend.frame(&mut self.shell);
+        }
         self.index_locations(ui.ctx());
         self.shell.ui(ui);
 

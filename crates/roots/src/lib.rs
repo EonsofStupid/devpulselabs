@@ -11,6 +11,7 @@ mod disk;
 mod guard;
 mod handle;
 mod locations;
+pub mod machine;
 mod migrate;
 mod model;
 mod setup;

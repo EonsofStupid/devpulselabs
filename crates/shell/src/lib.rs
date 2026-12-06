@@ -328,6 +328,73 @@ impl Shell {
         self.presets_open = false;
         self.jobs_open = false;
         self.library_open = false;
+        self.backend_open = false;
+    }
+
+    /// The Backend card (plan `backend-postgres` BE1): the backend's state
+    /// in full, and Try again while it is not ready. The card only asks; the
+    /// app's backend worker does the trying.
+    fn backend_popup(&mut self, ui: &mut egui::Ui, status: Rect, just_toggled: bool) {
+        if !self.backend_open {
+            return;
+        }
+        let Some(light) = self.backend.clone() else {
+            self.backend_open = false;
+            return;
+        };
+        let node = |key: &str| PilotId::new("shell.backend").child(&PilotKey::new(key));
+        let tap = cl::Fluid::of(ui.ctx().content_rect()).tap_min();
+        // The cell sits on the status bar's right, so the card opens there.
+        let width = 380.0_f32.min(status.width() - cl::space::S4 * 2.0);
+        let area = egui::Area::new(egui::Id::new("dpl_backend_popup"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(egui::pos2(
+                (status.max.x - width - cl::space::S4).max(status.min.x),
+                status.min.y - cl::space::S3,
+            ))
+            .pivot(egui::Align2::LEFT_BOTTOM);
+        let mut retry = false;
+        let response = area.show(ui.ctx(), |ui| {
+            ui.set_width(width);
+            egui::Frame::new()
+                .fill(cl::surface::OVERLAY)
+                .corner_radius(egui::CornerRadius::same(cl::RADIUS_LG))
+                .inner_margin(egui::Margin::same(cl::space::S3 as i8))
+                .stroke(egui::Stroke::new(1.0, cl::surface::RAISED))
+                .show(ui, |ui| {
+                    let title = format!("Backend — {}", light.state.label());
+                    let heading = ui.label(RichText::new(&title).strong().color(cl::ink::STRONG));
+                    ui.pilot_track(
+                        &heading,
+                        NodeMetadata::new(node("card"), Role::Label, &title)
+                            .value(light.detail.clone()),
+                    );
+                    ui.label(RichText::new(&light.detail).small().color(cl::ink::BASE));
+                    if light.state != BackendState::Ready {
+                        ui.add_space(cl::space::S2);
+                        let button = ui.add_enabled(
+                            light.state != BackendState::Connecting,
+                            egui::Button::new("Try again").min_size(egui::vec2(0.0, tap)),
+                        );
+                        ui.pilot_track(
+                            &button,
+                            NodeMetadata::new(node("retry"), Role::Button, "Try again"),
+                        );
+                        if cl::tip(button, "Connect to the backend again now").clicked() {
+                            retry = true;
+                        }
+                    }
+                })
+        });
+        if retry {
+            self.backend_retry = true;
+        }
+        if !just_toggled && response.response.clicked_elsewhere() {
+            self.backend_open = false;
+        }
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.backend_open = false;
+        }
     }
 
     /// The job board: the missing consumer of the fabric's JobBoard
@@ -847,6 +914,46 @@ pub enum LibraryNotice {
     SecondWindow,
 }
 
+/// The backend's state, for the status bar's Backend cell (plan
+/// `backend-postgres` BE1). Set by the app each frame; the shell only
+/// paints it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BackendLight {
+    pub state: BackendState,
+    /// The whole story: the address and schema, or why it is not ready.
+    pub detail: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BackendState {
+    Ready,
+    Connecting,
+    NotReachable,
+    NotSetUp,
+}
+
+impl BackendState {
+    /// The cell's words: "Backend: ready".
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Ready => "ready",
+            Self::Connecting => "connecting",
+            Self::NotReachable => "not reachable",
+            Self::NotSetUp => "not set up",
+        }
+    }
+
+    /// The dot's tone; `None` paints the screen's own tone.
+    pub fn tone(self) -> Option<Tone> {
+        match self {
+            Self::Ready => Some(Tone::Lime),
+            Self::Connecting => None,
+            Self::NotReachable => Some(Tone::Coral),
+            Self::NotSetUp => Some(Tone::Amber),
+        }
+    }
+}
+
 /// The open library, for the status bar's Library cell (ST3; ruled
 /// 2026-10-31, "A Library cell in the status bar"). Set by the app each
 /// frame; the shell only paints it.
@@ -929,6 +1036,12 @@ pub struct Shell {
     /// The open library for the Library cell (ST3), set by the app each frame.
     library_home: Option<LibraryHome>,
     library_open: bool,
+    /// The backend's state for the Backend cell (BE1), set by the app each
+    /// frame.
+    backend: Option<BackendLight>,
+    backend_open: bool,
+    /// Try again was tapped on the Backend card; the app takes it.
+    backend_retry: bool,
     /// The folder pasted on the Library card.
     library_folder: String,
     /// The app's answer to the card's last Plan request.
@@ -1028,6 +1141,9 @@ impl Shell {
             library_height: 0.0,
             library_home: None,
             library_open: false,
+            backend: None,
+            backend_open: false,
+            backend_retry: false,
             library_folder: String::new(),
             library_plan: None,
             library_request: None,
@@ -1326,12 +1442,19 @@ impl Shell {
                     self.library_plan = None;
                     just_toggled = true;
                 }
+                status::StatusAction::ToggleBackend => {
+                    let open = !self.backend_open;
+                    self.close_status_menus();
+                    self.backend_open = open;
+                    just_toggled = true;
+                }
             }
         }
         self.providers_popup(ui, status_rect, just_toggled);
         self.presets_popup(ui, status_rect, just_toggled);
         self.jobs_popup(ui, status_rect, just_toggled);
         self.library_popup(ui, status_rect, just_toggled);
+        self.backend_popup(ui, status_rect, just_toggled);
         self.provider_summary(ui.ctx());
         let (rail, clicked) = self.rail(ui, &fl);
         if let Some(route) = clicked {
@@ -1412,6 +1535,16 @@ impl Shell {
     /// Where the library lives, for the Library cell (ST3); None hides it.
     pub fn set_library_home(&mut self, home: Option<LibraryHome>) {
         self.library_home = home;
+    }
+
+    /// The backend's state, for the Backend cell (BE1); None hides it.
+    pub fn set_backend(&mut self, light: Option<BackendLight>) {
+        self.backend = light;
+    }
+
+    /// True once, after Try again is tapped on the Backend card.
+    pub fn take_backend_retry(&mut self) -> bool {
+        std::mem::take(&mut self.backend_retry)
     }
 
     /// What the Library card asked for since the last frame.
@@ -1604,6 +1737,7 @@ impl Shell {
                     providers: provider_chip(&self.fabric),
                     bleed: self.bleed,
                     library: self.library_home.as_ref(),
+                    backend: self.backend.as_ref(),
                 };
                 actions = status::grid(ui, &cx, &self.window_accessories);
             });
@@ -2515,6 +2649,48 @@ mod tests {
             cell(&harness).as_deref(),
             Some("1 job done"),
             "the cell counts what is left"
+        );
+    }
+
+    #[test]
+    fn the_backend_cell_opens_its_card_and_try_again_only_asks() {
+        use egui_kittest::kittest::Queryable;
+        let (mut sh, _rx) = shell();
+        sh.set_backend(Some(BackendLight {
+            state: BackendState::NotReachable,
+            detail: "Postgres on 127.0.0.1:57341, database devpulselabs did not answer".into(),
+        }));
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(1280.0, 800.0))
+            .build_ui_state(|ui, sh: &mut Shell| sh.ui(ui), sh);
+        harness.run_steps(3);
+        harness.get_by_label("Open the backend card").click();
+        harness.run_steps(3);
+        assert!(
+            harness.state().backend_open,
+            "tapping the cell opens the card"
+        );
+        harness.get_by_label("Try again").click();
+        harness.run_steps(2);
+        assert!(
+            harness.state_mut().take_backend_retry(),
+            "Try again asks the app"
+        );
+        assert!(!harness.state_mut().take_backend_retry(), "once");
+        harness.state_mut().set_backend(Some(BackendLight {
+            state: BackendState::Ready,
+            detail: "Postgres on 127.0.0.1:57341, database devpulselabs, schema 1".into(),
+        }));
+        harness.run_steps(3);
+        assert!(
+            harness.query_by_label("Try again").is_none(),
+            "a ready backend offers nothing to retry"
+        );
+        harness.state_mut().set_backend(None);
+        harness.run_steps(3);
+        assert!(
+            harness.query_by_label("Open the backend card").is_none(),
+            "no backend reported, no cell"
         );
     }
 

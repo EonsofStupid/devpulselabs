@@ -33,6 +33,7 @@ dpl-ledger.workspace = true
 dpl-shell.workspace = true
 # The one approval primitive: the driver keeps the operator's grants (drive.rs).
 dpl-grant.workspace = true
+dpl-backend.workspace = true
 dpl-viziwiz.workspace = true
 dpl-comp.workspace = true
 dpl-doc.workspace = true

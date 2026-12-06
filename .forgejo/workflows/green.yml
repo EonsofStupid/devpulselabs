@@ -9,8 +9,9 @@ name: green
 # Two lanes, each on its own dedicated runner on the platinum server:
 # - green-linux: the container dpl-ci-linux (docs/runbook/forge-runner-bootstrap.sh);
 # - green-windows: the VM dpl-ci-windows (docs/runbook/forge-windows-bootstrap.ps1).
-# Each runner supplies DPL_FORGE_GIT (Forgejo as the runner reaches it) and
-# CARGO_TARGET_DIR (its warm build cache, outside every checkout); the Windows
+# Each runner supplies DPL_FORGE_GIT (Forgejo as the runner reaches it),
+# CARGO_TARGET_DIR (its warm build cache, outside every checkout) and
+# DPL_TEST_BACKEND (its own Postgres for the backend tests); the Windows
 # runner also supplies LIBCLANG_PATH.
 
 on:

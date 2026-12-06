@@ -159,7 +159,20 @@ Exact provider paths and link ownership still need qualification.
 | # | Reach | Evidence | Status |
 |---|---|---|---|
 | 65 | Read pinned Open Workflow1.0.3 and Arazzo1.1.0 specification/schema files from their official hosts and vendor schemas for offline local mapping tests | `ui-procedure-mapping-spike.md`; R296 adoption assessment | Authorized as necessary grounding for the operator's execute instruction. Source URLs, hashes and licenses retained with vendored schema data. No runtime fetching, new service, host recording, outbound messages or standards submission. |
-| 66 | PostgreSQL 18.7 Windows x64 binaries from the official download host (`get.enterprisedb.com/postgresql/postgresql-18.7-1-windows-x64-binaries.zip`, 389,515,503 bytes, sha256 `ead0bbc27fb678fa24dcf86b738981323042abd073c744103bf7f3aed23f9a33`, PostgreSQL Licence), and pgvector 0.8.7 source (`github.com/pgvector/pgvector`, PostgreSQL Licence) to be built against it. Runs as a subprocess of the app, listening on this computer only | R312; `internal-build.md` §3.6 | **Awaiting the operator's sign-off.** The zip was downloaded on 2026-11-25 to `D:/projects/dptools-deps/artifacts/windows-x86_64/postgres/18.7/`. It has not been unpacked or run. pgvector has not been downloaded. |
+| 66 | PostgreSQL 18.7 Windows x64 binaries from the official download host (`get.enterprisedb.com/postgresql/postgresql-18.7-1-windows-x64-binaries.zip`, 389,515,503 bytes, sha256 `ead0bbc27fb678fa24dcf86b738981323042abd073c744103bf7f3aed23f9a33`, PostgreSQL Licence), and pgvector 0.8.7 source (`github.com/pgvector/pgvector`, PostgreSQL Licence) to be built against it. Runs as a subprocess of the app, listening on this computer only | R312; `internal-build.md` §3.6 | **Signed off 2026-12-06** for the hosted Windows lane's test Postgres, through the backbone plan's approval (round `question-1796594574496-91396`): fetched by its sha256, cached, run on loopback for the job only. The app does not run it until carried mode (BE7). pgvector for Windows is not needed until BE5 and has not been downloaded. |
+
+## The backbone — signed off 2026-12-06
+
+Signed off through the approval card with the backbone plan
+([`backend-postgres.md`](backend-postgres.md) §7, round
+`question-1796594574496-91396`). BE3's Dragonfly image and `redis` crate
+are signed off the same way and get their rows when BE3 brings them in;
+the `uuid` crate gets its row in BE2.
+
+| # | Reach | Evidence | Status |
+|---|---|---|---|
+| 67 | The `pgvector/pgvector:pg18` container image from Docker Hub (Postgres 18.7 with pgvector 0.8.7; PostgreSQL Licence), pinned by its index digest `sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782` (linux/amd64 and linux/arm64) | `backend-postgres.md` §3.1, §3.8 (BE0, BE1) | In use. On this computer it is the `devpulselabs-pg` container, published on `127.0.0.1` only (`cargo xtask backend up`). The hosted Linux lanes run it as a job-only service. Its secret is machine-local, never in the library or git. |
+| 68 | The `postgres` crate 0.19 (rust-postgres, MIT or Apache-2.0) and the 16 packages it brings: `tokio-postgres`, `postgres-protocol`, `postgres-types`, `fallible-iterator`, `hmac`, `md-5`, `stringprep`, `unicode-bidi`, `unicode-normalization`, `unicode-properties`, `whoami`, `wasite`, `wasi`, `cmov`, `ctutils`, `objc2-system-configuration` | `crates/backend/Cargo.toml`; `Cargo.lock` | In use, by `dpl-backend` only (the ceiling in architecture §2). No TLS feature: the backend is reached on this computer only. |
 
 The one-time YAML-to-JSON conversion used the official `nodeca/js-yaml` 4.1.0
 distribution in ignored `target/`; its source and checksum are recorded with the

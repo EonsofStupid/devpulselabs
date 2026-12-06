@@ -26,6 +26,7 @@
 //!   (pass 1) — the one phase that can see authored data nothing consumes.
 
 mod ai;
+mod backend;
 mod baseline;
 mod devtools;
 mod forge;
@@ -157,9 +158,13 @@ fn bundled_lld() -> Result<Option<PathBuf>, String> {
     Ok(Some(linker))
 }
 
-fn run_workspace_tests() -> Result<(), String> {
+fn run_workspace_tests(backend: &str) -> Result<(), String> {
     let mut command = Command::new("cargo");
     command.args(["test", "--workspace"]);
+    // The backend tests make scratch databases on this server (plan
+    // `backend-postgres` §3.8). The address holds a password: it goes to the
+    // child's environment, never to the screen.
+    command.env("DPL_TEST_BACKEND", backend);
     command.env("CARGO_PROFILE_TEST_DEBUG", "0");
     // ST1 removes ambient repo discovery. Tests of default stores/UI need
     // an explicit private library, never an inherited operator location.
@@ -300,7 +305,8 @@ fn green() -> Result<(), String> {
             "warnings",
         ],
     )?;
-    run_workspace_tests()?;
+    let backend = backend::for_tests()?;
+    run_workspace_tests(&backend)?;
 
     let exe = release_exe();
     let before = exe_mtime(&exe);
@@ -1542,6 +1548,7 @@ fn structure_audit() -> Result<(), String> {
         ("dpl-intent", &[]),
         ("dpl-svg", &[]),
         ("dpl-grant", &["serde", "serde_json"]),
+        ("dpl-backend", &["postgres", "serde", "serde_json", "sha2"]),
     ];
     // The egui-free census (architecture.md §1): document/engine/service
     // crates never link egui/eframe directly. Adding UI to one is a
@@ -1558,6 +1565,7 @@ fn structure_audit() -> Result<(), String> {
         "dpl-ledger",
         "dpl-tools-deps",
         "dpl-roots",
+        "dpl-backend",
         "dpl-engine-capture",
         "dpl-engine-media",
         "dpl-engine-steps",
@@ -2660,6 +2668,8 @@ fn main() -> ExitCode {
         // The private forge lane's verdict on a commit
         // (docs/runbook/ci-runners.md, "Forge CI").
         "forge-status" => forge::run(&arguments),
+        // DevPULSE's own backend on this computer (plan `backend-postgres`).
+        "backend" => backend::run(&arguments),
         "fix" => run("fmt", &["fmt", "--all"]).and_then(|()| {
             run(
                 "clippy --fix",
@@ -2673,7 +2683,7 @@ fn main() -> ExitCode {
             )
         }),
         other => Err(format!(
-            "unknown task \"{other}\" — tasks: green, sweep, docs-status, structure, coverage, smoke, lock, stage-tool-deps, stage-roots, move-library, adopt-tool, update-tool-deps, vendor-schema, ai-catalog, dev, baseline, ai, forge-status, fix"
+            "unknown task \"{other}\" — tasks: green, sweep, docs-status, structure, coverage, smoke, lock, stage-tool-deps, stage-roots, move-library, adopt-tool, update-tool-deps, vendor-schema, ai-catalog, dev, baseline, ai, forge-status, backend, fix"
         )),
     };
     match result {

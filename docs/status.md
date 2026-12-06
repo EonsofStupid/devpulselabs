@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-06
-active_lane: ai-drives-the-app
+active_lane: backend-postgres
 dirty: false
 ---
 
@@ -13,39 +13,47 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-06)
 
-**D1 of the AI-drives-the-app plan, on branch `feat/d1-claude-drives`**
-([`plans/ai-drives-the-app.md`](plans/ai-drives-the-app.md)). Claude Code
-(and Cursor) can see and act on the operator's running DevPULSE:
-- **One app-control MCP server,** `dpl-dev-drive` (developer-only):
-  `app_status`, `app_snapshot`, `app_act` and `app_navigate`. It reaches the
-  dev run through its seam and token (`.userdata/seam.json`).
-- **Every action waits on a card inside the app** (`dpl-grant`): Allow
-  once, Allow for this chat, Always allow, or Deny. Reads need no card and
-  pass an open one.
-- **A card no one answers closes itself** when the asker stops waiting
-  (15 minutes). It shows the time left and flashes the window when it
-  opens. Both were found by the live drill and fixed.
-- **Proven live:** the reads, and the card opening for an action. **Owed:**
-  the operator's live allow. Two asks went unanswered and expired on time;
-  the allow and deny paths are proven by tests.
-
-**D0 landed** (#348): the app's one AI home is `.userdata/.ai` (never mixed
-with the repo's `.ai/`); `dpl-grant`, the one approval and scoped-grant
-primitive, with "Approve with my changes"; the seam locked by a token for
-each launch.
-
-**Next: the backbone, re-planned and approved 2026-12-06**
-([`plans/backend-postgres.md`](plans/backend-postgres.md)). Asked
-2026-12-06:
+**BE1 of the backbone, on branch `feat/be1-backend-adapter`**
+([`plans/backend-postgres.md`](plans/backend-postgres.md), re-planned and
+approved through the card 2026-12-06). Asked 2026-12-06:
 - Postgres, not Turso or libSQL, through one backend adapter;
 - chat with saved bots: a provider, instructions, tasks and a taxonomy
   boundary, kept until deleted;
 - Dragonfly for live chats;
 - the chat developing the app through our MCP servers.
 
-BE0 is proven: DevPULSE's own Postgres 18.7 with pgvector 0.8.7 runs in
-Docker Desktop as `devpulselabs-pg`, on `127.0.0.1` only. Its secret is
-machine-local (`%LOCALAPPDATA%\DevPULSEackend\`), never in the library.
+BE1 is the adapter:
+- **`dpl-backend`** is the only crate that knows the engine. It holds the
+  address (`dpl.backend/1`), the numbered migrations, the worker thread and
+  scratch databases.
+- **DevPULSE's own Postgres** (18.7 with pgvector 0.8.7) runs in Docker
+  Desktop as `devpulselabs-pg`, on `127.0.0.1` only. `cargo xtask backend
+  up` makes or starts it, and `status` reads it.
+- **Its address and secret are machine-local,** in
+  `%LOCALAPPDATA%\DevPULSE\backend\` (`dpl_roots::machine`), never in the
+  library.
+- **The status bar has a Backend cell,** "Backend: ready", whose card says
+  why when the backend is not ready and offers Try again. Live on the dev
+  run, a stopped container showed "not reachable" within 5 seconds and
+  recovered by itself 29 seconds after it was started.
+- **`cargo green` runs the backend tests on a real Postgres** and fails
+  without one. The hosted lanes bring their own; the forge runners need
+  theirs (waiting on the operator).
+
+**D1 landed** (#350):
+- Claude Code (and Cursor) can see and act on the running app through
+  `dpl-dev-drive`.
+- Every action waits on the approval card inside the app.
+- A card closes itself when its asker stops waiting.
+
+**Owed:** the operator's live allow on that card. Three asks expired
+unanswered; the allow and deny paths are proven by tests.
+
+**D0 landed** (#348):
+- the app's one AI home is `.userdata/.ai`, never mixed with the repo's
+  `.ai/`;
+- `dpl-grant`, the one approval primitive, with "Approve with my changes";
+- the seam locked by a token for each launch.
 
 **Asked 2026-12-06,** on the test card: a toggle to collect dev stats
 (time, tokens and other measurements), shown visually. It is A4, the
@@ -279,6 +287,10 @@ commit as the audit table.
   default permission mode.
 - **Forgejo:** delete the tokens `devpulselabs-push` and
   `devpulselabs-setup-2026-12-03`, and cancel run 1.
+- **Postgres on the forge runners** (BE1): re-run both runner bootstraps on
+  platinum, as `docs/runbook/ci-runners.md` says. Until then the forge
+  lanes fail the backend tests with "no Postgres for the backend tests".
+  Auto mode refused my run of them.
 
 **Decisions:**
 1. **Whether to record the 2026-12-01 capability message as a
@@ -295,14 +307,14 @@ commit as the audit table.
 | Plan | State |
 |---|---|
 | [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03, 2026-12-04 and 2026-12-06. A1 (#341), A2 (#344) and A3 (#347) landed; A4 (with dev stats) and A5 next. |
-| [AI drives the app](plans/ai-drives-the-app.md) (D0–D4) | Approved 2026-12-06. D0 landed (#348); D1 on its branch; then D2 (the in-app chat), D3 (your AIs in one view), D4 (workflows the AI fills). |
+| [AI drives the app](plans/ai-drives-the-app.md) (D0–D4) | Approved 2026-12-06. D0 (#348) and D1 (#350) landed; then D2 (the in-app chat), D3 (your AIs in one view), D4 (workflows the AI fills). |
 | [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Both lanes landed (#342, #343). Backlog: mutation testing, EguiPilotAI drills, nightly builds. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. Next M3–M5, then M8. |
 | Moments, R314 | Not written. |
-| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Re-planned and approved 2026-12-06: one adapter, bots, Dragonfly. BE0 proven; BE1 next. |
+| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Re-planned and approved 2026-12-06: one adapter, bots, Dragonfly. BE0 proven; BE1 on its branch; BE2 (bots) next. |
 | [Internal build](plans/internal-build.md), R312, R313 | IB1, then code context. No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
@@ -316,9 +328,9 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **D1 lands,** with the operator's live allow when they are at the app.
-2. **BE1:** `dpl-backend`, the adapter, on `devpulselabs-pg`; the gate's
-   `backend` phase on every lane.
+1. **BE1 lands.** The forge runners get their Postgres when the operator
+   runs the two bootstraps (`docs/runbook/ci-runners.md`).
+2. **D1's live allow,** when the operator is at the app (one minute).
 3. **BE2:** bots and the taxonomy in New chat; AI accounts and profiles
    off Turso.
 4. **BE3:** chats on the backend, live through Dragonfly.

@@ -60,6 +60,7 @@ members = [
     "crates/intent",
     "crates/ledger",
     "crates/estate",
+    "crates/backend",
     "crates/viziwiz",
     "crates/fabric",
     "crates/landing",
@@ -150,6 +151,10 @@ x11rb = { version = "0.14", default-features = false, features = ["allow-unsafe-
 toml = "1.1"
 tokio = { version = "1", default-features = false, features = ["sync"] }
 turso = "0.8"
+# The backbone (plan `backend-postgres`, BE1): the one backend adapter's
+# Postgres client, synchronous, run on dpl-backend's own thread. No TLS: the
+# backend is reached on this computer only.
+postgres = "0.19"
 # The agent seam (R1v): localhost HTTP over the fabric — axum is the
 # operator-ratified server; tokio-stream folds broadcast → SSE; tower is
 # dev-only endpoint testing (oneshot, no sockets).
@@ -187,6 +192,7 @@ dpl-chat-context = { path = "crates/chat/context" }
 dpl-chat-extensions = { path = "crates/chat/extensions" }
 dpl-chat-interactions = { path = "crates/chat/interactions" }
 dpl-grant = { path = "crates/grant" }
+dpl-backend = { path = "crates/backend" }
 dpl-chat-renderers = { path = "crates/chat/renderers" }
 dpl-chat-runtime = { path = "crates/chat/runtime" }
 dpl-chat-projects = { path = "crates/chat/projects" }

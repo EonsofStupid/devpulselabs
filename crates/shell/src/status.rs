@@ -36,6 +36,9 @@ pub enum StatusAction {
     /// Toggle the Library card: where the library lives, and Move my
     /// library… (ST3).
     ToggleLibrary,
+    /// Toggle the Backend card: its state, and Try again (plan
+    /// `backend-postgres` BE1).
+    ToggleBackend,
 }
 
 /// Data-only description of an app-owned window accessory.
@@ -76,6 +79,8 @@ pub struct StatusCtx<'a> {
     pub bleed: cl::patterns::BleedRoll,
     /// Where the library lives (ST3). None until one is open.
     pub library: Option<&'a crate::LibraryHome>,
+    /// The backend's state (BE1). None until the app reports one.
+    pub backend: Option<&'a crate::BackendLight>,
 }
 
 /// What the platform can do, ready to paint. Built by the shell from the
@@ -131,6 +136,11 @@ pub static CELLS: &[StatusCell] = &[
         id: "jobs",
         lane: Lane::Right,
         render: jobs,
+    },
+    StatusCell {
+        id: "backend",
+        lane: Lane::Right,
+        render: backend,
     },
     StatusCell {
         id: "providers",
@@ -400,6 +410,29 @@ fn providers(ui: &mut Ui, cx: &StatusCtx) -> Option<StatusAction> {
 
 /// The pilot identity the `platform-sees-providers` scenario asserts on.
 pub const PROVIDERS_PILOT_ID: PilotId = PilotId::new("shell.status.providers");
+
+/// The BACKEND cell (plan `backend-postgres` BE1): a dot in the state's
+/// tone and "Backend: ready". Absent until the app reports a backend.
+fn backend(ui: &mut Ui, cx: &StatusCtx) -> Option<StatusAction> {
+    let light = cx.backend?;
+    cl::tone_dot(ui, light.state.tone().unwrap_or(cx.tone));
+    let text = format!("Backend: {}", light.state.label());
+    let response = cl::tip(
+        ui.add(
+            egui::Label::new(RichText::new(&text).small().color(cl::ink::MUTED))
+                .sense(egui::Sense::click()),
+        ),
+        "Where DevPULSE keeps its lasting records. Tap for the details, or to try again",
+    );
+    ui.pilot_track(
+        &response,
+        NodeMetadata::new(BACKEND_PILOT_ID, Role::Button, "Open the backend card").value(text),
+    );
+    response.clicked().then_some(StatusAction::ToggleBackend)
+}
+
+/// The Backend cell's pilot identity (BE1).
+pub const BACKEND_PILOT_ID: PilotId = PilotId::new("shell.status.backend");
 
 fn build(ui: &mut Ui, cx: &StatusCtx) -> Option<StatusAction> {
     if !cx.build.is_empty() {

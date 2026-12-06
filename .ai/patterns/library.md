@@ -11,6 +11,12 @@ one application ring, `.userdata/`, with the app's AI data in
     pure, with an exact dependency ceiling (architecture §2).
   - `crates/index` (`dpl-index`), `crates/estate` (`dpl-estate`),
     `crates/ledger` (`dpl-ledger`): egui-free storage engines.
+  - `crates/backend` (`dpl-backend`): the one backend adapter
+    (`plans/backend-postgres.md`). It is the only crate that names the
+    engine (Postgres, and Dragonfly for live chats from BE3). A domain
+    declares a port, a trait and its records, in its own pure crate, and
+    `dpl-backend` implements it. Its address and secret are machine-local
+    (`dpl_roots::machine`, then `backend/`).
 - **Projects and sessions:** project awareness is a platform concern,
   consumed by both the shell and chat. Both know which projects are active,
   and each project is its own session.
@@ -65,7 +71,8 @@ state, never the reverse.
 - **The coding AIs' data:** strictly the repo's `.ai/`, never the app's
   `.userdata/.ai/`. The two are never mixed.
 - **Machine-local state:** outside the library, in the platform's state
-  folder.
+  folder, `dpl_roots::machine::state_home()`: `chat/` (project bindings) and
+  `backend/` (the backend's `backend.json` and its secret).
 - **Never in the library:** secrets and credentials.
 - **The approval and scoped-grant boundary.** Any AI operation that
   writes, moves or deletes in the operator's library (D1–D4) consumes the
@@ -113,3 +120,6 @@ closes.
 | Shows in two shapes: `content/<show>/<ep>` and `content/shows/<show>/episodes` | unscheduled |
 | `find_upward` walks up from the exe (ADR-014 law 5) | M8 |
 | The legacy `content/` tree at the checkout; bringing in the library | M8 |
+| AI accounts and provider profiles are Turso files, not backend rows | BE2 |
+| The library index is a Turso file, not backend rows | BE4 |
+| The estate is Fjall, not the backend's `app.state` | BE6 |

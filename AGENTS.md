@@ -185,6 +185,18 @@ The tool depot is staged beside it from
     set `CONTENT_ROOT` to a disposable absolute scratch content folder;
     clear or redirect `ASSETS_ROOT` and `USERDATA_ROOT` as well. No test
     should discover the operator's library implicitly.
+- Backend (`plans/backend-postgres.md`): `cargo xtask backend up` starts
+  DevPULSE's own Postgres (the `devpulselabs-pg` container, made if
+  missing) and writes its address beside its secret in the machine-local
+  state folder; `cargo xtask backend status` says whether it answers and
+  its schema number.
+  - `cargo green` runs the backend tests on a real Postgres: a CI lane's
+    `DPL_TEST_BACKEND`, else this computer's backend. Each test makes its
+    own scratch database. No reachable Postgres fails the gate; the tests
+    never skip. A direct `cargo test` of `dpl-backend` needs
+    `DPL_TEST_BACKEND` (`postgres://user:password@host:port/database`).
+  - A drill that must not touch the operator's records sets
+    `DPL_BACKEND_HOME` to a scratch folder holding its own `backend.json`.
 - The pre-push hook (`.githooks/pre-push`; fresh clones run
   `git config core.hooksPath .githooks` once) runs formatting and clippy
   only (R295). Never bypass it with --no-verify. The full gate, `cargo
