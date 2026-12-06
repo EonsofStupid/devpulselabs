@@ -9492,6 +9492,7 @@ version = "0.1.0"
 dependencies = [
  "dpl-ai-codex",
  "dpl-ai-core",
+ "dpl-chat-interactions",
  "dpl-doc",
  "dpl-roots",
  "dpl-tools-deps",

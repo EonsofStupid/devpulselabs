@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-04
+updated: 2026-12-06
 active_lane: ai-folder
 dirty: false
 ---
@@ -11,39 +11,40 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-04)
+## Now (2026-12-06)
 
-**A2 landed: the devtools gate and the approval card** (#344, `3afc717`;
-[`plans/ai-folder.md`](plans/ai-folder.md), amended by prompt 2026-12-04:
-the card comes before the golden patterns, so the ten pattern approvals run
-through it).
-- **The new devtools phase turned `main`'s Linux lanes red at once**,
-  forge and hosted alike. It found real rot: `chat-native-proof`, a
-  devtools-only proof binary, runs on Windows only, and on Linux its
-  imports and constants were unused. The follow-up fix puts them under the
-  same Windows-only condition as the code that uses them; its Linux check
-  is clean on the forge's runner.
-- **The devtools boundary is gated** (architecture §1, §6). The `structure`
-  phase fails when a developer-only crate is in what the release build
-  links, or when a product crate depends on one; each failure names the
-  chain. Shown failing on two mutations of the real graph. A new `devtools`
-  phase checks the app with its devtools feature on, which closed the old
-  Known broken 16.
-- **The approval card** (`dpl-dev-fold`, the first crate in
-  `crates/devtools/`). When a coding AI needs approval, a separate window
-  shows the question and choices beside an editable example. The operator
-  approves as is, says no, or edits and sends. The AI folds the edits into
-  one version, then the operator approves or edits again. Every round is
-  kept in `.ai/fold/`.
-  - Claude reaches it through MCP (`fold_ask`, `fold_final`); headless Claude
-    lists it as connected. Cursor is wired through `.cursor/mcp.json`, not yet
-    checked.
-  - Claude Code's own permission prompts open the same card (Allow or Deny),
-    through the `PermissionRequest` hook.
-- **The card's first real use** was its live drill: through Claude, the
-  operator ruled that the Workbench's Test Lab ships. So
-  `egui-pilot-ai-lab` stays product code, and A5 does not move it.
-- `cargo green` passed (1,572 tests).
+**A3: the golden patterns and the requirements guard,** on branch
+`feat/a3-golden-patterns` ([`plans/ai-folder.md`](plans/ai-folder.md)).
+- **Ten golden patterns, plus their README** (`.ai/patterns/`). They say,
+  boundary by boundary, where each new kind and instance goes, how it is
+  named, and what each boundary still owes. Every file was approved through
+  the approval card. Seven came back edited and were folded. The
+  operator's decisions in them:
+  - a dependency DAG per boundary;
+  - one shared approval and scoped-grant primitive (default block, then a
+    UI interrupt, then a reversible, scoped grant), which every AI-driven
+    action will consume;
+  - projects as sessions, shared by the shell and chat;
+  - colocated tests;
+  - a zero-exception gate for new domains.
+- **Two `.ai` homes, never mixed** (decided 2026-12-06). The repo's `.ai/`
+  is for developing DevPULSE. The application's own data is one ring,
+  `.userdata/`, with its AI data in `.userdata/.ai/`. This replaces
+  `.usr/.ai` (R303). The operator chose not to record it as a requirement.
+  Moving the existing data is an owed migration pass.
+- **The architecture law follows the patterns:**
+  - the census law is split into kinds (one registry, one census) and
+    instances (data files in one folder, schema-checked);
+  - documents carry `"schema": "dpl.<kind>/<major>"`;
+  - §3 lists the instances still compiled in.
+- **The requirements guard** (`cargo xtask ai hook pre-tool-use`, in both
+  hosts). An edit that adds lines to `docs/requirements.md` needs an
+  approved requirement card carrying them. In headless Claude it refused
+  an unproven edit, and the file stayed unchanged.
+- **A2 landed** (#344) with its Linux fix (#346): the devtools gate, and the
+  approval card, which answers both the coding AIs' questions and Claude's
+  permission prompts. In its live drill, the operator ruled that the
+  Workbench's Test Lab ships.
 
 **The forge landed** (#342 Linux, #343 Windows). Every branch pushed from THE
 checkout runs `cargo green` on the platinum server before the PR merges.
@@ -275,7 +276,7 @@ commit as the audit table.
 **Decisions:**
 1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
-   free id is R317, asked by its own prompt with the exact text.
+   free id is R317, asked by its own card with the exact text.
 2. **Dependabot #340** (16 cargo updates) is open against the
    one-PR-at-a-time rule.
 3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
@@ -286,7 +287,8 @@ commit as the audit table.
 
 | Plan | State |
 |---|---|
-| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03 and 2026-12-04. A1 (#341) and A2 (#344) landed; A3–A5 next. |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03, 2026-12-04 and 2026-12-06. A1 (#341) and A2 (#344) landed; A3 on its branch; A4 and A5 next. |
+| AI drives the app (D1–D4) | Ruled 2026-12-04, after A3. Not written. D1: Claude Code drives the app through the plugin; D2: the in-app chat (Codex first); D3: the subscriptions in one list; D4: pre-mapped workflows the AI fills. Every action goes through the shared approval primitive. Built on the patterns. |
 | [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Both lanes landed (#342, #343). Backlog: mutation testing, EguiPilotAI drills, nightly builds. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
@@ -307,12 +309,14 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **`main` green again** on every lane, after the Linux fix.
-2. **A3**: the ten golden patterns, each approved through the card, then
-   the requirements guard. Then A4 (the ledger view) and A5 (the
-   developer-only crates move into `crates/devtools/`).
-3. **(b)**, then **(c)**, then **(d)**.
-4. **M3–M5**, the components.
+1. **A3 lands.**
+2. **The AI-drives-the-app plan (D1–D4)**, written on the approved patterns
+   and approved before any code. Ruled 2026-12-04: after A3.
+3. **A4** (the ledger view) and **A5** (the developer-only crates move into
+   `crates/devtools/`).
+4. **The `.userdata/.ai` migration pass**, when the operator schedules it.
+5. **(b)**, then **(c)**, then **(d)**.
+6. **M3–M5**, the components.
 
 ## Hazards outside this repo
 

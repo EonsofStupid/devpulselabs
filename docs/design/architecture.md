@@ -186,6 +186,17 @@ the audit, same commit, with the reason.
   wire labels by a daemon test until its own retirement micro-slice —
   S2 plan §4.1 deviation.)
 
+- **Instances still compiled in** (the census law, §4; each removal is its
+  own pass):
+  - the AI catalog, `include_str!` in `dpl-ai-core` (AH2);
+  - the built-in workflows, `workflows()` in `dpl-workflows` (its own plan);
+  - `painter_of`, which picks a painter by component id rather than by body
+    kind (M3–M5);
+  - the tool depot ids, constants in `dpl-tools-deps`, listed again in
+    xtask (unscheduled);
+  - the pinned test lists of live adapters (`"codex"`, `"grok"`) and usage
+    adapters (AH2).
+
 ## 4. The laws every new crate inherits
 
 - **One concern.** The lib.rs doc-header names it in one sentence; if the
@@ -205,12 +216,24 @@ the audit, same commit, with the reason.
   A new exception amends this bullet and the audit table in the SAME
   commit. A developer-only crate lives in `crates/devtools/<tool>` and is
   named `dpl-dev-<tool>`; a `dpl-dev-` crate lives nowhere else.
-- **Census law**: anywhere a LIST of things exists (templates, workflows,
-  stages, coach ids, harness flags), ONE registry function enumerates it
-  and a census test (or the structure audit) fails when reality and the
-  list drift. Nothing else enumerates.
-- **Document law**: persisted JSON carries `v` (schema version); `load`
-  refuses newer; `save` is pretty-LF via tmp → bak-step-aside → rename.
+- **Census law** (code defines kinds, data declares instances;
+  `.ai/patterns/README.md`):
+  - a list of KINDS (painters, provider protocols, stage kinds, cards,
+    hubs, harness flags) has ONE registry function, and a census test (or
+    the structure audit) fails when the code and the list drift. Nothing
+    else enumerates;
+  - a list of INSTANCES (templates, workflows, AIs, roles, rooms, tool
+    entries, app packs) is the set of data files in its one folder, which
+    one test loads against its schema. A compiled-in copy is only a seed.
+    The instances still compiled in are §3's standing exceptions.
+- **Document law**: persisted JSON carries `"schema": "dpl.<kind>/<major>"`;
+  `load` refuses a newer major; `save` is pretty-LF via tmp →
+  bak-step-aside → rename (`dpl_doc::save_json`). Documents that still
+  carry an integer `v` are owed (`.ai/patterns/documents.md`).
+- **Golden patterns**: `.ai/patterns/` says, boundary by boundary, where
+  each new kind and instance goes and how it is named. A new domain built
+  on a pattern ships with zero new exceptions; each pattern lists its
+  existing debt.
 - **Component law** (LS1, R285): every slide template carries a
   `component.json` (`dpl.component/1`, `schemas/component.v1.schema.json`)
   beside its code — its slots, props, variant axes and examples, and the one
@@ -233,7 +256,10 @@ the audit, same commit, with the reason.
 2. `version.workspace` / `edition.workspace`; effective `publish = false`;
    `[lints] workspace = true`.
 3. lib.rs doc-header: the one concern + its dep ceiling in a sentence.
-4. Inline `#[cfg(test)] mod tests` (no separate test crate unless it
+4. Tests colocated with what they verify: an inline `#[cfg(test)] mod
+   tests` for a small module, a colocated `tests.rs` (or `tests/` submodule)
+   for a larger one; a crate-level `tests/` folder only for a real-exe drill
+   or a standards corpus (no separate test crate unless it
    drills a real exe).
 5. If the crate is a document/engine crate: add its ceiling or egui-free
    census entry to the structure audit + §2/§3 here, same commit.

@@ -4,6 +4,7 @@
 //! recorded in the ledgers, and each chat is saved, by code alone.
 
 use super::chat;
+use super::guard::{self, Verdict};
 use super::ledger::{Event, Ledger, Link};
 use serde_json::{json, Value};
 use std::fs;
@@ -59,7 +60,7 @@ impl Hook {
             "session-end" => Ok(Self::SessionEnd),
             "subagent-stop" => Ok(Self::SubagentStop),
             other => Err(format!(
-                "hook: unknown event \"{other}\" (session-start, pre-compact, stop, session-end, subagent-stop)"
+                "hook: unknown event \"{other}\" (session-start, pre-compact, stop, session-end, subagent-stop, pre-tool-use)"
             )),
         }
     }
@@ -124,11 +125,15 @@ pub(super) fn run(root: &Path, args: &[String]) -> Result<(), String> {
     if flag != "--host" {
         return Err(format!("hook: expected --host, found {flag}"));
     }
-    let (hook, host) = (Hook::parse(event)?, Host::parse(host)?);
+    let host = Host::parse(host)?;
     let mut raw = String::new();
     std::io::stdin()
         .read_to_string(&mut raw)
         .map_err(|error| format!("hook: stdin: {error}"))?;
+    if event == "pre-tool-use" {
+        return pre_tool_use(root, host, &raw);
+    }
+    let hook = Hook::parse(event)?;
     let reply = respond(root, hook, host, &Input::parse(&raw)?, &|root: &Path| {
         crate::baseline::verify(root, false)
     })?;
@@ -136,6 +141,88 @@ pub(super) fn run(root: &Path, args: &[String]) -> Result<(), String> {
     match reply.failure {
         Some(failure) => Err(failure),
         None => Ok(()),
+    }
+}
+
+/// The requirements guard (`guard.rs`): no decision, ask, or refuse with
+/// exit code 2, in each host's shape. A decision is recorded in the ledger.
+fn pre_tool_use(root: &Path, host: Host, raw: &str) -> Result<(), String> {
+    let value: Value =
+        serde_json::from_str(raw).map_err(|error| format!("hook: stdin is not JSON: {error}"))?;
+    let mut rounds = guard::load_rounds(root);
+    let mut requirements =
+        fs::read_to_string(root.join("docs/requirements.md")).unwrap_or_default();
+    if let Ok(entries) = fs::read_dir(root.join("docs/requirements")) {
+        for entry in entries.flatten() {
+            requirements.push_str(&fs::read_to_string(entry.path()).unwrap_or_default());
+        }
+    }
+    // A round whose lines are all in the requirements now is spent.
+    let spent = guard::mark_spent(&mut rounds, &requirements);
+    for (path, round) in rounds.iter().filter(|(_, round)| spent.contains(&round.id)) {
+        let (Some(dir), Some(file)) = (path.parent(), path.file_name().and_then(|f| f.to_str()))
+        else {
+            continue;
+        };
+        dpl_doc::save_json(dir, file, round).map_err(|error| format!("guard: {error}"))?;
+    }
+    let current = |path: &str| {
+        let path = Path::new(path);
+        let path = if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            root.join(path)
+        };
+        fs::read_to_string(path).unwrap_or_default()
+    };
+    let verdict = guard::decide(&value, &rounds, &current);
+    let session = ["session_id", "conversation_id"]
+        .iter()
+        .find_map(|key| value.get(key).and_then(Value::as_str))
+        .unwrap_or_default();
+    let record = |detail: String| -> Result<(), String> {
+        let ledger = Ledger::open(root)?;
+        let (group, milestone) = ledger.current();
+        let mut event = Event::new(host.id(), session, &group, "requirements.guard");
+        event.milestone = milestone;
+        event.detail = detail;
+        ledger.append(&event)
+    };
+    match verdict {
+        Verdict::Pass => {
+            if host == Host::Cursor {
+                print!("{{}}");
+            }
+            Ok(())
+        }
+        Verdict::Proven { round } => {
+            record(format!("proven round={round}"))?;
+            match host {
+                Host::Claude => print!(
+                    "{}",
+                    json!({"hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "ask",
+                        "permissionDecisionReason": format!(
+                            "Proven by the approved requirement round {round}; the operator confirms."
+                        ),
+                    }})
+                ),
+                Host::Cursor => print!("{{}}"),
+            }
+            Ok(())
+        }
+        Verdict::Refused(reason) => {
+            record(format!("refused: {reason}"))?;
+            match host {
+                Host::Claude => eprintln!("{reason}"),
+                Host::Cursor => print!(
+                    "{}",
+                    json!({"permission": "deny", "user_message": reason, "agent_message": reason})
+                ),
+            }
+            std::process::exit(2)
+        }
     }
 }
 

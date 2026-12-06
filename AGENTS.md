@@ -157,6 +157,9 @@ The tool depot is staged beside it from
   ceilings, named exceptions, new-crate checklist) is enforced by the
   `structure` phase of `cargo green` — amend the doc AND the audit table
   in `crates/xtask/src/main.rs` in the SAME commit.
+- **Where every new thing goes**: `.ai/patterns/`, the golden patterns,
+  one per boundary (code defines kinds, data declares instances). A new
+  domain built on a pattern ships with zero new exceptions.
 - **Developer-only code never ships**: it lives in `crates/devtools/<tool>`
   as `dpl-dev-<tool>` (architecture §1, devtools). No product crate depends
   on it, except the app through its optional devtools feature, and the
@@ -211,7 +214,9 @@ The tool depot is staged beside it from
   `target\release\eguipilotai.exe doctor | inspect devpulse-windows pixvix`.
   Kill any orphaned `devpulselabs` process after CLI runs.
 - The coding AIs: `cargo xtask ai hook|emit|sync` runs their hooks, writes
-  their ledgers and generates Cursor's pointers (`.ai/README.md`).
+  their ledgers and generates Cursor's pointers (`.ai/README.md`). Its
+  `pre-tool-use` hook is the requirements guard: an edit adding lines to
+  `docs/requirements.md` needs an approved requirement card carrying them.
 - The approval card: when a coding AI needs the operator's approval, it asks
   through `fold_ask` and `fold_final` (MCP server `fold`), and Claude Code's
   permission prompts open the same card. One round's card by hand:
