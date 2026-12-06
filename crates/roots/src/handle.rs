@@ -253,8 +253,8 @@ impl Roots {
             disk::no_symlinks(dir)?;
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        // `.aidata` was reserved and never written to; `.usr/.ai` replaced
-        // it. Removing a folder only succeeds when it is empty.
+        // `.aidata` was reserved and never written to; the AI home is now
+        // `.userdata/.ai`. Removing a folder only succeeds when it is empty.
         if let Some(home) = layout.ai.parent().and_then(Path::parent) {
             let _ = std::fs::remove_dir(home.join(".aidata"));
         }
@@ -346,11 +346,12 @@ impl DrillRoots {
             }
         }
         let library = self.content.parent().unwrap_or(&self.content).to_path_buf();
+        let userdata = self.userdata.unwrap_or_else(|| library.join(".userdata"));
         Ok(Layout {
             content: self.content,
             assets: self.assets.unwrap_or_else(|| library.join("assets")),
-            userdata: self.userdata.unwrap_or_else(|| library.join(".userdata")),
-            ai: library.join(".usr").join(".ai"),
+            ai: userdata.join(".ai"),
+            userdata,
             cache: library.join("common/cache"),
             temp: library.join("common/temp"),
             library,

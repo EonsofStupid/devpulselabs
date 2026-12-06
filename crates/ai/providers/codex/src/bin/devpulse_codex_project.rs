@@ -13,7 +13,7 @@ const HELP: &str = "Open Codex for a registered DevPULSE project\n\nUsage: devpu
 #[derive(Debug)]
 struct Options {
     registry: PathBuf,
-    /// The library's per-project chat folder (`.usr/.ai/projects`).
+    /// The library's per-project chat folder (`.userdata/.ai/projects`).
     store: PathBuf,
     project: ProjectId,
     generation: ProfileGeneration,

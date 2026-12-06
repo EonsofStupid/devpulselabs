@@ -19,7 +19,7 @@ pub(super) struct State {
     pub(super) pending_chat_close: Option<ViewportGeneration>,
     pub(super) pending_root_close: bool,
     base: Result<PathBuf, String>,
-    /// The library's per-project chat folder: `.usr/.ai/projects` (R303).
+    /// The library's per-project chat folder: `.userdata/.ai/projects`.
     store: Result<PathBuf, String>,
     registry: Option<Registry>,
     active: Option<Project>,
