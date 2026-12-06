@@ -13,6 +13,8 @@ mod chat;
 mod coach_fabric;
 #[cfg(feature = "eguipilotai-devtools")]
 mod coach_signals;
+#[cfg(feature = "eguipilotai-devtools")]
+mod drive;
 mod storage_startup;
 #[cfg(test)]
 mod test_isolation;
@@ -726,7 +728,11 @@ fn main() -> eframe::Result {
                 seam_port,
                 ledger,
                 ai_backfill: ai_backfill_on,
+                #[cfg(feature = "eguipilotai-devtools")]
+                drive_calls: None,
             };
+            #[cfg(feature = "eguipilotai-devtools")]
+            let (pilot, drive) = pilot_runtime(cc);
             let mut root = Root {
                 stage: match (library, moving) {
                     (Ok(()), Some(to)) => {
@@ -740,7 +746,9 @@ fn main() -> eframe::Result {
                 },
                 boot: Some(boot),
                 #[cfg(feature = "eguipilotai-devtools")]
-                pilot: pilot_runtime(cc),
+                pilot,
+                #[cfg(feature = "eguipilotai-devtools")]
+                drive,
             };
             if matches!(root.stage, Stage::Opening) {
                 root.open(&cc.egui_ctx);
@@ -814,6 +822,9 @@ struct Root {
     boot: Option<Boot>,
     #[cfg(feature = "eguipilotai-devtools")]
     pilot: Option<PilotRuntime>,
+    /// The app's driver: AIs act through the seam, each action approved.
+    #[cfg(feature = "eguipilotai-devtools")]
+    drive: Option<drive::Drive>,
 }
 
 enum Stage {
@@ -828,6 +839,11 @@ impl Root {
     fn open(&mut self, ctx: &egui::Context) {
         let Some(boot) = self.boot.take() else {
             return;
+        };
+        #[cfg(feature = "eguipilotai-devtools")]
+        let boot = Boot {
+            drive_calls: self.drive.as_ref().map(drive::Drive::calls),
+            ..boot
         };
         let mut app = App::new(boot);
         let repaint = ctx.clone();
@@ -855,6 +871,11 @@ impl eframe::App for Root {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        // The driver's approval card sits above whichever stage is showing.
+        #[cfg(feature = "eguipilotai-devtools")]
+        if let Some(drive) = &mut self.drive {
+            drive.frame(ui.ctx());
+        }
         let opened = match &mut self.stage {
             Stage::App(app) => {
                 eframe::App::ui(app.as_mut(), ui, frame);
@@ -888,27 +909,55 @@ impl eframe::App for Root {
 
 #[cfg(feature = "eguipilotai-devtools")]
 type PilotRuntime = std::sync::Arc<
-    std::sync::Mutex<egui_pilot_ai_runtime::RuntimeGuard<egui_pilot_ai_transport::StdioTransport>>,
+    std::sync::Mutex<egui_pilot_ai_runtime::RuntimeGuard<egui_pilot_ai_transport::HostTransport>>,
 >;
 
 /// The private devtools runtime, attached to the one window at creation.
 /// `App::adopt_pilot` wires the app's half once a library is open.
+///
+/// A runner's private launch speaks stdio. Otherwise the runtime takes its
+/// commands from the app's own driver, which the agent seam feeds (plan
+/// `ai-drives-the-app` D1), each action approved before it runs.
 #[cfg(feature = "eguipilotai-devtools")]
-fn pilot_runtime(cc: &eframe::CreationContext<'_>) -> Option<PilotRuntime> {
+fn pilot_runtime(cc: &eframe::CreationContext<'_>) -> (Option<PilotRuntime>, Option<drive::Drive>) {
     if std::env::var_os("EGUIPILOTAI_STDIO").as_deref() != Some(std::ffi::OsStr::new("1")) {
-        return None;
+        let config = egui_pilot_ai_runtime::RuntimeConfig::new(
+            env!("DPL_BUILD"),
+            std::env::temp_dir().join("devpulse-drive"),
+        );
+        let (client, transport) = egui_pilot_ai_transport::channel_pair(64);
+        let drive = drive::Drive::new(
+            &cc.egui_ctx,
+            client,
+            config.session.clone(),
+            config.session_nonce.clone(),
+            env!("DPL_BUILD"),
+        );
+        let guard = egui_pilot_ai_runtime::RuntimeGuard::attach(
+            &cc.egui_ctx,
+            egui_pilot_ai_transport::HostTransport::Channel(transport),
+            config,
+        );
+        guard.pilot().set_coach_palette(App::coach_palette());
+        tracing::info!(
+            "the app's driver is attached: AIs act through the seam, each action approved"
+        );
+        return (
+            Some(std::sync::Arc::new(std::sync::Mutex::new(guard))),
+            Some(drive),
+        );
     }
     let Some(session) = std::env::var("EGUIPILOTAI_SESSION").ok() else {
         tracing::error!("EGUIPILOTAI_SESSION is required for private test launch");
-        return None;
+        return (None, None);
     };
     let Some(session_nonce) = std::env::var("EGUIPILOTAI_NONCE").ok() else {
         tracing::error!("EGUIPILOTAI_NONCE is required for private test launch");
-        return None;
+        return (None, None);
     };
     let Some(artifact_root) = std::env::var_os("EGUIPILOTAI_ARTIFACT_ROOT") else {
         tracing::error!("EGUIPILOTAI_ARTIFACT_ROOT is required for private test launch");
-        return None;
+        return (None, None);
     };
     let mut config = egui_pilot_ai_runtime::RuntimeConfig::new(
         env!("DPL_BUILD"),
@@ -934,12 +983,17 @@ fn pilot_runtime(cc: &eframe::CreationContext<'_>) -> Option<PilotRuntime> {
     });
     let guard = egui_pilot_ai_runtime::RuntimeGuard::attach(
         &cc.egui_ctx,
-        egui_pilot_ai_transport::StdioTransport::stdio(64),
+        egui_pilot_ai_transport::HostTransport::Stdio(
+            egui_pilot_ai_transport::StdioTransport::stdio(64),
+        ),
         config,
     );
     guard.pilot().set_coach_palette(App::coach_palette());
     tracing::info!("EguiPilotAI private devtools runtime attached");
-    Some(std::sync::Arc::new(std::sync::Mutex::new(guard)))
+    (
+        Some(std::sync::Arc::new(std::sync::Mutex::new(guard))),
+        None,
+    )
 }
 
 /// Shared window geometry and adapter policy for startup and the main app.
@@ -1033,6 +1087,9 @@ struct Boot {
     ledger: bool,
     /// The piggyback pass — recover cost from sessions already on disk.
     ai_backfill: bool,
+    /// Where the seam hands the app's driver its calls (`POST /pilot`).
+    #[cfg(feature = "eguipilotai-devtools")]
+    drive_calls: Option<std::sync::mpsc::Sender<dpl_seam::PilotCall>>,
 }
 
 struct App {
@@ -1151,7 +1208,13 @@ impl App {
             seam_port,
             ledger: ledger_on,
             ai_backfill: ai_backfill_on,
+            #[cfg(feature = "eguipilotai-devtools")]
+            drive_calls,
         } = boot;
+        // Only the devtools build has a driver; the seam's `/pilot` answers
+        // "not in this build" without one.
+        #[cfg(not(feature = "eguipilotai-devtools"))]
+        let drive_calls: Option<std::sync::mpsc::Sender<dpl_seam::PilotCall>> = None;
         let mut workbench = dpl_hub_workbench::WorkbenchHub::default();
         if let Some(id) = focus {
             workbench.set_focus(id);
@@ -1524,26 +1587,27 @@ impl App {
         // Spawn the seam AFTER the boot navigate so we can seed last_route
         // (broadcast subscribers miss events published before they subscribe).
         if let Some(port) = seam_port {
-            dpl_seam::spawn(
-                fabric.clone(),
-                seam_registry,
-                dpl_roots::content_root(),
-                estate.clone(),
+            dpl_seam::spawn(dpl_seam::SeamBoot {
+                fabric: fabric.clone(),
+                registry: seam_registry,
+                root: dpl_roots::content_root(),
+                estate: estate.clone(),
                 // A HARNESS route is never the operator's landing route.
                 // `--route` exists so a surface can prove itself; seeding it
                 // here persisted it to the estate, so the next plain
                 // double-click opened wherever the last drill happened to
                 // stop. Proof runs must not mutate operator state — the same
                 // law that keeps proof-shot runs off the content index.
-                if harness_route {
+                seed: if harness_route {
                     None
                 } else {
                     Some(shell.route())
                 },
                 port,
                 // Where a client reads this launch's port and token.
-                dpl_roots::userdata_root().join("seam.json"),
-            );
+                token_file: dpl_roots::userdata_root().join("seam.json"),
+                pilot: drive_calls,
+            });
         }
         // `--open-rail <hub>` — the accordion pinned open (L1a proofs).
         // The CLI string is leaked once, like the boot route's.

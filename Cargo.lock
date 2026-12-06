@@ -1812,6 +1812,7 @@ dependencies = [
  "dpl-engine-steps",
  "dpl-estate",
  "dpl-fabric",
+ "dpl-grant",
  "dpl-guide",
  "dpl-hub",
  "dpl-hub-coach",
@@ -2311,6 +2312,15 @@ dependencies = [
  "egui",
  "x11rb 0.14.0",
  "zbus",
+]
+
+[[package]]
+name = "dpl-dev-drive"
+version = "0.1.0"
+dependencies = [
+ "egui-pilot-ai-protocol",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

@@ -332,6 +332,165 @@ mod stdio {
 #[cfg(not(target_arch = "wasm32"))]
 pub use stdio::StdioTransport;
 
+/// Runtime half of an in-process transport whose client lives on another
+/// thread: the app's own agent seam drives the app through it (plan
+/// `ai-drives-the-app` D1). Bounded both ways, nonblocking on the runtime
+/// side, and `Send`, unlike the single-threaded [`InMemoryTransport`].
+#[cfg(not(target_arch = "wasm32"))]
+pub struct ChannelTransport {
+    inbound: std::sync::mpsc::Receiver<CommandEnvelope>,
+    outbound: std::sync::mpsc::SyncSender<ServerMessage>,
+    closed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    capacity: usize,
+}
+
+/// Client half of [`ChannelTransport`], for the thread that sends commands.
+#[cfg(not(target_arch = "wasm32"))]
+pub struct ChannelClient {
+    outbound: std::sync::mpsc::SyncSender<CommandEnvelope>,
+    inbound: std::sync::mpsc::Receiver<ServerMessage>,
+    closed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    capacity: usize,
+}
+
+/// A bounded in-process pair: the client sends commands, the runtime answers.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn channel_pair(capacity: usize) -> (ChannelClient, ChannelTransport) {
+    let capacity = capacity.max(1);
+    let (to_runtime, from_client) = std::sync::mpsc::sync_channel(capacity);
+    let (to_client, from_runtime) = std::sync::mpsc::sync_channel(capacity);
+    let closed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    (
+        ChannelClient {
+            outbound: to_runtime,
+            inbound: from_runtime,
+            closed: std::sync::Arc::clone(&closed),
+            capacity,
+        },
+        ChannelTransport {
+            inbound: from_client,
+            outbound: to_client,
+            closed,
+            capacity,
+        },
+    )
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn send_bounded<T>(
+    sender: &std::sync::mpsc::SyncSender<T>,
+    value: T,
+    capacity: usize,
+) -> Result<(), TransportError> {
+    use std::sync::mpsc::TrySendError;
+    sender.try_send(value).map_err(|error| match error {
+        TrySendError::Full(_) => TransportError::Backpressure { capacity },
+        TrySendError::Disconnected(_) => TransportError::Closed,
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn receive_now<T>(
+    receiver: &std::sync::mpsc::Receiver<T>,
+    closed: bool,
+) -> Result<Option<T>, TransportError> {
+    use std::sync::mpsc::TryRecvError;
+    match receiver.try_recv() {
+        Ok(value) => Ok(Some(value)),
+        Err(TryRecvError::Empty) if closed => Err(TransportError::Closed),
+        Err(TryRecvError::Empty) => Ok(None),
+        Err(TryRecvError::Disconnected) => Err(TransportError::Closed),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl ChannelClient {
+    pub fn try_send(&self, envelope: CommandEnvelope) -> Result<(), TransportError> {
+        if self.closed.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(TransportError::Closed);
+        }
+        send_bounded(&self.outbound, envelope, self.capacity)
+    }
+
+    pub fn try_receive(&self) -> Result<Option<ServerMessage>, TransportError> {
+        receive_now(
+            &self.inbound,
+            self.closed.load(std::sync::atomic::Ordering::Acquire),
+        )
+    }
+
+    pub fn close(&self) {
+        self.closed
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Transport for ChannelTransport {
+    fn try_receive(&mut self) -> Result<Option<CommandEnvelope>, TransportError> {
+        receive_now(
+            &self.inbound,
+            self.closed.load(std::sync::atomic::Ordering::Acquire),
+        )
+    }
+
+    fn try_send(&mut self, message: ServerMessage) -> Result<(), TransportError> {
+        if self.closed.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(TransportError::Closed);
+        }
+        send_bounded(&self.outbound, message, self.capacity)
+    }
+
+    fn close(&mut self) -> Result<(), TransportError> {
+        self.closed
+            .store(true, std::sync::atomic::Ordering::Release);
+        Ok(())
+    }
+
+    fn is_closed(&self) -> bool {
+        self.closed.load(std::sync::atomic::Ordering::Acquire)
+    }
+}
+
+/// The transports a host attaches its one runtime to: stdio when a runner
+/// launched it, the in-process channel when its own seam drives it.
+#[cfg(not(target_arch = "wasm32"))]
+pub enum HostTransport {
+    Stdio(StdioTransport),
+    Channel(ChannelTransport),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Transport for HostTransport {
+    fn try_receive(&mut self) -> Result<Option<CommandEnvelope>, TransportError> {
+        match self {
+            Self::Stdio(transport) => transport.try_receive(),
+            Self::Channel(transport) => transport.try_receive(),
+        }
+    }
+
+    fn try_send(&mut self, message: ServerMessage) -> Result<(), TransportError> {
+        match self {
+            Self::Stdio(transport) => transport.try_send(message),
+            Self::Channel(transport) => transport.try_send(message),
+        }
+    }
+
+    fn close(&mut self) -> Result<(), TransportError> {
+        match self {
+            Self::Stdio(transport) => transport.close(),
+            Self::Channel(transport) => transport.close(),
+        }
+    }
+
+    fn is_closed(&self) -> bool {
+        match self {
+            Self::Stdio(transport) => transport.is_closed(),
+            Self::Channel(transport) => transport.is_closed(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,6 +503,34 @@ mod tests {
     use std::sync::{Arc, Mutex};
     #[cfg(not(target_arch = "wasm32"))]
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_channel_pair_crosses_threads_bounded_and_closes_cleanly() {
+        let (client, mut transport) = channel_pair(1);
+        let envelope = |id: &str| CommandEnvelope {
+            request_id: RequestId::new(id),
+            session: SessionId::new("s"),
+            command: ClientCommand::Status,
+        };
+        let sender = std::thread::spawn(move || {
+            client.try_send(envelope("r1")).expect("first fits");
+            assert_eq!(
+                client.try_send(envelope("r2")),
+                Err(TransportError::Backpressure { capacity: 1 })
+            );
+            client
+        });
+        let client = sender.join().expect("sender thread");
+        assert_eq!(
+            transport.try_receive().expect("open").map(|e| e.request_id),
+            Some(RequestId::new("r1"))
+        );
+        assert_eq!(transport.try_receive().expect("open"), None);
+        client.close();
+        assert!(transport.is_closed());
+        assert_eq!(transport.try_receive(), Err(TransportError::Closed));
+        assert_eq!(client.try_send(envelope("r3")), Err(TransportError::Closed));
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[derive(Clone, Default)]

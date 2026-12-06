@@ -474,6 +474,57 @@ pub struct SeamState {
     renders: Mutex<HashMap<String, dpl_fabric::JobId>>,
     /// This launch's token; every request carries it.
     token: String,
+    /// Where `POST /pilot` hands an AI's drive request to the app's UI
+    /// thread. Absent unless the app attached a driver (the devtools build).
+    pilot: Mutex<Option<std::sync::mpsc::Sender<PilotCall>>>,
+}
+
+/// One drive request from an AI (plan `ai-drives-the-app` D1): the body as
+/// sent, and where the app's answer goes. The app decides, through the
+/// approval primitive, before anything acts.
+pub struct PilotCall {
+    pub body: Value,
+    pub reply: std::sync::mpsc::Sender<Value>,
+}
+
+/// How long a drive request may wait: the operator decides on a card first.
+const PILOT_WAIT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+impl SeamState {
+    /// Attaches the app's driver: `POST /pilot` answers from now on.
+    pub fn attach_pilot(&self, sender: std::sync::mpsc::Sender<PilotCall>) {
+        *self.pilot.lock().expect("seam pilot") = Some(sender);
+    }
+}
+
+/// `POST /pilot`: an AI's request to see or act on the app, answered by the
+/// app's UI thread. The wait runs off the async workers.
+async fn post_pilot(State(s): State<Shared>, Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
+    let sender = s.pilot.lock().expect("seam pilot").clone();
+    let Some(sender) = sender else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"error": "driving the app is not in this build"})),
+        );
+    };
+    let (reply, answer) = std::sync::mpsc::channel();
+    if sender.send(PilotCall { body, reply }).is_err() {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"error": "the app is not listening"})),
+        );
+    }
+    match tokio::task::spawn_blocking(move || answer.recv_timeout(PILOT_WAIT)).await {
+        Ok(Ok(value)) => (StatusCode::OK, Json(value)),
+        Ok(Err(_)) => (
+            StatusCode::GATEWAY_TIMEOUT,
+            Json(json!({"error": "the app did not answer in time"})),
+        ),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error": error.to_string()})),
+        ),
+    }
 }
 
 /// A token for one launch: 256 bits from four OS-seeded hashers, the
@@ -584,6 +635,7 @@ pub fn router(state: Shared) -> Router {
         .route("/comps", get(get_comps))
         .route("/comp", get(get_comp).post(post_comp))
         .route("/render", get(get_render))
+        .route("/pilot", post(post_pilot))
         .route_layer(middleware::from_fn_with_state(Arc::clone(&state), guard))
         .with_state(state)
 }
@@ -641,6 +693,7 @@ fn seam_state_with_token(
         estate,
         renders: Mutex::new(HashMap::new()),
         token,
+        pilot: Mutex::new(None),
     })
 }
 
@@ -1073,17 +1126,35 @@ async fn bind(port: u16) -> std::io::Result<tokio::net::TcpListener> {
     }
 }
 
+/// What the seam boots with.
+pub struct SeamBoot {
+    pub fabric: Fabric,
+    pub registry: Registry,
+    /// The content root every rel dir is jailed inside.
+    pub root: PathBuf,
+    pub estate: Option<Arc<Estate>>,
+    /// The shell's route at spawn, when it is the operator's own.
+    pub seed: Option<Route>,
+    pub port: u16,
+    /// Where a client reads this launch's port and token.
+    pub token_file: PathBuf,
+    /// The app's driver, in the devtools build only (`POST /pilot`).
+    pub pilot: Option<std::sync::mpsc::Sender<PilotCall>>,
+}
+
 /// Boot the seam on its own named thread + runtime. A failed bind logs and
 /// ends the thread — the app never dies for a busy port.
-pub fn spawn(
-    fabric: Fabric,
-    registry: Registry,
-    root: PathBuf,
-    estate: Option<Arc<Estate>>,
-    seed: Option<Route>,
-    port: u16,
-    token_file: PathBuf,
-) -> std::thread::JoinHandle<()> {
+pub fn spawn(boot: SeamBoot) -> std::thread::JoinHandle<()> {
+    let SeamBoot {
+        fabric,
+        registry,
+        root,
+        estate,
+        seed,
+        port,
+        token_file,
+        pilot,
+    } = boot;
     std::thread::Builder::new()
         .name("dpl-seam".into())
         .spawn(move || {
@@ -1094,6 +1165,9 @@ pub fn spawn(
                 .expect("seam runtime");
             rt.block_on(async move {
                 let state = seam_state(fabric, registry, root, estate, seed);
+                if let Some(sender) = pilot {
+                    state.attach_pilot(sender);
+                }
                 // Fold arrivals into last_route so GET /state answers
                 // "where is the operator" without asking the UI thread.
                 let fold = Arc::clone(&state);
@@ -1621,6 +1695,36 @@ mod tests {
             let resp = router(state).oneshot(request).await.expect("response");
             assert_eq!(resp.status(), status);
         }
+    }
+
+    #[tokio::test]
+    async fn the_pilot_route_answers_only_with_a_driver_attached() {
+        let pilot = || {
+            authed()
+                .method("POST")
+                .uri("/pilot")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"command": {"type": "status"}}).to_string(),
+                ))
+                .expect("request")
+        };
+        let (_, state) = test_state();
+        let resp = router(state).oneshot(pilot()).await.expect("response");
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND, "not in this build");
+
+        let (_, state) = test_state();
+        let (sender, calls) = std::sync::mpsc::channel::<PilotCall>();
+        state.attach_pilot(sender);
+        let app = std::thread::spawn(move || {
+            let call = calls.recv().expect("a call");
+            assert_eq!(call.body["command"]["type"], "status");
+            call.reply.send(json!({"answered": true})).expect("reply");
+        });
+        let resp = router(state).oneshot(pilot()).await.expect("response");
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(body_json(resp).await["answered"], true);
+        app.join().expect("app thread");
     }
 
     #[test]
