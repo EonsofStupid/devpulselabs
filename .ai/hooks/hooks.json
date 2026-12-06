@@ -54,6 +54,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cargo -q xtask ai hook pre-tool-use --host claude",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }

@@ -3,6 +3,7 @@
 //! deterministic code: no AI is called, so none of it costs a token.
 
 mod chat;
+mod guard;
 mod hook;
 mod ledger;
 pub(crate) mod sync;
@@ -11,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const USAGE: &str = "usage:
-  cargo xtask ai hook <session-start|pre-compact|stop|session-end|subagent-stop> --host <claude|cursor>
+  cargo xtask ai hook <session-start|pre-compact|stop|session-end|subagent-stop|pre-tool-use> --host <claude|cursor>
   cargo xtask ai emit <group> <event> <milestone> [detail…] [--host <h>] [--session <id>] [--actor <a>] [--to <a>]
   cargo xtask ai sync [--check]";
 

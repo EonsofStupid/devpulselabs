@@ -2,7 +2,8 @@
 
 This folder is the setup of the AIs that write this codebase (Claude Code
 and Cursor). It is **not** the app's own AI data, which lives in each
-library's `.usr/.ai/`. The two never share files.
+account's `.userdata/.ai/` (today still `.usr/.ai/`, until its migration
+pass). The two are never mixed.
 
 Everything the coding AIs follow lives here once: the skills, the agents,
 the hooks and the ledgers. The operating contract is `AGENTS.md` at the
@@ -66,6 +67,7 @@ Every hook is one deterministic command, `cargo xtask ai hook <event>
 | session end | saves the chat and records the end |
 | subagent stop | records the AI-to-AI handoff: which agent answered, with both transcripts |
 | stop (Cursor) | asks once for the journal while `docs/status.md` is `dirty: true` |
+| pre-tool-use | the requirements guard: an edit adding lines to `docs/requirements.md` needs an approved requirement card carrying them (`crates/xtask/src/ai/guard.rs`) |
 
 A saved chat is `chat/<host>/<yyyy-mm-dd>-<first words>-<id8>.jsonl`: a
 copy of the host's transcript, named from the first six words of the first

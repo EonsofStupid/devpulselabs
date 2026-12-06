@@ -51,8 +51,9 @@ Five milestones, one PR each, merged on the local gate (R296, R304):
   move into `crates/devtools/` (§4.0). Nothing changes behaviour.
 
 `.ai/` at the repo root is the coding AIs' setup for this codebase. It is
-not the app's own AI data, which lives in each library's `.usr/.ai/` (R311
-M7). The two never share files.
+not the app's own AI data, which lives in each account's `.userdata/.ai/`
+(the operator's ruling of 2026-12-06; still `.usr/.ai/` from R311 M7 until
+its migration pass). The two are never mixed.
 
 ## 1. Context
 
@@ -97,7 +98,7 @@ the operator can produce.
   where the seam gets its request check.
 - **Splitting `requirements.md`.** That is (c). The guard covers the file and
   the folder that (c) will make.
-- **The app's own chat and its library data** (`.usr/.ai/`), and the
+- **The app's own chat and its library data** (`.userdata/.ai/`), and the
   EguiPilotAI agent installer, which writes into the user's home folders.
 - **Pruning old plans and journals** (Known broken 21).
 
@@ -469,14 +470,19 @@ directly rather than through `xtask`, because `xtask` stays egui-free.
 (Claude) and in `.cursor/hooks.json` (Cursor), once in each.
 - **Which edits it checks:** Edit and Write to `docs/requirements.md` or
   `docs/requirements/**`, and shell commands that name either path. A short
-  read-and-commit list is allowed: `cat`, `grep`, `sed -n`, and `git diff`,
-  `show`, `log`, `status`, `add` and `commit`.
+  read-and-commit list is allowed: `cat`, `grep`, `rg`, `head`, `tail`,
+  `wc`, `sed -n`, and `git diff`, `show`, `log`, `status`, `blame`, `add`
+  and `commit`. Any `>` redirection is refused.
 - **The proof:** every line the edit adds must appear, word for word, in an
   approved round of kind `requirement` that has not been used.
-  - With proof, the guard returns **ask**, so the host's own approval click
-    follows (proof, then the operator's click).
+  - With proof, the guard returns **ask** in Claude, so the host's own
+    approval click follows (proof, then the operator's click). Cursor's
+    `preToolUse` has no ask (docs.grok.com, read 2026-12-06), so there the
+    guard makes no decision and Cursor's own flow follows.
   - Without proof, it exits 2 and says why.
-  - After the edit, the round is marked used.
+  - After the edit, the round is marked used. (Amended 2026-12-06: the guard
+    marks a round used the next time it runs, once all its lines are in the
+    file. One hook instead of two, at about 0.4 s a call.)
 - **Input:** it reads both Claude's and Cursor's input shapes, by their
   known path fields. An edit whose input has no path field it knows is
   refused, naming the field it expected. That is a loud failure, fixed once,
@@ -645,8 +651,9 @@ directly rather than through `xtask`, because `xtask` stays egui-free.
   - SessionEnd's timeout is raised to 30 s.
 - **Saved chats and rounds may hold private text.** Both folders are ignored
   by git, and nothing in them is ever committed.
-- **The names `.ai/` and `.usr/.ai/` sound alike.** `.ai/README.md` states
-  the difference in its first lines.
+- **The repo's `.ai/` and the app's `.userdata/.ai/` share a name on
+  purpose:** where each sits names its intent. `.ai/README.md` states the
+  difference in its first lines.
 - **A parallel session running old hooks during the move** may write to the
   old ledger. The move is one commit, and the old files go in it.
 
@@ -690,4 +697,31 @@ directly rather than through `xtask`, because `xtask` stays egui-free.
       operator's answer ("It ships"), Claude's folded version, and the
       operator's approval (`.ai/fold/question-1796413460942-104012.json`).
   - **`cargo green` passed:** 1,572 tests.
-- A3 evidence lands with its milestone.
+- 2026-12-04 to 2026-12-06, A3:
+  - **The patterns:** five read-only surveys mapped the ten boundaries with
+    file:line evidence. Every pattern went to the operator through the
+    approval card. The README, documents, components and AI were approved
+    as drafted; chat, workflows, engines, library, hubs, the gate and
+    devtools came back edited and were folded and approved. A last card
+    brought the earlier files into line with the later edits.
+  - **The operator's decisions folded in:**
+    - a dependency DAG per boundary;
+    - one shared approval and scoped-grant primitive;
+    - projects as sessions;
+    - a zero-exception gate for new domains;
+    - colocated tests;
+    - two `.ai` homes, never mixed (the repo's `.ai/` for development, the
+      app's `.userdata/.ai/`). This replaces `.usr/.ai`. Asked through a
+      requirement card whether to record it as a requirement, the operator
+      said no, so it stands as a decision for the work.
+  - **The guard:** 8 tests (no proof, proof, an unseen extra line, unused or
+    other kinds, spending a round, whole-file writes, shell reads and
+    writes, Cursor's shapes and an unknown shape).
+  - **The guard on the real host:** headless Claude was told to append a
+    line to `docs/requirements.md` with no approved card. The `PreToolUse`
+    hook refused the edit with its reason, the file stayed unchanged, and
+    the ledger recorded `requirements.guard`.
+  - **Owed:**
+    - the guard's **ask** path on the real host, at the next requirement
+      the operator approves through the card;
+    - Cursor, on the operator's setup.

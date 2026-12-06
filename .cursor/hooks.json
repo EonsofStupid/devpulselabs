@@ -26,6 +26,11 @@
       {
         "command": "cargo -q xtask ai hook subagent-stop --host cursor"
       }
+    ],
+    "preToolUse": [
+      {
+        "command": "cargo -q xtask ai hook pre-tool-use --host cursor"
+      }
     ]
   }
 }
