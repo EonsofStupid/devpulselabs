@@ -108,9 +108,10 @@ fn free_port() -> Result<u16, String> {
 fn up() -> Result<(), String> {
     let dir = dir()?;
     let container = container();
+    // DevPULSE's own container always has a password.
     let secret = match Address::load(&dir) {
-        Ok((_, secret)) => secret,
-        Err(_) => match std::fs::read_to_string(dir.join(dpl_backend::address::SECRET_FILE)) {
+        Ok((_, secret)) if !secret.is_empty() => secret,
+        _ => match std::fs::read_to_string(dir.join(dpl_backend::address::SECRET_FILE)) {
             Ok(text) if !text.trim().is_empty() => Secret::new(text.trim()),
             _ => Secret::generate(),
         },
