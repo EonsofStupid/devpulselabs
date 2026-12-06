@@ -8,6 +8,7 @@ members = [
     "crates/egui-pilot-ai-runner",
     "crates/egui-pilot-ai-cli",
     "crates/egui-pilot-ai-lab",
+    "crates/grant",
     "crates/ai/core",
     "crates/ai/host",
     "crates/ai/accounts",
@@ -184,6 +185,7 @@ dpl-chat-core = { path = "crates/chat/core" }
 dpl-chat-context = { path = "crates/chat/context" }
 dpl-chat-extensions = { path = "crates/chat/extensions" }
 dpl-chat-interactions = { path = "crates/chat/interactions" }
+dpl-grant = { path = "crates/grant" }
 dpl-chat-renderers = { path = "crates/chat/renderers" }
 dpl-chat-runtime = { path = "crates/chat/runtime" }
 dpl-chat-projects = { path = "crates/chat/projects" }

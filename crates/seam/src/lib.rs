@@ -17,10 +17,16 @@
 //! dir is JAILED inside the content root; renders only ever write the NEW
 //! `render.mp4` — sources are never mutated.
 //!
-//! Security boundary: the bind is `127.0.0.1` ONLY.
+//! Security boundary (plan `ai-drives-the-app` §4.1, closing Known broken
+//! 19): the bind is `127.0.0.1` only, and every request must carry this
+//! launch's token (`Authorization: Bearer <token>`), which the app writes
+//! only to its own `.userdata/seam.json` with the bound port. A request with
+//! a browser `Origin`, or a `Host` that is not loopback, is refused, so no web
+//! page can reach the seam through DNS rebinding.
 
-use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::extract::{Query, Request, State};
+use axum::http::{header, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -466,6 +472,77 @@ pub struct SeamState {
     /// rel dir → the render's job on the fabric's JobBoard — the board is
     /// the status truth `GET /render` answers from.
     renders: Mutex<HashMap<String, dpl_fabric::JobId>>,
+    /// This launch's token; every request carries it.
+    token: String,
+}
+
+/// A token for one launch: 256 bits from four OS-seeded hashers, the
+/// workspace's one entropy source (`dpl-doc`'s ids, `dpl-roots`).
+fn new_token() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    (0..4u64)
+        .map(|part| {
+            let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+            hasher.write_u64(part);
+            hasher.write_u128(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |elapsed| elapsed.as_nanos()),
+            );
+            hasher.write_u32(std::process::id());
+            format!("{:016x}", hasher.finish())
+        })
+        .collect()
+}
+
+/// Compares two tokens in time that does not depend on where they differ.
+fn same_token(given: &str, token: &str) -> bool {
+    given.len() == token.len()
+        && given
+            .bytes()
+            .zip(token.bytes())
+            .fold(0u8, |diff, (a, b)| diff | (a ^ b))
+            == 0
+}
+
+/// The request check: loopback host, no browser origin, this launch's token.
+async fn guard(State(s): State<Shared>, request: Request, next: Next) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let headers = request.headers();
+    if headers.contains_key(header::ORIGIN) {
+        return (
+            StatusCode::FORBIDDEN,
+            "a browser origin may not use the agent seam",
+        )
+            .into_response();
+    }
+    let loopback = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok())
+        .is_some_and(|host| {
+            let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
+            name == "127.0.0.1" || name == "localhost"
+        });
+    if !loopback {
+        return (
+            StatusCode::FORBIDDEN,
+            "the agent seam answers loopback only",
+        )
+            .into_response();
+    }
+    let authorized = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .is_some_and(|given| same_token(given, &s.token));
+    if !authorized {
+        return (
+            StatusCode::UNAUTHORIZED,
+            "the agent seam needs this launch's token (.userdata/seam.json)",
+        )
+            .into_response();
+    }
+    next.run(request).await
 }
 
 type Shared = Arc<SeamState>;
@@ -507,7 +584,26 @@ pub fn router(state: Shared) -> Router {
         .route("/comps", get(get_comps))
         .route("/comp", get(get_comp).post(post_comp))
         .route("/render", get(get_render))
+        .route_layer(middleware::from_fn_with_state(Arc::clone(&state), guard))
         .with_state(state)
+}
+
+/// Writes `{schema, port, token, pid}` where only this account can read it:
+/// a client finds the seam, and proves it may use it, from this file alone.
+fn write_token_file(path: &Path, port: u16, token: &str) -> Result<(), String> {
+    let body = json!({
+        "schema": "dpl.seam/1",
+        "port": port,
+        "token": token,
+        "pid": std::process::id(),
+    });
+    let text = format!(
+        "{}\n",
+        serde_json::to_string_pretty(&body).map_err(|e| e.to_string())?
+    );
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Build the shared state (public so tests and the app share one path).
@@ -522,6 +618,17 @@ pub fn seam_state(
     estate: Option<Arc<Estate>>,
     seed: Option<Route>,
 ) -> Shared {
+    seam_state_with_token(fabric, registry, root, estate, seed, new_token())
+}
+
+fn seam_state_with_token(
+    fabric: Fabric,
+    registry: Registry,
+    root: PathBuf,
+    estate: Option<Arc<Estate>>,
+    seed: Option<Route>,
+    token: String,
+) -> Shared {
     let last = seed.or_else(|| hydrated_route(estate.as_deref(), &registry));
     if let (Some(est), Some(route)) = (estate.as_ref(), last.as_ref()) {
         persist_shell_route(est, route);
@@ -533,6 +640,7 @@ pub fn seam_state(
         root,
         estate,
         renders: Mutex::new(HashMap::new()),
+        token,
     })
 }
 
@@ -974,6 +1082,7 @@ pub fn spawn(
     estate: Option<Arc<Estate>>,
     seed: Option<Route>,
     port: u16,
+    token_file: PathBuf,
 ) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("dpl-seam".into())
@@ -1012,6 +1121,10 @@ pub fn spawn(
                     }
                 };
                 let bound = listener.local_addr().map(|a| a.port()).unwrap_or(port);
+                if let Err(e) = write_token_file(&token_file, bound, &state.token) {
+                    tracing::error!(%e, "agent seam token file not written — seam disabled");
+                    return;
+                }
                 if bound == port {
                     tracing::info!(port, "agent seam listening on 127.0.0.1");
                 } else {
@@ -1444,10 +1557,94 @@ mod tests {
         dir
     }
 
+    /// The token every test request carries.
+    const TOKEN: &str = "test-token";
+
+    /// A request from a client that read `.userdata/seam.json`.
+    fn authed() -> axum::http::request::Builder {
+        Request::builder()
+            .header("host", "127.0.0.1:7341")
+            .header("authorization", format!("Bearer {TOKEN}"))
+    }
+
     fn test_state_at(root: PathBuf) -> (Fabric, Shared) {
         let fabric = Fabric::new();
-        let state = seam_state(fabric.clone(), Registry::new(vec![&SPEC]), root, None, None);
+        let state = seam_state_with_token(
+            fabric.clone(),
+            Registry::new(vec![&SPEC]),
+            root,
+            None,
+            None,
+            TOKEN.to_owned(),
+        );
         (fabric, state)
+    }
+
+    #[tokio::test]
+    async fn a_request_without_the_token_or_from_a_browser_is_refused() {
+        let get = |builder: axum::http::request::Builder| {
+            builder
+                .method("GET")
+                .uri("/state")
+                .body(Body::empty())
+                .expect("request")
+        };
+        let cases = [
+            (
+                get(Request::builder().header("host", "127.0.0.1:7341")),
+                StatusCode::UNAUTHORIZED,
+            ),
+            (
+                get(Request::builder()
+                    .header("host", "127.0.0.1:7341")
+                    .header("authorization", "Bearer wrong-token")),
+                StatusCode::UNAUTHORIZED,
+            ),
+            (
+                get(authed().header("origin", "https://evil.example")),
+                StatusCode::FORBIDDEN,
+            ),
+            (
+                get(Request::builder()
+                    .header("host", "evil.example:7341")
+                    .header("authorization", format!("Bearer {TOKEN}"))),
+                StatusCode::FORBIDDEN,
+            ),
+            (get(authed()), StatusCode::OK),
+            (
+                get(authed().header("host", "localhost:7341")),
+                StatusCode::OK,
+            ),
+        ];
+        for (request, status) in cases {
+            let (_, state) = test_state();
+            let resp = router(state).oneshot(request).await.expect("response");
+            assert_eq!(resp.status(), status);
+        }
+    }
+
+    #[test]
+    fn tokens_are_long_unique_and_compared_whole() {
+        let one = new_token();
+        assert_eq!(one.len(), 64);
+        assert_ne!(one, new_token());
+        assert!(same_token(&one, &one));
+        assert!(!same_token(&one, &one[..63]));
+        assert!(!same_token("a", "b"));
+    }
+
+    #[test]
+    fn the_token_file_names_the_port_and_the_token() {
+        let dir = std::env::temp_dir().join(format!("dpl-seam-token-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let file = dir.join("seam.json");
+        write_token_file(&file, 7342, "abc").expect("written");
+        let value: Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).expect("read")).expect("json");
+        assert_eq!(value["schema"], "dpl.seam/1");
+        assert_eq!(value["port"], 7342);
+        assert_eq!(value["token"], "abc");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn estate_at(tag: &str) -> Arc<Estate> {
@@ -1463,7 +1660,7 @@ mod tests {
     }
 
     fn post_json(uri: &str, body: Value) -> Request<Body> {
-        Request::builder()
+        authed()
             .method("POST")
             .uri(uri)
             .header("content-type", "application/json")
@@ -1520,7 +1717,7 @@ mod tests {
         let (fabric, state) = test_state();
         let resp = router(state)
             .oneshot(
-                Request::builder()
+                authed()
                     .method("GET")
                     .uri("/signals")
                     .body(Body::empty())
@@ -1586,12 +1783,7 @@ mod tests {
         let (fabric, state) = test_state();
         // Nothing heard yet → route is null.
         let resp = router(Arc::clone(&state))
-            .oneshot(
-                Request::builder()
-                    .uri("/state")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
+            .oneshot(authed().uri("/state").body(Body::empty()).expect("request"))
             .await
             .expect("response");
         let body = body_json(resp).await;
@@ -1605,12 +1797,7 @@ mod tests {
         *state.last_route.lock().expect("route") = Some(route);
         let _ = fabric; // the fabric outlives the state in the app
         let resp = router(state)
-            .oneshot(
-                Request::builder()
-                    .uri("/state")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
+            .oneshot(authed().uri("/state").body(Body::empty()).expect("request"))
             .await
             .expect("response");
         assert_eq!(body_json(resp).await["route"], json!("wiredfront/editor"));
@@ -1622,12 +1809,7 @@ mod tests {
         // An agent reading before anything is activated sees an empty list —
         // present and honest, never a missing key it has to guess about.
         let resp = router(Arc::clone(&state))
-            .oneshot(
-                Request::builder()
-                    .uri("/state")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
+            .oneshot(authed().uri("/state").body(Body::empty()).expect("request"))
             .await
             .expect("response");
         assert_eq!(body_json(resp).await["registry"]["providers"], json!([]));
@@ -1646,12 +1828,7 @@ mod tests {
             presence: dpl_fabric::ProviderPresence::Ready,
         }]);
         let resp = router(state)
-            .oneshot(
-                Request::builder()
-                    .uri("/state")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
+            .oneshot(authed().uri("/state").body(Body::empty()).expect("request"))
             .await
             .expect("response");
         let body = body_json(resp).await;
@@ -1721,20 +1898,16 @@ mod tests {
         .unwrap();
         est.persist().unwrap();
         let fabric = Fabric::new();
-        let state = seam_state(
+        let state = seam_state_with_token(
             fabric,
             Registry::new(vec![&SPEC]),
             std::env::temp_dir(),
             Some(est),
             None,
+            TOKEN.to_owned(),
         );
         let resp = router(state)
-            .oneshot(
-                Request::builder()
-                    .uri("/state")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
+            .oneshot(authed().uri("/state").body(Body::empty()).expect("request"))
             .await
             .expect("response");
         let body = body_json(resp).await;
@@ -1833,7 +2006,7 @@ mod tests {
         // GET /comp returns the same document, doctor-clean.
         let resp = router(Arc::clone(&state))
             .oneshot(
-                Request::builder()
+                authed()
                     .uri("/comp?dir=inbox/comp-1")
                     .body(Body::empty())
                     .expect("request"),
@@ -1849,12 +2022,7 @@ mod tests {
         assert_eq!(body["issues"], json!([]));
         // GET /comps lists it with its duration.
         let resp = router(state)
-            .oneshot(
-                Request::builder()
-                    .uri("/comps")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
+            .oneshot(authed().uri("/comps").body(Body::empty()).expect("request"))
             .await
             .expect("response");
         let body = body_json(resp).await;

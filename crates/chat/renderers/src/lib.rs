@@ -1,6 +1,4 @@
-//! Registry-driven normalized Chat event rendering, and the fold card.
-
-pub mod fold;
+//! Registry-driven normalized Chat event rendering.
 
 use dpl_ai_core::event::{ChatEventContent, ChatEventKind};
 use dpl_coldlight::{self as cl, Tone};

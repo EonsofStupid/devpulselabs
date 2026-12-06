@@ -1,6 +1,6 @@
 //! Per-project chat storage (R303, ruled 2026-11-14). A project's chats live
 //! in the library, at `<store>/<project id>/`, where the caller passes the
-//! store (`<library>/.usr/.ai/projects`). The project folder keeps only the
+//! store (`<account>/.userdata/.ai/projects`). The project folder keeps only the
 //! link back: `<workspace>/.devpulse/chat/project.json`, its identity marker.
 //!
 //! No ambient workspace or library discovery, provider processes, credentials

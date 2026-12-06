@@ -549,7 +549,7 @@ pub fn assets_root() -> PathBuf {
 pub fn userdata_root() -> PathBuf {
     connected().userdata
 }
-/// What AI made or learned: the library's `.usr/.ai`.
+/// What AI made or learned: the account's `.userdata/.ai`.
 pub fn ai_root() -> PathBuf {
     connected().ai
 }

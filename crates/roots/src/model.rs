@@ -166,7 +166,8 @@ pub struct Layout {
     pub content: PathBuf,
     pub assets: PathBuf,
     pub userdata: PathBuf,
-    /// What AI made or learned: `.usr/.ai` (ruled 2026-11-14).
+    /// What AI made or learned: `.userdata/.ai`, the app's one AI home
+    /// (decided 2026-12-06; older homes are carried in by `ai_carry`).
     pub ai: PathBuf,
     pub cache: PathBuf,
     pub temp: PathBuf,
@@ -180,7 +181,7 @@ impl Layout {
             content: home.join("content"),
             assets: home.join("assets"),
             userdata: home.join(".userdata"),
-            ai: home.join(".usr").join(".ai"),
+            ai: home.join(".userdata").join(".ai"),
             cache: library.join("common/cache"),
             temp: library.join("common/temp"),
         }

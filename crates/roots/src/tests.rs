@@ -60,7 +60,7 @@ fn imported_round_trip_has_the_final_layout() {
     assert_eq!(config.last_path, None);
     assert_eq!(layout.content, root.join("library/accounts/me/content"));
     assert_eq!(layout.temp, root.join("library/common/temp"));
-    assert_eq!(layout.ai, root.join("library/accounts/me/.usr/.ai"));
+    assert_eq!(layout.ai, root.join("library/accounts/me/.userdata/.ai"));
     let mut roots = Roots::open(&root, None);
     assert_eq!(roots.layout().unwrap(), layout);
     assert_eq!(roots.ensure_rings().unwrap(), layout);
@@ -1548,13 +1548,58 @@ fn a_requested_move_waits_for_the_next_launch_and_runs_once() {
 }
 
 #[test]
-fn ai_data_is_carried_once_into_usr_ai_and_the_source_is_untouched() {
+fn the_r303_home_is_carried_into_userdata_ai_and_left_untouched() {
+    let root = scratch();
+    let layout = imported(&root);
+    let r303 = crate::ai_carry::r303_home(&layout);
+    fs::create_dir_all(r303.join("chat/library/roles")).unwrap();
+    fs::create_dir_all(r303.join("projects/p1/chats")).unwrap();
+    fs::write(r303.join("chat/accounts.db"), b"accounts").unwrap();
+    fs::write(r303.join("chat/library/roles/mine.json"), b"{}").unwrap();
+    fs::write(r303.join("projects/p1/chats/one.jsonl"), b"{}\n").unwrap();
+    // An older home holds the same name: the newer home wins.
+    fs::create_dir_all(layout.userdata.join("chat")).unwrap();
+    fs::write(layout.userdata.join("chat/accounts.db"), b"older").unwrap();
+    let before = snapshot(&r303);
+
+    let mut roots = Roots::open(&root, None);
+    roots.ensure_rings().unwrap();
+    assert_eq!(layout.ai, layout.userdata.join(".ai"));
+    assert_eq!(
+        fs::read(layout.ai.join("chat/accounts.db")).unwrap(),
+        b"accounts"
+    );
+    assert_eq!(
+        fs::read(layout.ai.join("chat/library/roles/mine.json")).unwrap(),
+        b"{}"
+    );
+    assert_eq!(
+        fs::read(layout.ai.join("projects/p1/chats/one.jsonl")).unwrap(),
+        b"{}\n"
+    );
+    assert_eq!(snapshot(&r303), before, "the source is only read");
+    assert!(!layout.ai.join("chat.carrying").exists());
+    assert!(!layout.ai.join("projects.carrying").exists());
+
+    // Once carried, `.userdata/.ai` is the truth: a later open never copies
+    // over it.
+    fs::write(layout.ai.join("chat/accounts.db"), b"newer").unwrap();
+    fs::write(r303.join("chat/accounts.db"), b"stale").unwrap();
+    roots.ensure_rings().unwrap();
+    assert_eq!(
+        fs::read(layout.ai.join("chat/accounts.db")).unwrap(),
+        b"newer"
+    );
+}
+
+#[test]
+fn ai_data_from_before_r303_is_carried_when_no_newer_home_has_it() {
     let root = scratch();
     let layout = imported(&root);
     let old = layout.userdata.join("chat");
-    fs::create_dir_all(old.join("library/roles")).unwrap();
+    fs::create_dir_all(old.join("library/rooms")).unwrap();
     fs::write(old.join("accounts.db"), b"accounts").unwrap();
-    fs::write(old.join("library/roles/mine.json"), b"{}").unwrap();
+    fs::write(old.join("library/rooms/mine.json"), b"{}").unwrap();
     let before = snapshot(&old);
 
     let mut roots = Roots::open(&root, None);
@@ -1562,17 +1607,10 @@ fn ai_data_is_carried_once_into_usr_ai_and_the_source_is_untouched() {
     let new = layout.ai.join("chat");
     assert_eq!(fs::read(new.join("accounts.db")).unwrap(), b"accounts");
     assert_eq!(
-        fs::read(new.join("library/roles/mine.json")).unwrap(),
+        fs::read(new.join("library/rooms/mine.json")).unwrap(),
         b"{}"
     );
     assert_eq!(snapshot(&old), before, "the source is only read");
-    assert!(!layout.ai.join("chat.carrying").exists());
-
-    // Once carried, `.usr/.ai` is the truth: a later open never copies over it.
-    fs::write(new.join("accounts.db"), b"newer").unwrap();
-    fs::write(old.join("accounts.db"), b"stale").unwrap();
-    roots.ensure_rings().unwrap();
-    assert_eq!(fs::read(new.join("accounts.db")).unwrap(), b"newer");
 }
 
 #[test]

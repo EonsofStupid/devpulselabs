@@ -54,9 +54,9 @@
 - **One approval and scoped-grant primitive.** Every privileged or
   AI-initiated action (a write, a tool run, a UI action) consumes the one
   shared, cross-domain primitive: default block, then a UI interrupt, then a
-  reversible, scoped grant. No domain owns or reimplements it. Today its
-  surface is the approval card (`chat.md`, `devtools.md`); its shared home
-  lands in D1–D2.
+  reversible, scoped grant. No domain owns or reimplements it. It lives
+  in `dpl-grant` (`crates/grant`), and its card in ColdLight's
+  `patterns/grant.rs`.
 - **Two `.ai` homes, never mixed.** The repo's `.ai/` is for developing
   DevPULSE: skills, these patterns, the coding AIs' chats. The
   application's own data is `.userdata/`, and its AI data is

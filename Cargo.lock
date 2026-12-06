@@ -2075,8 +2075,6 @@ version = "0.1.0"
 dependencies = [
  "dpl-ai-core",
  "dpl-chat-core",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -2092,7 +2090,6 @@ name = "dpl-chat-renderers"
 version = "0.1.0"
 dependencies = [
  "dpl-ai-core",
- "dpl-chat-interactions",
  "dpl-coldlight",
  "egui",
 ]
@@ -2251,6 +2248,7 @@ dependencies = [
 name = "dpl-coldlight"
 version = "0.1.0"
 dependencies = [
+ "dpl-grant",
  "dpl-svg",
  "egui",
  "palette",
@@ -2319,10 +2317,9 @@ dependencies = [
 name = "dpl-dev-fold"
 version = "0.1.0"
 dependencies = [
- "dpl-chat-interactions",
- "dpl-chat-renderers",
  "dpl-coldlight",
  "dpl-doc",
+ "dpl-grant",
  "dpl-proc",
  "dpl-shell",
  "eframe",
@@ -2426,6 +2423,14 @@ dependencies = [
  "dpl-hub",
  "dpl-intent",
  "tokio",
+]
+
+[[package]]
+name = "dpl-grant"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -9492,8 +9497,8 @@ version = "0.1.0"
 dependencies = [
  "dpl-ai-codex",
  "dpl-ai-core",
- "dpl-chat-interactions",
  "dpl-doc",
+ "dpl-grant",
  "dpl-roots",
  "dpl-tools-deps",
  "image",

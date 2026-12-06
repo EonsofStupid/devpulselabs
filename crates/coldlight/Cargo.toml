@@ -6,6 +6,8 @@ publish.workspace = true
 
 [dependencies]
 egui.workspace = true
+# The approval card paints the shared approval primitive (patterns/grant.rs).
+dpl-grant.workspace = true
 
 [build-dependencies]
 serde_json = "1"

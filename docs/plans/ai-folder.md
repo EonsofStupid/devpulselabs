@@ -100,7 +100,7 @@ the operator can produce.
   the folder that (c) will make.
 - **The app's own chat and its library data** (`.userdata/.ai/`), and the
   EguiPilotAI agent installer, which writes into the user's home folders.
-- **Pruning old plans and journals** (Known broken 21).
+- **Pruning old plans and journals** (Known broken 20).
 
 ## 3. Ground truth (read 2026-12-02 on `b9370fe`)
 

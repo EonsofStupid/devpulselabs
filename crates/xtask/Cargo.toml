@@ -12,7 +12,7 @@ dpl-tools-deps.workspace = true
 # (`dpl_doc::component::evolution_problems`) to every contract against main.
 dpl-doc.workspace = true
 # The approval card's rounds, read by the requirements guard (ai/guard.rs).
-dpl-chat-interactions.workspace = true
+dpl-grant.workspace = true
 # `adopt-tool codex`: the adapter proves a candidate (signature, version,
 # protocol) with the same checks the app runs before an in-app update.
 dpl-ai-codex.workspace = true

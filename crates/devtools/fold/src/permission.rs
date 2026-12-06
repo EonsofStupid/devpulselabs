@@ -7,7 +7,7 @@
 //! card can never allow anything.
 
 use crate::{card, store};
-use dpl_chat_interactions::fold::{FoldAsk, FoldKind, FoldRound, FoldStage, MAX_FOLD_TEXT_BYTES};
+use dpl_grant::fold::{FoldAsk, FoldKind, FoldRound, FoldStage, MAX_FOLD_TEXT_BYTES};
 use serde_json::{json, Value};
 use std::io::Read;
 
@@ -144,6 +144,7 @@ fn ask() -> Result<(), String> {
             question,
             choices: vec!["Allow".to_owned(), "Deny".to_owned()],
             example,
+            scopes: Vec::new(),
         },
         store::now_ms(),
     )
@@ -160,7 +161,7 @@ fn ask() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dpl_chat_interactions::fold::FoldStep;
+    use dpl_grant::fold::FoldStep;
 
     /// Claude's input, as its hooks docs describe it (read 2026-12-04).
     const BASH: &str = r#"{
@@ -184,6 +185,7 @@ mod tests {
                 question,
                 choices: vec!["Allow".to_owned(), "Deny".to_owned()],
                 example,
+                scopes: Vec::new(),
             },
             1,
         )
@@ -209,7 +211,13 @@ mod tests {
         let mut allowed = round_for("Bash", &input);
         let shown = allowed.current_text().to_owned();
         allowed
-            .apply(2, FoldStep::Approve { text: shown })
+            .apply(
+                2,
+                FoldStep::Approve {
+                    text: shown,
+                    scope: None,
+                },
+            )
             .expect("allow");
         assert_eq!(
             decision(&allowed),

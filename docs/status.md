@@ -13,38 +13,33 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-06)
 
-**A3: the golden patterns and the requirements guard,** on branch
-`feat/a3-golden-patterns` ([`plans/ai-folder.md`](plans/ai-folder.md)).
-- **Ten golden patterns, plus their README** (`.ai/patterns/`). They say,
-  boundary by boundary, where each new kind and instance goes, how it is
-  named, and what each boundary still owes. Every file was approved through
-  the approval card. Seven came back edited and were folded. The
-  operator's decisions in them:
-  - a dependency DAG per boundary;
-  - one shared approval and scoped-grant primitive (default block, then a
-    UI interrupt, then a reversible, scoped grant), which every AI-driven
-    action will consume;
-  - projects as sessions, shared by the shell and chat;
-  - colocated tests;
-  - a zero-exception gate for new domains.
-- **Two `.ai` homes, never mixed** (decided 2026-12-06). The repo's `.ai/`
-  is for developing DevPULSE. The application's own data is one ring,
-  `.userdata/`, with its AI data in `.userdata/.ai/`. This replaces
-  `.usr/.ai` (R303). The operator chose not to record it as a requirement.
-  Moving the existing data is an owed migration pass.
-- **The architecture law follows the patterns:**
-  - the census law is split into kinds (one registry, one census) and
-    instances (data files in one folder, schema-checked);
-  - documents carry `"schema": "dpl.<kind>/<major>"`;
-  - §3 lists the instances still compiled in.
-- **The requirements guard** (`cargo xtask ai hook pre-tool-use`, in both
-  hosts). An edit that adds lines to `docs/requirements.md` needs an
-  approved requirement card carrying them. In headless Claude it refused
-  an unproven edit, and the file stayed unchanged.
-- **A2 landed** (#344) with its Linux fix (#346): the devtools gate, and the
-  approval card, which answers both the coding AIs' questions and Claude's
-  permission prompts. In its live drill, the operator ruled that the
-  Workbench's Test Lab ships.
+**D0 of the AI-drives-the-app plan, on branch `feat/d0-foundations`**
+([`plans/ai-drives-the-app.md`](plans/ai-drives-the-app.md), approved
+through the approval card 2026-12-06, after A3 as ruled). D0 lays the
+foundations before any AI drives the app:
+- **The app's one AI home is `.userdata/.ai`.** The repo's `.ai/` is for
+  developing DevPULSE, and the two are never mixed (decided 2026-12-06).
+  A library's older AI data (`.usr/.ai`, or `.userdata/chat`) is copied in
+  on open and checked byte for byte; the source is left as it was.
+- **`dpl-grant`, the one approval and scoped-grant primitive.** It blocks
+  by default, asks through a card, and allows once, for this chat, for
+  this project, or always. Each grant is a revocable `dpl.grant/1`
+  document. The card lives in ColdLight (`patterns/grant.rs`), and the
+  coding AIs' card window uses it.
+- **"Approve with my changes"** (asked 2026-12-06): edit a card and approve
+  your own version in one step. A live test card returned exactly what
+  the operator wrote.
+- **The seam is locked** (closes the old Known broken 19):
+  - a token for each launch, written only to `.userdata/seam.json`;
+  - a browser `Origin` or a non-loopback `Host` is refused;
+  - a navigate now wakes the UI.
+- **Asked 2026-12-06,** on the test card: a toggle to collect dev stats
+  (time, tokens and other measurements), shown visually. It is planned as
+  A4, the ledger view grown into dev stats, after D0.
+
+**A3 landed** (#347): the golden patterns (`.ai/patterns/`), the
+architecture law following them, and the requirements guard. **A2** (#344
+and #346): the devtools gate and the approval card.
 
 **The forge landed** (#342 Linux, #343 Windows). Every branch pushed from THE
 checkout runs `cargo green` on the platinum server before the PR merges.
@@ -238,19 +233,16 @@ commit as the audit table.
       tests never exercise what they name, and one loops over an empty
       list.
     - The details are held with (d).
-19. **The seam starts in every build** on `127.0.0.1:7341` unless
-    `--no-seam` is passed (`crates/app/src/main.rs:438`). It can navigate,
-    render and write comps. No request check was found in
-    `crates/seam/src/lib.rs` (read, not proven).
-20. **A looping slide video may leave its ffmpeg running** after the slide
+19. **A looping slide video may leave its ffmpeg running** after the slide
     is gone (`crates/video/src/lib.rs:250`; a code search reported it, not
     confirmed). The app has no audio anywhere.
-21. **Plans are not pruned.**
+20. **Plans are not pruned.**
     - There are 60 plan files, and some marked implemented were never
       deleted: private-tool-depot, recorder-stop-save and coach-seam-s3b.
     - `plans/product-vision.md` has awaited the operator since 2026-07-30.
 
 **Fixed:**
+- the agent seam answering any request with no check (D0: a token for each launch);
 - `cargo green` never checking the devtools feature (A2);
 - a second copy colliding silently on the estate, the seam's port, the
   index and the capture chords (RS2);
@@ -287,8 +279,8 @@ commit as the audit table.
 
 | Plan | State |
 |---|---|
-| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03, 2026-12-04 and 2026-12-06. A1 (#341) and A2 (#344) landed; A3 on its branch; A4 and A5 next. |
-| AI drives the app (D1–D4) | Ruled 2026-12-04, after A3. Not written. D1: Claude Code drives the app through the plugin; D2: the in-app chat (Codex first); D3: the subscriptions in one list; D4: pre-mapped workflows the AI fills. Every action goes through the shared approval primitive. Built on the patterns. |
+| [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03, 2026-12-04 and 2026-12-06. A1 (#341), A2 (#344) and A3 (#347) landed; A4 (with dev stats) and A5 next. |
+| [AI drives the app](plans/ai-drives-the-app.md) (D0–D4) | Approved 2026-12-06. D0 on its branch; then D1 (Claude Code drives the app), D2 (the in-app chat), D3 (your AIs in one view), D4 (workflows the AI fills). |
 | [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Both lanes landed (#342, #343). Backlog: mutation testing, EguiPilotAI drills, nightly builds. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
@@ -309,12 +301,12 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **A3 lands.**
-2. **The AI-drives-the-app plan (D1–D4)**, written on the approved patterns
-   and approved before any code. Ruled 2026-12-04: after A3.
-3. **A4** (the ledger view) and **A5** (the developer-only crates move into
-   `crates/devtools/`).
-4. **The `.userdata/.ai` migration pass**, when the operator schedules it.
+1. **D0 lands.**
+2. **D1:** Claude Code drives the running app through one app-control
+   server; every action is a `dpl-grant` card in the app.
+3. **A4:** the ledger view, grown into dev stats (time, tokens,
+   measurements, with a toggle), planned and approved through the card.
+4. **D2 to D4,** then **A5**.
 5. **(b)**, then **(c)**, then **(d)**.
 6. **M3–M5**, the components.
 

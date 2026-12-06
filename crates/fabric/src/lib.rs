@@ -1235,6 +1235,9 @@ impl Fabric {
     /// is fine; a listener that must not miss signals uses mpsc, not this.
     pub fn publish_shell(&self, event: ShellEvent) {
         let _ = self.shell.send(event);
+        // The shell drains this channel in its frame: wake it, or a request
+        // (the seam's navigate) waits for whatever next repaints the UI.
+        self.wake();
     }
 
     pub fn subscribe_shell(&self) -> broadcast::Receiver<ShellEvent> {
