@@ -74,6 +74,11 @@ impl Secret {
         )
     }
 
+    /// No password: the server trusts this computer (a CI lane's Postgres).
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub(crate) fn expose(&self) -> &str {
         &self.0
     }
@@ -126,20 +131,16 @@ impl Address {
                 reason: format!("it is `{}`; this app reads `{SCHEMA}`", address.schema),
             });
         }
+        // The secret file must exist; an empty one means the server asks for
+        // no password (a CI lane's trust-auth Postgres), as an empty
+        // `DPL_TEST_BACKEND` password does.
         let secret_file = dir.join(SECRET_FILE);
         let secret =
             std::fs::read_to_string(&secret_file).map_err(|error| BackendError::Unreadable {
                 path: secret_file.clone(),
                 reason: error.to_string(),
             })?;
-        let secret = secret.trim();
-        if secret.is_empty() {
-            return Err(BackendError::Unreadable {
-                path: secret_file,
-                reason: "it is empty".to_owned(),
-            });
-        }
-        Ok((address, Secret::new(secret)))
+        Ok((address, Secret::new(secret.trim())))
     }
 
     /// Writes the address and its secret into `dir`, each through a
@@ -317,6 +318,22 @@ mod tests {
         std::fs::write(dir.join(SECRET_FILE), "x").expect("written");
         let error = Address::load(&dir).expect_err("newer");
         assert!(error.to_string().contains("dpl.backend/2"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_empty_secret_means_no_password_and_a_missing_one_is_refused() {
+        let dir = scratch("empty-secret");
+        let address = Address::installed("127.0.0.1", 5433, "postgres", "dpl_ci");
+        address.save(&dir, &Secret::new("")).expect("saved");
+        let (read, secret) = Address::load(&dir).expect("an empty secret loads");
+        assert_eq!(read, address);
+        assert!(secret.is_empty());
+        std::fs::remove_file(dir.join(SECRET_FILE)).expect("removed");
+        assert!(matches!(
+            Address::load(&dir),
+            Err(BackendError::Unreadable { .. })
+        ));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
