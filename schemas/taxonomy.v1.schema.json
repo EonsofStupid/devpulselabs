@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devpulselabs.local/schemas/taxonomy.v1.schema.json",
+  "title": "dpl.taxonomy/1 — kinds of work: boundaries and the tasks inside them",
+  "description": "A boundary (Development, Content) holds tasks (Planning, Video). A bot belongs to one boundary and is tied to any of its tasks (docs/plans/backend-postgres.md §3.5). The compiled-in seed follows this schema; the operator's own boundaries and tasks are backend records.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "name", "boundaries"],
+  "properties": {
+    "schema": { "const": "dpl.taxonomy/1" },
+    "id": { "$ref": "#/$defs/slug" },
+    "name": { "type": "string", "minLength": 1 },
+    "boundaries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/boundary" }
+    }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "name", "tasks"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/slug" },
+        "name": { "type": "string", "minLength": 1 },
+        "tasks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/task" }
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "name"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/slug" },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

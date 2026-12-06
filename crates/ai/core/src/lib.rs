@@ -10,6 +10,7 @@
 pub mod activation;
 pub mod adapter;
 pub mod approval;
+pub mod bots;
 pub mod capability;
 pub mod catalog;
 pub mod event;

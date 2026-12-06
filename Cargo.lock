@@ -2065,10 +2065,13 @@ dependencies = [
 name = "dpl-backend"
 version = "0.1.0"
 dependencies = [
+ "dpl-ai-core",
+ "dpl-workflows",
  "postgres",
  "serde",
  "serde_json",
  "sha2",
+ "uuid",
 ]
 
 [[package]]
@@ -6317,6 +6320,7 @@ dependencies = [
  "bytes",
  "fallible-iterator 0.2.0",
  "postgres-protocol",
+ "uuid",
 ]
 
 [[package]]

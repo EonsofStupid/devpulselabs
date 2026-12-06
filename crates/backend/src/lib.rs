@@ -12,10 +12,14 @@
 //! - [`migrate`]: the schema's numbered history.
 //! - [`worker`]: the backend's own thread, so the app never waits on it.
 //! - [`scratch`]: a database of its own for one test or one drill.
+//! - [`work`]: the work taxonomy's store (`dpl_workflows::taxonomy`).
+//! - [`ai`]: saved bots' store (`dpl_ai_core::bots`).
 
 pub mod address;
+pub mod ai;
 pub mod migrate;
 pub mod scratch;
+pub mod work;
 pub mod worker;
 
 #[cfg(test)]
@@ -115,11 +119,16 @@ pub struct Backend {
 }
 
 impl Backend {
-    /// Connects and applies every migration the backend lacks. A newer
-    /// schema is refused before anything is written.
+    /// Connects, applies every migration the backend lacks, and brings the
+    /// seeded records up to date. A newer schema is refused before anything
+    /// is written.
     pub fn open(address: &Address, secret: &Secret) -> Result<Self, BackendError> {
         let mut client = connect(address, secret)?;
         let schema = migrate::apply(&mut client)?;
+        let seed = dpl_workflows::taxonomy::seed().map_err(|reason| BackendError::Query {
+            reason: format!("the compiled-in taxonomy: {reason}"),
+        })?;
+        work::seed(&mut client, &seed)?;
         Ok(Self {
             client,
             address: address.clone(),
@@ -133,6 +142,20 @@ impl Backend {
 
     pub fn address(&self) -> &Address {
         &self.address
+    }
+
+    /// Saved bots' store.
+    pub fn bots(&mut self) -> ai::Bots<'_> {
+        ai::Bots {
+            client: &mut self.client,
+        }
+    }
+
+    /// The work taxonomy's store.
+    pub fn taxonomy(&mut self) -> work::Taxonomy<'_> {
+        work::Taxonomy {
+            client: &mut self.client,
+        }
     }
 
     /// Whether the connection still answers.

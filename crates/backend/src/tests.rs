@@ -8,6 +8,8 @@ use crate::migrate::{self, MIGRATIONS};
 use crate::scratch::Scratch;
 use crate::worker::{Health, Worker};
 use crate::{probe, Backend, BackendError};
+use dpl_ai_core::bots::{BotDraft, BotStore};
+use dpl_workflows::taxonomy::TaxonomyStore;
 use std::time::{Duration, Instant};
 
 fn admin() -> (Address, Secret) {
@@ -184,4 +186,141 @@ fn the_worker_reports_ready_not_set_up_and_not_reachable() {
     assert_eq!(health.label(), "not reachable");
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_seeded_taxonomy_is_written_once_and_the_operator_can_add_to_it() {
+    let db = scratch("taxonomy");
+    let mut backend = Backend::open(&db.address(), db.secret()).expect("opens");
+    let seeded = backend.taxonomy().boundaries().expect("read");
+    let slugs: Vec<&str> = seeded.iter().map(|b| b.slug.as_str()).collect();
+    assert_eq!(slugs, ["development", "content"]);
+    assert_eq!(seeded[0].tasks.len(), 6);
+    assert!(seeded
+        .iter()
+        .all(|b| b.seeded && b.tasks.iter().all(|t| t.seeded)));
+    drop(backend);
+
+    let mut backend = Backend::open(&db.address(), db.secret()).expect("opens again");
+    let again = backend.taxonomy().boundaries().expect("read");
+    assert_eq!(
+        again, seeded,
+        "a second open adds nothing and keeps every id"
+    );
+
+    let development = again[0].id.clone();
+    let mut store = backend.taxonomy();
+    let added = store
+        .add_task(&development, " Code review! ")
+        .expect("added");
+    assert_eq!(
+        (added.slug.as_str(), added.name.as_str(), added.seeded),
+        ("code-review", "Code review!", false)
+    );
+    assert!(store
+        .add_task(&development, "code review")
+        .unwrap_err()
+        .contains("already a task"));
+    assert!(store.add_task(&development, "!!!").is_err());
+    let tasks = &store.boundaries().expect("read")[0].tasks;
+    assert_eq!(
+        tasks.last().map(|t| t.id.as_str()),
+        Some(added.id.as_str()),
+        "seed order first"
+    );
+
+    let built_in = again[0].tasks[0].id.clone();
+    assert!(store
+        .remove_task(&built_in)
+        .unwrap_err()
+        .contains("built-in"));
+    store.remove_task(&added.id).expect("removed");
+    assert_eq!(store.boundaries().expect("read"), seeded);
+    assert!(store.remove_task("not-an-id").is_err());
+}
+
+#[test]
+fn a_bot_is_kept_until_deleted_with_its_provider_instructions_and_tasks() {
+    let db = scratch("bots");
+    let mut backend = Backend::open(&db.address(), db.secret()).expect("opens");
+    let boundaries = backend.taxonomy().boundaries().expect("read");
+    let (development, content) = (&boundaries[0], &boundaries[1]);
+    let draft = BotDraft {
+        name: "Code reviewer".into(),
+        provider: "codex".into(),
+        profile: None,
+        instructions: "Find the bug, then say why.".into(),
+        example_role: Some("skeptic".into()),
+        boundary: development.id.clone(),
+        tasks: vec![
+            development.tasks[4].id.clone(),
+            development.tasks[5].id.clone(),
+        ],
+    };
+    let saved = backend.bots().save(None, &draft).expect("saved");
+    assert_eq!(saved.draft, draft);
+    drop(backend);
+
+    let mut backend = Backend::open(&db.address(), db.secret()).expect("opens again");
+    assert_eq!(
+        backend.bots().bots().expect("read"),
+        vec![saved.clone()],
+        "kept across opens"
+    );
+
+    let mut edited = draft.clone();
+    edited.name = "Strict reviewer".into();
+    edited.tasks = vec![development.tasks[4].id.clone()];
+    let again = backend
+        .bots()
+        .save(Some(&saved.id), &edited)
+        .expect("edited");
+    assert_eq!(again.id, saved.id, "an edit keeps the bot's id");
+    assert_eq!(backend.bots().bots().expect("read")[0].draft, edited);
+
+    let mut wrong = draft.clone();
+    wrong.tasks = vec![content.tasks[0].id.clone()];
+    assert!(backend
+        .bots()
+        .save(None, &wrong)
+        .unwrap_err()
+        .contains("not part of"));
+    let mut lost = draft.clone();
+    lost.provider = "local".into();
+    lost.profile = Some("local-1".into());
+    assert!(backend
+        .bots()
+        .save(None, &lost)
+        .unwrap_err()
+        .contains("is gone"));
+    let mut empty = draft.clone();
+    empty.instructions = " ".into();
+    assert_eq!(
+        backend.bots().save(None, &empty).unwrap_err(),
+        "Write the bot's instructions."
+    );
+
+    let own = backend
+        .taxonomy()
+        .add_task(&development.id, "Pairing")
+        .expect("a task of the operator's own");
+    let mut with_own = edited.clone();
+    with_own.tasks.push(own.id.clone());
+    backend
+        .bots()
+        .save(Some(&saved.id), &with_own)
+        .expect("saved with it");
+    backend.taxonomy().remove_task(&own.id).expect("removed");
+    assert_eq!(
+        backend.bots().bots().expect("read")[0].draft.tasks,
+        edited.tasks,
+        "a removed task leaves the bot, the bot stays"
+    );
+
+    backend.bots().delete(&saved.id).expect("deleted");
+    assert!(backend.bots().bots().expect("read").is_empty());
+    backend
+        .bots()
+        .delete(&saved.id)
+        .expect("deleting twice is not an error");
 }
