@@ -16,7 +16,7 @@ repo root; this folder holds the tools that carry it out.
 | `skills/<name>/SKILL.md` | yes | Every skill, once. Its frontmatter names its ledger group (`metadata.group`). |
 | `agents/<name>.md` | yes | `grounder`, `gap-closer`, `executor`, once. |
 | `hooks/hooks.json` | yes | Claude Code's hooks. Each runs `cargo xtask ai hook`, except the permission card (below). |
-| `.mcp.json` | yes | The approval card's server, `fold`, for Claude Code. |
+| `.mcp.json` | yes | Claude Code's two servers: the approval card (`fold`) and app control (`drive`). |
 | `cursor.json` | yes | What only Cursor needs: each agent's Cursor model. |
 | `ledger/README.md`, `ledger/groups.json` | yes | The event shape, the vocabulary, and the groups as data. |
 | `ledger/*.jsonl` | no | The overview ledger plus one per group. |
@@ -51,8 +51,7 @@ code writes:
 - `.cursor/hooks.json` runs the same `cargo xtask ai hook` as Claude, with
   `--host cursor`.
 - `.cursor/rules/` holds two short rules that point at the docs.
-- `.cursor/mcp.json` starts the same approval card server, with
-  `--host cursor`.
+- `.cursor/mcp.json` starts the same two servers, with `--host cursor`.
 
 ## The hooks
 
@@ -94,6 +93,29 @@ developer-only crate that the gate keeps out of the release build.
 - Both hosts start the server with `cargo run`, so the first call after a
   change builds it. **Check it:** `/mcp` lists `plugin:devpulse:fold` as
   connected.
+
+## Driving the app
+
+A coding AI can see and act on the operator's running DevPULSE. The
+program is `dpl-dev-drive` (`crates/devtools/drive`), developer-only like
+the card. It reaches the app through its agent seam, using the port and
+token the app writes at each launch to `.userdata/seam.json`.
+
+| Tool | What it does | Card |
+|---|---|---|
+| `app_status` | the current route, every hub and sub-route, and the AI providers | none |
+| `app_snapshot` | every tagged control on screen, with its id, role, name, value, state and actions | none |
+| `app_act` | click, fill, type, press, drag or scroll, in order | in the app, every time unless a kept grant covers it |
+| `app_navigate` | open a hub and sub-route | none |
+
+- **The app must be a dev run** (`cargo xtask dev`). The release build has
+  no driver, and the seam says so.
+- **Every action waits on the operator.** A card opens inside DevPULSE
+  with Allow once, Allow for this chat, Always allow and Deny. A wider
+  allow is kept as a grant (`dpl.grant/1`) in the app's
+  `.userdata/.ai/grants/` and can be revoked there.
+- **A refusal comes back with the operator's note,** and the AI does not
+  retry.
 
 ## The ledgers
 

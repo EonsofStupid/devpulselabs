@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-06
-active_lane: ai-folder
+active_lane: ai-drives-the-app
 dirty: false
 ---
 
@@ -13,29 +13,43 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-06)
 
-**D0 of the AI-drives-the-app plan, on branch `feat/d0-foundations`**
-([`plans/ai-drives-the-app.md`](plans/ai-drives-the-app.md), approved
-through the approval card 2026-12-06, after A3 as ruled). D0 lays the
-foundations before any AI drives the app:
-- **The app's one AI home is `.userdata/.ai`.** The repo's `.ai/` is for
-  developing DevPULSE, and the two are never mixed (decided 2026-12-06).
-  A library's older AI data (`.usr/.ai`, or `.userdata/chat`) is copied in
-  on open and checked byte for byte; the source is left as it was.
-- **`dpl-grant`, the one approval and scoped-grant primitive.** It blocks
-  by default, asks through a card, and allows once, for this chat, for
-  this project, or always. Each grant is a revocable `dpl.grant/1`
-  document. The card lives in ColdLight (`patterns/grant.rs`), and the
-  coding AIs' card window uses it.
-- **"Approve with my changes"** (asked 2026-12-06): edit a card and approve
-  your own version in one step. A live test card returned exactly what
-  the operator wrote.
-- **The seam is locked** (closes the old Known broken 19):
-  - a token for each launch, written only to `.userdata/seam.json`;
-  - a browser `Origin` or a non-loopback `Host` is refused;
-  - a navigate now wakes the UI.
-- **Asked 2026-12-06,** on the test card: a toggle to collect dev stats
-  (time, tokens and other measurements), shown visually. It is planned as
-  A4, the ledger view grown into dev stats, after D0.
+**D1 of the AI-drives-the-app plan, on branch `feat/d1-claude-drives`**
+([`plans/ai-drives-the-app.md`](plans/ai-drives-the-app.md)). Claude Code
+(and Cursor) can see and act on the operator's running DevPULSE:
+- **One app-control MCP server,** `dpl-dev-drive` (developer-only):
+  `app_status`, `app_snapshot`, `app_act` and `app_navigate`. It reaches the
+  dev run through its seam and token (`.userdata/seam.json`).
+- **Every action waits on a card inside the app** (`dpl-grant`): Allow
+  once, Allow for this chat, Always allow, or Deny. Reads need no card and
+  pass an open one.
+- **A card no one answers closes itself** when the asker stops waiting
+  (15 minutes). It shows the time left and flashes the window when it
+  opens. Both were found by the live drill and fixed.
+- **Proven live:** the reads, and the card opening for an action. **Owed:**
+  the operator's live allow. Two asks went unanswered and expired on time;
+  the allow and deny paths are proven by tests.
+
+**D0 landed** (#348): the app's one AI home is `.userdata/.ai` (never mixed
+with the repo's `.ai/`); `dpl-grant`, the one approval and scoped-grant
+primitive, with "Approve with my changes"; the seam locked by a token for
+each launch.
+
+**Next: the backbone, re-planned and approved 2026-12-06**
+([`plans/backend-postgres.md`](plans/backend-postgres.md)). Asked
+2026-12-06:
+- Postgres, not Turso or libSQL, through one backend adapter;
+- chat with saved bots: a provider, instructions, tasks and a taxonomy
+  boundary, kept until deleted;
+- Dragonfly for live chats;
+- the chat developing the app through our MCP servers.
+
+BE0 is proven: DevPULSE's own Postgres 18.7 with pgvector 0.8.7 runs in
+Docker Desktop as `devpulselabs-pg`, on `127.0.0.1` only. Its secret is
+machine-local (`%LOCALAPPDATA%\DevPULSEackend\`), never in the library.
+
+**Asked 2026-12-06,** on the test card: a toggle to collect dev stats
+(time, tokens and other measurements), shown visually. It is A4, the
+ledger view grown into dev stats.
 
 **A3 landed** (#347): the golden patterns (`.ai/patterns/`), the
 architecture law following them, and the requirements guard. **A2** (#344
@@ -242,6 +256,7 @@ commit as the audit table.
     - `plans/product-vision.md` has awaited the operator since 2026-07-30.
 
 **Fixed:**
+- an approval card staying open after its asker gave up, and reads waiting behind an open card (D1);
 - the agent seam answering any request with no check (D0: a token for each launch);
 - `cargo green` never checking the devtools feature (A2);
 - a second copy colliding silently on the estate, the seam's port, the
@@ -280,14 +295,14 @@ commit as the audit table.
 | Plan | State |
 |---|---|
 | [(a) `.ai/` home](plans/ai-folder.md) | Approved 2026-12-02; amended 2026-12-03, 2026-12-04 and 2026-12-06. A1 (#341), A2 (#344) and A3 (#347) landed; A4 (with dev stats) and A5 next. |
-| [AI drives the app](plans/ai-drives-the-app.md) (D0–D4) | Approved 2026-12-06. D0 on its branch; then D1 (Claude Code drives the app), D2 (the in-app chat), D3 (your AIs in one view), D4 (workflows the AI fills). |
+| [AI drives the app](plans/ai-drives-the-app.md) (D0–D4) | Approved 2026-12-06. D0 landed (#348); D1 on its branch; then D2 (the in-app chat), D3 (your AIs in one view), D4 (workflows the AI fills). |
 | [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Both lanes landed (#342, #343). Backlog: mutation testing, EguiPilotAI drills, nightly builds. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. Next M3–M5, then M8. |
 | Moments, R314 | Not written. |
-| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Ruled first; BE0 waits on the operator. No code. |
+| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Re-planned and approved 2026-12-06: one adapter, bots, Dragonfly. BE0 proven; BE1 next. |
 | [Internal build](plans/internal-build.md), R312, R313 | IB1, then code context. No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
@@ -301,14 +316,15 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **D0 lands.**
-2. **D1:** Claude Code drives the running app through one app-control
-   server; every action is a `dpl-grant` card in the app.
-3. **A4:** the ledger view, grown into dev stats (time, tokens,
-   measurements, with a toggle), planned and approved through the card.
-4. **D2 to D4,** then **A5**.
-5. **(b)**, then **(c)**, then **(d)**.
-6. **M3–M5**, the components.
+1. **D1 lands,** with the operator's live allow when they are at the app.
+2. **BE1:** `dpl-backend`, the adapter, on `devpulselabs-pg`; the gate's
+   `backend` phase on every lane.
+3. **BE2:** bots and the taxonomy in New chat; AI accounts and profiles
+   off Turso.
+4. **BE3:** chats on the backend, live through Dragonfly.
+5. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
+   **BE5 to BE7**, then **A5**.
+6. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.
 
 ## Hazards outside this repo
 

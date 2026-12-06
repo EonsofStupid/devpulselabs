@@ -81,6 +81,7 @@ members = [
     "crates/coach-daemon",
     # Developer-only programs (architecture.md §1, devtools).
     "crates/devtools/fold",
+    "crates/devtools/drive",
     "crates/xtask",
 ]
 

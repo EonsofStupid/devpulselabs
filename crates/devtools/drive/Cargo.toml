@@ -1,0 +1,20 @@
+[package]
+name = "dpl-dev-drive"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# Developer-only (architecture.md §1, devtools): the app-control server.
+# Never a dependency of a product crate; never in the release build.
+[[bin]]
+name = "dpl-dev-drive"
+path = "src/main.rs"
+
+[dependencies]
+# The pilot protocol's own types check each action before it is sent.
+egui-pilot-ai-protocol.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

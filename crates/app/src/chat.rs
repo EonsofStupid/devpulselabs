@@ -59,7 +59,7 @@ use std::{
 };
 
 #[cfg(feature = "eguipilotai-devtools")]
-type PilotRuntime = egui_pilot_ai_runtime::RuntimeGuard<egui_pilot_ai_transport::StdioTransport>;
+type PilotRuntime = egui_pilot_ai_runtime::RuntimeGuard<egui_pilot_ai_transport::HostTransport>;
 
 #[cfg(feature = "eguipilotai-devtools")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

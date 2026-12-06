@@ -16,6 +16,24 @@
         "--root",
         "${workspaceFolder}"
       ]
+    },
+    "devpulse-drive": {
+      "command": "cargo",
+      "args": [
+        "run",
+        "-q",
+        "--manifest-path",
+        "${workspaceFolder}/Cargo.toml",
+        "-p",
+        "dpl-dev-drive",
+        "--",
+        "mcp",
+        "--host",
+        "cursor"
+      ],
+      "env": {
+        "DPL_SEAM_FILE": "${workspaceFolder}/.userdata/seam.json"
+      }
     }
   }
 }
