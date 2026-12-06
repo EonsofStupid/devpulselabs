@@ -102,7 +102,6 @@ closes.
 
 | What | Removed by |
 |---|---|
-| The app's AI data lives in `<account>/.usr/.ai/` (M7); `.usr` and `.userdata` become the one `.userdata` ring, with the AI data at `.userdata/.ai/` | unscheduled (a migration pass) |
 | `crates/chat/projects` lives under `crates/chat/`, not as a platform-level project and session crate that chat consumes | unscheduled |
 | `library.json` and older documents carry an integer `v`, not `"schema": "dpl.<kind>/<major>"` | unscheduled |
 | The ring folders are listed by hand in five places in `dpl-roots`, with no census test | unscheduled |

@@ -24,11 +24,11 @@
 - **The app's developer code:** an optional dependency under the devtools
   feature, behind `#[cfg(feature = "devtools")]`, checked by the gate's
   devtools phase.
-- **The approval and scoped-grant surface.** `dpl-dev-fold` is the coding
-  AIs' current surface for the shared, cross-domain primitive: default
-  block, then a UI interrupt, then a reversible, scoped grant. When the
-  primitive's contract moves to its shared home in D1–D2 (see `chat.md`),
-  `dpl-dev-fold` hosts it rather than owning it.
+- **The approval and scoped-grant surface.** `dpl-dev-fold` hosts the
+  shared, cross-domain primitive for the coding AIs: default block, then a
+  UI interrupt, then a reversible, scoped grant. The primitive is
+  `dpl-grant`, and its card is ColdLight's `patterns/grant.rs`; this
+  program owns neither.
 - **To add a tool:**
   1. create `crates/devtools/<tool>` (`dpl-dev-<tool>`);
   2. add it as a workspace member;

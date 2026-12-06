@@ -45,7 +45,7 @@ document side of `crates/workflows` (`dpl-workflows`).
 
 | What | Removed by |
 |---|---|
-| An integer `v` instead of `schema`: `comp.json`, `theme.json`, template `episode.json`, the four workflow documents, `.ai/fold` rounds | unscheduled |
+| An integer `v` instead of `schema`: `comp.json`, `theme.json`, template `episode.json`, the four workflow documents | unscheduled |
 | The architecture's document law says "`v`", and `schema` is the newer form | this pattern's approval amends it |
 | No schema for `comp.json`, `theme.json`, template `episode.json`, `intake-prefill.json` | unscheduled |
 | `$id` as `urn:devpulselabs:…` (bible, brainstorm, storyboard, workflow) | unscheduled |

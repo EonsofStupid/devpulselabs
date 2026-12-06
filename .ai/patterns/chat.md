@@ -21,14 +21,14 @@
   per `ChatEventKind`. A duplicate kind is refused, and a census pins the
   count.
 - **Interaction cards:** `InteractionContent` in `crates/chat/interactions`.
-  The fold round, its kinds and its step rules are in
-  `interactions/src/fold.rs`.
 - **Approval and scoped-grant cards:** a shared, cross-domain primitive.
   - The contract runs: default block, then a UI interrupt, then a
     reversible, scoped grant. That contract and its ColdLight painters
     belong to no one domain.
   - `dpl-chat-interactions` and `dpl-chat-renderers` consume it rather than
-    own it, so every domain shares one governance contract.
+    own it, so every domain shares one governance contract. It lives in
+    `dpl-grant`, with the fold round, and its card in ColdLight's
+    `patterns/grant.rs`.
 - **Card painters** live in `crates/chat/renderers`, on ColdLight tokens. The
   chat window and the shared approval surfaces consume them.
 - **To add a card:** a variant in `InteractionContent`, its text bound in
@@ -77,8 +77,7 @@ below until each item closes.
 
 | What | Removed by |
 |---|---|
-| The approval card's contract and painter live in chat (`interactions/src/fold.rs`, `renderers/src/fold.rs`), not in a shared home; scoped, reversible grants do not exist yet | D1–D2 (AI drives the app) |
-| The operator's roles, rooms and project chats live at `.usr/.ai/` until the migration pass moves them to `.userdata/.ai/` | unscheduled (a migration pass) |
+| The chat's approval overlay paints its own card, not the shared one, and its approvals do not yet pass `dpl-grant` | D2 (AI drives the app) |
 | The app links `dpl-chat-testkit` through its devtools feature (`chat-native-proof`) | A5 |
 | Interaction cards have no census test | unscheduled |
 | The chat window paints its own events instead of through `dpl-chat-renderers` | unscheduled |

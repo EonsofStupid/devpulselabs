@@ -1541,6 +1541,8 @@ impl App {
                     Some(shell.route())
                 },
                 port,
+                // Where a client reads this launch's port and token.
+                dpl_roots::userdata_root().join("seam.json"),
             );
         }
         // `--open-rail <hub>` — the accordion pinned open (L1a proofs).

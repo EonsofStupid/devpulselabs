@@ -2,8 +2,7 @@
 
 This folder is the setup of the AIs that write this codebase (Claude Code
 and Cursor). It is **not** the app's own AI data, which lives in each
-account's `.userdata/.ai/` (today still `.usr/.ai/`, until its migration
-pass). The two are never mixed.
+account's `.userdata/.ai/`. The two are never mixed.
 
 Everything the coding AIs follow lives here once: the skills, the agents,
 the hooks and the ledgers. The operating contract is `AGENTS.md` at the

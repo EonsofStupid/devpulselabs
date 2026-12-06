@@ -82,7 +82,7 @@ composer/ViziWiz production OS-temp writes (row 31) are removed in ST1.
 | # | Reach | Evidence | Today | Recommendation |
 |---|---|---|---|---|
 | 32 | `https://api.x.ai/v1/images/generations` and `/v1/chat/completions` with `XAI_API_KEY` (imagine + brainstorm suggestions) | `chat/imagine/src/lib.rs:17-29,267-385`; ADR-011 | In app (ureq + rustls) — contradicts `README.md:25` "never holds an API key" | **Decide.** |
-| 33 | Agent seam HTTP server **127.0.0.1:7341, on by default, no auth**, POST `/command`, `/comp` | `seam/src/lib.rs:504-509,993`; `app/src/main.rs:396-407` | In app | **Decide:** default off / token / keep. |
+| 33 | Agent seam HTTP server **127.0.0.1:7341, on by default**, POST `/command`, `/comp` | `crates/seam/src/lib.rs` (`guard`); `crates/app/src/main.rs` (`dpl_seam::spawn`) | In app | **Decided 2026-12-06** (plan `ai-drives-the-app` D0): a token for each launch, written only to `.userdata/seam.json` with the bound port; a browser `Origin` or a non-loopback `Host` is refused. |
 | 34 | Coach daemon 127.0.0.1:7843 | `coach-daemon/src/main.rs:150-231` | Separate binary | Decide. |
 | 35 | System default browser opened for device login (`accounts.x.ai`) and setup docs | `chat/browser-auth/src/lib.rs:16,69`; `app/src/chat.rs:1475-1482` | In app | Confirm. |
 

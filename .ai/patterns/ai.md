@@ -60,7 +60,6 @@ schema, R305–R307), ADR-017 (capabilities).
 | Live adapters are a hand list in the app (`"codex"`, `"grok"`) | AH2 |
 | History decoders are registered by hand in the app, with no census | AH2 |
 | Grok's runtime has its own field instead of the shared `runtimes` map | AH2 |
-| The operator's AI data lives at `.usr/.ai/` until the migration pass moves it to `.userdata/.ai/` | unscheduled (a migration pass) |
 | Cursor has presence but no usage adapter | unscheduled |
 | The Imagine cache is in `.userdata/cache/imagine`, not `common/cache` | unscheduled |
 | `dpl-ai-cursor` is missing from the egui-free census | unscheduled |

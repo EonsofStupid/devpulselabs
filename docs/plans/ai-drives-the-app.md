@@ -59,7 +59,7 @@ later any AI) drives the operator's running app through one set of tools.
   (`crates/shell/src/lib.rs:2025`, `crates/chat/window/src/lib.rs:5188`).
 
 **The seam runs in every build on `127.0.0.1:7341`, with no request check
-at all** (`crates/seam/src/lib.rs:502-511`; Known broken 19).
+at all** (`crates/seam/src/lib.rs:502-511`; then Known broken 19).
 - It serves `/state`, `/command` (navigate, summon, render), `/signals`
   (SSE), `/comps`, `/comp` and `/render`. There are no widget commands.
 - A navigate is drained by the shell each frame, but `publish_shell` never
@@ -142,7 +142,7 @@ operator only as a card for each turn.
    - **Every approval surface consumes it:** the chat overlay, the trust
      dialog, the provider modes, the policy files and the coding AIs' card.
      Each move is listed in §5.
-3. **The seam's request check** (closes Known broken 19):
+3. **The seam's request check** (closed the then Known broken 19):
    - a token per launch, written only to `<account>/.userdata/seam.json`;
    - a request without it is refused, and so is an Origin or Host that is
      not local;
@@ -215,8 +215,10 @@ operator only as a card for each turn.
    - the request, decision and grant documents;
    - its store in `.userdata/.ai/grants/`;
    - the fold round moved in, with the new-crate checklist.
-3. **The card painter** in its shared home. The chat overlay and
-   `dpl-dev-fold` consume it.
+3. **The card painter** in its shared home. `dpl-dev-fold` consumes it.
+   (Amended 2026-12-06: the chat's approval overlay moves onto the card in
+   D2, together with the provider approvals it shows (§4.3). Reworking it
+   twice would cost the chat's UI two rounds of proof.)
 4. **The seam's token and Origin check,** and the `publish_shell` wake.
 
 **D1:**
@@ -280,6 +282,25 @@ provider modes and the two policy files.
 
   Their file:line findings are in §3.
 - 2026-12-06: Cursor's hooks docs (docs.grok.com), read for A3's guard.
+- 2026-12-06, D0:
+  - **The migration:** `Layout.ai` is `<userdata>/.ai` for a library and
+    for drill roots alike. `ai_carry` copies each folder of an older home
+    newest first (`.usr/.ai/<name>`, then `.userdata/chat`), checking byte
+    for byte. The sources are untouched. Two `dpl-roots` tests cover it:
+    the newer home wins a clash, and a later open never copies over.
+  - **`dpl-grant`:** grants, scopes and the default-block gate (6 tests),
+    and the fold round moved in with the `"schema"` form and offered
+    scopes (9 tests). Its ceiling and census entries are in the audit.
+  - **The card** moved to ColdLight's `patterns/grant.rs`, with scope
+    buttons and "Approve with my changes", which the operator asked for
+    2026-12-06. A live test card returned ask, answer, approve, with the
+    operator's edited text as the approved answer (round
+    `question-1796581364130-88256`).
+  - **The seam:**
+    - a token for each launch is written only to `.userdata/seam.json`;
+    - a browser `Origin` or a non-loopback `Host` is refused;
+    - `publish_shell` wakes the UI;
+    - 3 new tests cover it.
 
 ## Decisions for the operator (through the card)
 
