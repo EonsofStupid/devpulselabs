@@ -14,7 +14,7 @@
 //! - A round is spent once all its lines are in the file. The guard marks
 //!   it used the next time it runs, so no second hook is needed.
 
-use dpl_chat_interactions::fold::{FoldKind, FoldRound, FoldStage};
+use dpl_grant::fold::{FoldKind, FoldRound, FoldStage};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -267,7 +267,7 @@ pub(super) fn mark_spent(rounds: &mut [(PathBuf, FoldRound)], requirements: &str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dpl_chat_interactions::fold::{FoldAsk, FoldStep};
+    use dpl_grant::fold::{FoldAsk, FoldStep};
     use serde_json::json;
 
     const TEXT: &str = "### R999 · 2026-12-06\n\n> the operator's words\n";
@@ -282,6 +282,7 @@ mod tests {
                 question: "Record this as a requirement?".to_owned(),
                 choices: Vec::new(),
                 example: TEXT.to_owned(),
+                scopes: Vec::new(),
             },
             1,
         )
@@ -292,6 +293,7 @@ mod tests {
                     2,
                     FoldStep::Approve {
                         text: TEXT.to_owned(),
+                        scope: None,
                     },
                 )
                 .expect("approves");

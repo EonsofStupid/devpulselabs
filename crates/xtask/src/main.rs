@@ -1541,6 +1541,7 @@ fn structure_audit() -> Result<(), String> {
         ("dpl-estate", &["fjall", "moka", "serde", "serde_json"]),
         ("dpl-intent", &[]),
         ("dpl-svg", &[]),
+        ("dpl-grant", &["serde", "serde_json"]),
     ];
     // The egui-free census (architecture.md §1): document/engine/service
     // crates never link egui/eframe directly. Adding UI to one is a
@@ -1565,6 +1566,7 @@ fn structure_audit() -> Result<(), String> {
         "dpl-lottie",
         "dpl-lottie-render",
         "dpl-svg",
+        "dpl-grant",
         "dpl-guide",
         "dpl-ai-core",
         "dpl-ai-host",

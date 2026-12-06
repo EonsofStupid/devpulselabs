@@ -3,9 +3,9 @@
 //! and follows the file for the AI's.
 
 use crate::store;
-use dpl_chat_interactions::fold::{FoldRound, FoldStep};
-use dpl_chat_renderers::fold::{fold_card, host_name, FoldAction, FoldDraft};
+use dpl_coldlight::patterns::grant::{fold_card, host_name, FoldAction, FoldDraft};
 use dpl_coldlight::{self as cl, Fluid, Tone};
+use dpl_grant::fold::{FoldRound, FoldStep};
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -91,13 +91,22 @@ impl Card {
     }
 
     fn record(&mut self, step: FoldStep) {
+        self.record_all(vec![step]);
+    }
+
+    /// Records the steps together, in one save.
+    fn record_all(&mut self, steps: Vec<FoldStep>) {
         // The newest round first, so a step the AI just wrote is never lost.
         self.follow(true);
-        let result = self
-            .round
-            .apply(store::now_ms(), step)
+        let mut next = self.round.clone();
+        let result = steps
+            .into_iter()
+            .try_for_each(|step| next.apply(store::now_ms(), step))
             .map_err(|error| error.to_string())
-            .and_then(|()| store::save(&self.path, &self.round));
+            .and_then(|()| store::save(&self.path, &next));
+        if result.is_ok() {
+            self.round = next;
+        }
         match result {
             Ok(()) => {
                 self.stamp = modified(&self.path);
@@ -108,18 +117,32 @@ impl Card {
     }
 
     fn act(&mut self, action: FoldAction) {
+        if action == FoldAction::ApproveEdited {
+            let text = self.draft.text.clone();
+            self.record_all(vec![
+                FoldStep::Answer {
+                    choice: self.draft.choice,
+                    text: text.clone(),
+                    note: self.draft.note.trim().to_owned(),
+                },
+                FoldStep::Approve { text, scope: None },
+            ]);
+            return;
+        }
         let step = match action {
             FoldAction::Send => FoldStep::Answer {
                 choice: self.draft.choice,
                 text: self.draft.text.clone(),
                 note: self.draft.note.trim().to_owned(),
             },
-            FoldAction::Approve => FoldStep::Approve {
+            FoldAction::Approve(scope) => FoldStep::Approve {
                 text: self.round.current_text().to_owned(),
+                scope,
             },
             FoldAction::Reject => FoldStep::Reject {
                 note: self.draft.note.trim().to_owned(),
             },
+            FoldAction::ApproveEdited => return,
         };
         self.record(step);
     }

@@ -11,6 +11,8 @@
 //! lifts, where a wash starts), never pixel sizes. No blur anywhere: depth is
 //! a hard offset shadow and concentric rings, per the doctrine.
 
+pub mod grant;
+
 use crate::{compose, ink, motion, space, surface, ResolvedStyle, Tone, TraitState};
 use egui::{
     emath::TSTransform, Align, Color32, CornerRadius, Id, Layout, Rect, Response, RichText, Sense,

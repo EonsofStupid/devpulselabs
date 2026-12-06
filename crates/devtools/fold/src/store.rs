@@ -1,7 +1,7 @@
 //! Where rounds live: `.ai/fold/<id>.json` in the checkout that asked,
 //! ignored by git. Written through `dpl-doc`'s one crash-safe writer.
 
-use dpl_chat_interactions::fold::{FoldKind, FoldRound};
+use dpl_grant::fold::{FoldKind, FoldRound};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -120,7 +120,7 @@ pub(crate) mod scratch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dpl_chat_interactions::fold::FoldAsk;
+    use dpl_grant::fold::FoldAsk;
 
     #[test]
     fn the_root_is_found_from_below_and_ids_stay_file_safe() {
@@ -147,6 +147,7 @@ mod tests {
                 question: "Right?".to_owned(),
                 choices: Vec::new(),
                 example: "v1".to_owned(),
+                scopes: Vec::new(),
             },
             1,
         )

@@ -7,10 +7,10 @@
 //! minute when the host asked for progress.
 
 use crate::store;
-use dpl_chat_interactions::fold::{
+use dpl_grant::fold::{
     FoldAsk, FoldKind, FoldRound, FoldStage, FoldStep, MAX_FOLD_CHOICES, MAX_FOLD_TEXT_BYTES,
 };
-use dpl_chat_interactions::MAX_INTERACTION_TEXT_BYTES;
+use dpl_grant::MAX_LABEL_BYTES;
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, Write};
@@ -285,6 +285,7 @@ impl<W: Windows, O: Write> Server<W, O> {
                 question: text("question").ok_or("a question is needed")?,
                 choices,
                 example: text("example").unwrap_or_default(),
+                scopes: Vec::new(),
             },
             store::now_ms(),
         )
@@ -443,6 +444,16 @@ fn outcome(round: &FoldRound) -> Value {
             );
             value["approved_text"] =
                 Value::String(round.approved_text().unwrap_or_default().to_owned());
+            if let Some((choice, text, note)) = round.last_answer() {
+                if round.approved_text() == Some(text) {
+                    // Approved with the operator's own changes.
+                    value["choice"] = choice
+                        .and_then(|index| round.choices().get(index))
+                        .map_or(Value::Null, |picked| Value::String(picked.clone()));
+                    value["note"] = Value::String(note.to_owned());
+                    value["edited"] = Value::Bool(true);
+                }
+            }
             value
         }
         FoldStage::Rejected => {
@@ -478,11 +489,11 @@ fn tools() -> Vec<Value> {
                 "required": ["question"],
                 "additionalProperties": false,
                 "properties": {
-                    "question": {"type": "string", "maxLength": MAX_INTERACTION_TEXT_BYTES},
+                    "question": {"type": "string", "maxLength": MAX_LABEL_BYTES},
                     "choices": {
                         "type": "array",
                         "maxItems": MAX_FOLD_CHOICES,
-                        "items": {"type": "string", "maxLength": MAX_INTERACTION_TEXT_BYTES}
+                        "items": {"type": "string", "maxLength": MAX_LABEL_BYTES}
                     },
                     "example": {"type": "string", "maxLength": MAX_FOLD_TEXT_BYTES},
                     "kind": {"type": "string", "enum": ["question", "requirement"]}
@@ -517,7 +528,9 @@ mod tests {
     /// scripted operator step when it is the operator's turn.
     #[derive(Default)]
     struct Operator {
-        script: VecDeque<Option<FoldStep>>,
+        /// Each entry is one turn: the steps the window saves together, or
+        /// `None` when the operator closes the window.
+        script: VecDeque<Option<Vec<FoldStep>>>,
         opened: usize,
         closed: bool,
     }
@@ -541,8 +554,10 @@ mod tests {
                         self.closed = true;
                         return false;
                     }
-                    Some(Some(step)) => {
-                        round.apply(store::now_ms(), step).expect("scripted step");
+                    Some(Some(steps)) => {
+                        for step in steps {
+                            round.apply(store::now_ms(), step).expect("scripted step");
+                        }
                         store::save(path, &round).expect("save");
                     }
                     None => {}
@@ -629,11 +644,11 @@ mod tests {
     fn a_fold_runs_end_to_end_against_a_stand_in_window() {
         let scratch = Scratch::new();
         let operator = Operator {
-            script: VecDeque::from([Some(FoldStep::Answer {
+            script: VecDeque::from([Some(vec![FoldStep::Answer {
                 choice: Some(1),
                 text: "Kinds are Rust, once.".to_owned(),
                 note: "shorter".to_owned(),
-            })]),
+            }])]),
             ..Operator::default()
         };
         let asked = call(
@@ -652,9 +667,10 @@ mod tests {
         // the round from disk, as a restarted server would.
         let round = answer["round"].as_str().expect("round id").to_owned();
         let operator = Operator {
-            script: VecDeque::from([Some(FoldStep::Approve {
+            script: VecDeque::from([Some(vec![FoldStep::Approve {
                 text: "Kinds are Rust, registered once.".to_owned(),
-            })]),
+                scope: None,
+            }])]),
             ..Operator::default()
         };
         let folded = call(
@@ -676,6 +692,38 @@ mod tests {
         );
         assert_eq!(saved.host, "claude");
         assert_eq!(saved.session, "s1");
+    }
+
+    #[test]
+    fn approving_with_changes_ends_the_round_in_one_answer() {
+        let scratch = Scratch::new();
+        let edited = "Kinds are Rust, once each.";
+        let operator = Operator {
+            script: VecDeque::from([Some(vec![
+                FoldStep::Answer {
+                    choice: Some(1),
+                    text: edited.to_owned(),
+                    note: "this is final".to_owned(),
+                },
+                FoldStep::Approve {
+                    text: edited.to_owned(),
+                    scope: None,
+                },
+            ])]),
+            ..Operator::default()
+        };
+        let asked = call(
+            1,
+            "fold_ask",
+            json!({"question": "Right?", "choices": ["Yes", "Change it"], "example": "Kinds are Rust."}),
+        );
+        let lines = drive(&scratch, operator, vec![asked]);
+        let result = tool_result(&lines[0]);
+        assert_eq!(result["stage"], "approved", "no folding round");
+        assert_eq!(result["approved_text"], edited);
+        assert_eq!(result["edited"], true);
+        assert_eq!(result["choice"], "Change it");
+        assert_eq!(result["note"], "this is final");
     }
 
     #[test]

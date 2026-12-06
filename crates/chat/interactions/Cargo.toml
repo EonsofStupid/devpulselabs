@@ -7,8 +7,6 @@ publish.workspace = true
 [dependencies]
 dpl-ai-core.workspace = true
 dpl-chat-core.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 
 [lints]
 workspace = true

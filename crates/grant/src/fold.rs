@@ -13,11 +13,11 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-use crate::MAX_INTERACTION_TEXT_BYTES;
+use crate::{check_schema, Scope, MAX_LABEL_BYTES};
 
-/// The document's schema version. A newer one is refused, never guessed at.
-pub const FOLD_ROUND_V: u32 = 1;
-pub const FOLD_ROUND_FORMAT: &str = "dpl.fold-round/1";
+/// The document's version (`.ai/patterns/documents.md`). A newer major is
+/// refused, never guessed at.
+pub const FOLD_ROUND_SCHEMA: &str = "dpl.fold-round/1";
 /// An example or a folded version may be a whole document (a pattern runs
 /// to about 60 lines), so it is bounded more widely than a card's labels.
 pub const MAX_FOLD_TEXT_BYTES: usize = 64 * 1024;
@@ -52,6 +52,9 @@ pub enum FoldStep {
         question: String,
         choices: Vec<String>,
         example: String,
+        /// The scopes an allowance may take; empty for a plain yes or no.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        scopes: Vec<Scope>,
     },
     /// The operator answers: the choice picked, the example as edited, and
     /// a note.
@@ -62,8 +65,13 @@ pub enum FoldStep {
     },
     /// The AI's one folded version of the answer.
     Final { text: String },
-    /// The operator approves the text in front of them.
-    Approve { text: String },
+    /// The operator approves the text in front of them, within one of the
+    /// offered scopes when the round offers any.
+    Approve {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<Scope>,
+    },
     /// The operator says no. For a permission, this is the denial.
     Reject { note: String },
     /// The window closed before a verdict.
@@ -114,13 +122,14 @@ pub struct FoldAsk {
     pub question: String,
     pub choices: Vec<String>,
     pub example: String,
+    /// The scopes an allowance may take; empty for a plain yes or no.
+    pub scopes: Vec<Scope>,
 }
 
 /// One round, as `.ai/fold/<id>.json` holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoldRound {
-    pub v: u32,
-    pub format: String,
+    pub schema: String,
     pub id: String,
     pub kind: FoldKind,
     /// Which coding AI asked: `claude` or `cursor`.
@@ -149,6 +158,8 @@ pub enum FoldError {
     },
     /// An approval named text other than what the operator was shown.
     NotShown,
+    /// An approval's scope was not one the round offered.
+    UnknownScope(Option<Scope>),
     Newer(u32),
     WrongFormat(String),
     NoAsk,
@@ -172,11 +183,12 @@ impl fmt::Display for FoldError {
                 write!(f, "a round that is {stage:?} cannot take a `{step}` step")
             }
             Self::NotShown => write!(f, "the approval names text the operator was not shown"),
-            Self::Newer(v) => write!(
+            Self::UnknownScope(scope) => write!(f, "the scope {scope:?} was not offered"),
+            Self::Newer(major) => write!(
                 f,
-                "this round is version {v}; this build reads version {FOLD_ROUND_V}"
+                "this round is version {major}; this build reads {FOLD_ROUND_SCHEMA}"
             ),
-            Self::WrongFormat(format) => write!(f, "`{format}` is not {FOLD_ROUND_FORMAT}"),
+            Self::WrongFormat(schema) => write!(f, "`{schema}` is not {FOLD_ROUND_SCHEMA}"),
             Self::NoAsk => write!(f, "the round does not start with its question"),
             Self::Parse(error) => write!(f, "the round does not parse: {error}"),
         }
@@ -200,7 +212,7 @@ fn label(field: &'static str, text: &str) -> Result<(), FoldError> {
     if text.trim().is_empty() {
         return Err(FoldError::Empty(field));
     }
-    bounded(field, text, MAX_INTERACTION_TEXT_BYTES)
+    bounded(field, text, MAX_LABEL_BYTES)
 }
 
 impl FoldStep {
@@ -229,8 +241,7 @@ impl FoldRound {
         }
         bounded("example", &ask.example, MAX_FOLD_TEXT_BYTES)?;
         Ok(Self {
-            v: FOLD_ROUND_V,
-            format: FOLD_ROUND_FORMAT.to_owned(),
+            schema: FOLD_ROUND_SCHEMA.to_owned(),
             id: ask.id,
             kind: ask.kind,
             host: ask.host,
@@ -241,6 +252,7 @@ impl FoldRound {
                     question: ask.question,
                     choices: ask.choices,
                     example: ask.example,
+                    scopes: ask.scopes,
                 },
             }],
             used: false,
@@ -250,19 +262,17 @@ impl FoldRound {
     /// Reads a round, refusing a newer version or another format.
     pub fn from_json(text: &str) -> Result<Self, FoldError> {
         #[derive(Deserialize)]
-        struct Version {
-            v: u32,
+        struct Schema {
+            schema: String,
         }
-        let version: Version =
+        let schema: Schema =
             serde_json::from_str(text).map_err(|error| FoldError::Parse(error.to_string()))?;
-        if version.v > FOLD_ROUND_V {
-            return Err(FoldError::Newer(version.v));
-        }
+        check_schema(&schema.schema, FOLD_ROUND_SCHEMA).map_err(|(newer, found)| match newer {
+            Some(major) => FoldError::Newer(major),
+            None => FoldError::WrongFormat(found),
+        })?;
         let round: Self =
             serde_json::from_str(text).map_err(|error| FoldError::Parse(error.to_string()))?;
-        if round.format != FOLD_ROUND_FORMAT {
-            return Err(FoldError::WrongFormat(round.format));
-        }
         if !matches!(
             round.steps.first().map(|step| &step.step),
             Some(FoldStep::Ask { .. })
@@ -287,6 +297,22 @@ impl FoldRound {
         match self.steps.first().map(|step| &step.step) {
             Some(FoldStep::Ask { choices, .. }) => choices,
             _ => &[],
+        }
+    }
+
+    /// The scopes an allowance may take; empty for a plain yes or no.
+    pub fn scopes(&self) -> &[Scope] {
+        match self.steps.first().map(|step| &step.step) {
+            Some(FoldStep::Ask { scopes, .. }) => scopes,
+            _ => &[],
+        }
+    }
+
+    /// The scope the operator approved, once the round is approved.
+    pub fn approved_scope(&self) -> Option<Scope> {
+        match self.steps.last().map(|step| &step.step) {
+            Some(FoldStep::Approve { scope, .. }) => *scope,
+            _ => None,
         }
     }
 
@@ -334,7 +360,7 @@ impl FoldRound {
     /// The approved text, once the round is approved.
     pub fn approved_text(&self) -> Option<&str> {
         match self.steps.last().map(|step| &step.step) {
-            Some(FoldStep::Approve { text }) => Some(text),
+            Some(FoldStep::Approve { text, .. }) => Some(text),
             _ => None,
         }
     }
@@ -356,6 +382,9 @@ impl FoldRound {
             (FoldStep::Final { .. }, FoldStage::Answered) => true,
             (FoldStep::Approve { .. } | FoldStep::Reject { .. }, FoldStage::Asked) => true,
             (FoldStep::Approve { .. } | FoldStep::Reject { .. }, FoldStage::Folded) => true,
+            // "Approve with my changes": the operator's own answer is final,
+            // with no folding round. Only an editable round has an answer.
+            (FoldStep::Approve { .. }, FoldStage::Answered) => self.kind.editable(),
             (FoldStep::Close, stage) => !stage.is_done(),
             _ => false,
         };
@@ -373,7 +402,7 @@ impl FoldRound {
                     }
                 }
                 bounded("answer", text, MAX_FOLD_TEXT_BYTES)?;
-                bounded("note", note, MAX_INTERACTION_TEXT_BYTES)?;
+                bounded("note", note, MAX_LABEL_BYTES)?;
             }
             FoldStep::Final { text } => {
                 if text.trim().is_empty() {
@@ -381,12 +410,20 @@ impl FoldRound {
                 }
                 bounded("folded version", text, MAX_FOLD_TEXT_BYTES)?;
             }
-            FoldStep::Approve { text } => {
+            FoldStep::Approve { text, scope } => {
                 if text != self.current_text() {
                     return Err(FoldError::NotShown);
                 }
+                let offered = self.scopes();
+                let fits = match scope {
+                    None => offered.is_empty(),
+                    Some(scope) => offered.contains(scope),
+                };
+                if !fits {
+                    return Err(FoldError::UnknownScope(*scope));
+                }
             }
-            FoldStep::Reject { note } => bounded("note", note, MAX_INTERACTION_TEXT_BYTES)?,
+            FoldStep::Reject { note } => bounded("note", note, MAX_LABEL_BYTES)?,
             FoldStep::Ask { .. } | FoldStep::Close => {}
         }
         self.steps.push(TimedStep { at_ms, step });
@@ -411,6 +448,7 @@ mod tests {
             question: question.to_owned(),
             choices,
             example: example.to_owned(),
+            scopes: Vec::new(),
         }
     }
 
@@ -465,6 +503,7 @@ mod tests {
                 40,
                 FoldStep::Approve {
                     text: "Kinds are Rust, registered once per kind.".to_owned(),
+                    scope: None,
                 },
             )
             .expect("approve");
@@ -485,6 +524,7 @@ mod tests {
                 20,
                 FoldStep::Approve {
                     text: "Kinds are Rust.".to_owned(),
+                    scope: None,
                 },
             )
             .expect("approve the example as it stands");
@@ -510,13 +550,55 @@ mod tests {
     }
 
     #[test]
+    fn the_operator_can_approve_their_own_changes_at_once() {
+        let mut round = question();
+        round
+            .apply(
+                20,
+                FoldStep::Answer {
+                    choice: Some(1),
+                    text: "Kinds are Rust, once each.".to_owned(),
+                    note: "final".to_owned(),
+                },
+            )
+            .expect("answer");
+        assert_eq!(
+            round.apply(
+                21,
+                FoldStep::Approve {
+                    text: "Kinds are Rust.".to_owned(),
+                    scope: None,
+                }
+            ),
+            Err(FoldError::NotShown),
+            "only the text the operator wrote"
+        );
+        round
+            .apply(
+                21,
+                FoldStep::Approve {
+                    text: "Kinds are Rust, once each.".to_owned(),
+                    scope: None,
+                },
+            )
+            .expect("approved with changes");
+        assert_eq!(round.stage(), FoldStage::Approved);
+        assert_eq!(round.approved_text(), Some("Kinds are Rust, once each."));
+        assert_eq!(
+            round.last_answer(),
+            Some((Some(1), "Kinds are Rust, once each.", "final"))
+        );
+    }
+
+    #[test]
     fn an_approval_must_name_the_text_the_operator_was_shown() {
         let mut round = question();
         assert_eq!(
             round.apply(
                 20,
                 FoldStep::Approve {
-                    text: "something else".to_owned()
+                    text: "something else".to_owned(),
+                    scope: None,
                 }
             ),
             Err(FoldError::NotShown)
@@ -550,6 +632,7 @@ mod tests {
             question: "q".to_owned(),
             choices: Vec::new(),
             example: String::new(),
+            scopes: Vec::new(),
         };
         assert!(round.apply(20, ask_again).is_err());
     }
@@ -586,6 +669,53 @@ mod tests {
             )
             .expect("deny");
         assert_eq!(round.rejection(), Some("not now"));
+    }
+
+    #[test]
+    fn an_allowance_takes_one_of_the_offered_scopes() {
+        let mut ask = asking(
+            FoldKind::Permission,
+            "Codex wants to click Save",
+            Vec::new(),
+            "app.click: the Library's Save button",
+        );
+        ask.scopes = vec![Scope::Once, Scope::Session];
+        let round = FoldRound::ask(ask, 10).expect("asks");
+        assert_eq!(round.scopes(), [Scope::Once, Scope::Session]);
+        let approve = |scope| FoldStep::Approve {
+            text: "app.click: the Library's Save button".to_owned(),
+            scope,
+        };
+        let mut none = round.clone();
+        assert_eq!(
+            none.apply(20, approve(None)),
+            Err(FoldError::UnknownScope(None)),
+            "a round that offers scopes needs one"
+        );
+        let mut always = round.clone();
+        assert_eq!(
+            always.apply(20, approve(Some(Scope::Always))),
+            Err(FoldError::UnknownScope(Some(Scope::Always))),
+            "only an offered scope"
+        );
+        let mut session = round;
+        session
+            .apply(20, approve(Some(Scope::Session)))
+            .expect("an offered scope");
+        assert_eq!(session.approved_scope(), Some(Scope::Session));
+
+        let mut plain = question();
+        assert_eq!(
+            plain.apply(
+                20,
+                FoldStep::Approve {
+                    text: "Kinds are Rust.".to_owned(),
+                    scope: Some(Scope::Once),
+                }
+            ),
+            Err(FoldError::UnknownScope(Some(Scope::Once))),
+            "a plain question takes no scope"
+        );
     }
 
     #[test]
@@ -634,15 +764,16 @@ mod tests {
         assert!(text.contains("\"at_ms\": 20"), "{text}");
         assert_eq!(FoldRound::from_json(&text), Ok(round.clone()));
 
-        let newer = text.replacen("\"v\": 1", "\"v\": 2", 1);
+        assert!(text.contains("\"schema\": \"dpl.fold-round/1\""), "{text}");
+        let newer = text.replacen(FOLD_ROUND_SCHEMA, "dpl.fold-round/2", 1);
         assert_eq!(FoldRound::from_json(&newer), Err(FoldError::Newer(2)));
-        let foreign = text.replacen(FOLD_ROUND_FORMAT, "dpl.other/1", 1);
+        let foreign = text.replacen(FOLD_ROUND_SCHEMA, "dpl.other/1", 1);
         assert!(matches!(
             FoldRound::from_json(&foreign),
             Err(FoldError::WrongFormat(_))
         ));
         assert!(matches!(
-            FoldRound::from_json("{\"v\": 1}"),
+            FoldRound::from_json("{\"schema\": \"dpl.fold-round/1\"}"),
             Err(FoldError::Parse(_))
         ));
     }
