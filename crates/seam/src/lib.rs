@@ -485,6 +485,9 @@ pub struct SeamState {
 pub struct PilotCall {
     pub body: Value,
     pub reply: std::sync::mpsc::Sender<Value>,
+    /// When the seam stops waiting. An answer after it reaches no one, so
+    /// the app closes the call's card then.
+    pub deadline: std::time::Instant,
 }
 
 /// How long a drive request may wait: the operator decides on a card first.
@@ -508,7 +511,15 @@ async fn post_pilot(State(s): State<Shared>, Json(body): Json<Value>) -> (Status
         );
     };
     let (reply, answer) = std::sync::mpsc::channel();
-    if sender.send(PilotCall { body, reply }).is_err() {
+    let deadline = std::time::Instant::now() + PILOT_WAIT;
+    if sender
+        .send(PilotCall {
+            body,
+            reply,
+            deadline,
+        })
+        .is_err()
+    {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({"error": "the app is not listening"})),

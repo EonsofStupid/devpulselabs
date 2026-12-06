@@ -150,22 +150,27 @@ operator only as a card for each turn.
 
 ### 4.2 D1: Claude Code drives the app
 
-- **New seam routes, in the internal build only** (the devtools feature,
-  until R312's `internal` lands):
-  - `GET /ui`: the semantic snapshot, in the pilot's agent projection,
-    bounded (200 nodes, 12 KiB by default);
-  - `POST /act`: one action on a node id (click, fill, type, press, scroll,
-    drag) or a navigate.
-- **Every `/act` is a grant request.**
-  - The app shows the card, and nothing runs until it is allowed.
+- **One new seam route, `POST /pilot`, in the internal build only** (the
+  devtools feature, until R312's `internal` lands). It carries a pilot
+  command to the app's driver (`crates/app/src/drive.rs`):
+  - a read (a snapshot in the pilot's agent projection, or the status)
+    answers at once, even while a card is open;
+  - a run of actions (click, fill, type, press, scroll, drag) is a grant
+    request.
+- **Every action is a grant request.**
+  - The app shows the card, and nothing runs until it is allowed or a kept
+    grant covers it.
   - Then the in-process runtime executes it through the same executor the
-    tests use (`action_batches`).
+    tests use.
   - Input stays marked synthetic, so privileged commands keep refusing an
     AI.
-- **One app-control MCP server**, a developer program (name proposed:
-  `crates/devtools/drive`, `dpl-dev-drive`). Its tools are `app_state`,
-  `app_snapshot`, `app_act` and `app_navigate`. It speaks to the seam with
-  the token. The plugin registers it (`.ai/.mcp.json`), and Cursor too.
+  - The seam stamps each request with its deadline (15 minutes). The card
+    shows the time left, flashes the window when it opens, and closes
+    itself when the asker stops waiting.
+- **One app-control MCP server**, a developer program (`crates/devtools/drive`,
+  `dpl-dev-drive`). Its tools are `app_status`, `app_snapshot`, `app_act`
+  and `app_navigate`. It speaks to the seam with the token. The plugin
+  registers it (`.ai/.mcp.json`), and Cursor too.
 - **The approval card for the coding AIs** (`dpl-dev-fold`) stays. The app's
   own card covers actions inside the app.
 
@@ -301,6 +306,25 @@ provider modes and the two policy files.
     - a browser `Origin` or a non-loopback `Host` is refused;
     - `publish_shell` wakes the UI;
     - 3 new tests cover it.
+
+- 2026-12-06, D1, on the dev run of `feat/d1-claude-drives`:
+  - **Reads through the MCP server** (`dpl-dev-drive`): `app_status`
+    returned the route and every hub; `app_snapshot` returned every tagged
+    control with its id (the Shows rail, Coach, Home, Present).
+  - **An action opened the in-app card** and nothing ran. Two live asks (a
+    click on "DevPulse News", then on "Shows") went unanswered for 15
+    minutes each. The first exposed a defect: the card stayed open after
+    the asker gave up, so a late allow would have acted for no one. Fixed:
+    each request carries its deadline, the card shows the time left,
+    flashes the window, and closes at the deadline. The second ask closed
+    itself on time ("the approval card expired before a decision").
+  - **A second defect:** while a card was open, every other call waited
+    behind it. Fixed: reads pass an open card; actions keep their order.
+    Live, with a card open, `app_snapshot` answered in 0.2 seconds.
+  - **Tests** (7 in the driver, 28 in the seam, 5 in the server, 8 in the
+    transport): an allow sends exactly the asked run to the runtime; a
+    refusal sends nothing and returns the operator's note; an expired call
+    is dropped unanswered; a read passes an open card.
 
 ## Decisions for the operator (through the card)
 
