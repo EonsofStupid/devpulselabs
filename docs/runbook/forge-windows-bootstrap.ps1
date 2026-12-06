@@ -12,6 +12,11 @@
 # in host mode, with the label `dpl-windows`. It runs as `ci`, never SYSTEM,
 # because rustup installs per user. The build cache lives in C:\ci\cargo,
 # outside every checkout.
+#
+# Postgres 18.7 runs as the service dpl-ci-postgres for the backend tests
+# (docs/plans/backend-postgres.md §3.8), on loopback only. Jobs reach it as
+# DPL_TEST_BACKEND, as the superuser dpl_ci, which makes the tests' scratch
+# databases. Its password is made once and kept in C:\ci\runner\postgres.secret.
 param(
     [string]$Url = '',
     [string]$Token = '',
@@ -28,6 +33,11 @@ $TaskName = 'dpl-forgejo-runner'
 $Git = 'C:\Program Files\Git\cmd\git.exe'
 $LibClang = 'C:\Program Files\LLVM\bin\libclang.dll'
 $Rustup = 'C:\Users\ci\.cargo\bin\rustup.exe'
+$PgZip = 'postgresql-18.7-1-windows-x64-binaries.zip'
+$PgRoot = 'C:\ci\pgsql'
+$PgData = 'C:\ci\pgdata'
+$PgService = 'dpl-ci-postgres'
+$PgSecret = "$RunnerHome\postgres.secret"
 
 # Each installer, checked before it runs.
 $Pins = @{
@@ -39,6 +49,8 @@ $Pins = @{
     # Forgejo publishes no Windows runner: built from the runner's v13.3.0 tag
     # with its pinned Go 1.26.11 (GOOS=windows, CGO_ENABLED=0).
     'forgejo-runner.exe'      = '5653886ed1fffb6f7988dddb151d9720e0326719403bc647e6b033aa446b9978'
+    # The official Postgres for Windows (inventory row 66).
+    'postgresql-18.7-1-windows-x64-binaries.zip' = 'ead0bbc27fb678fa24dcf86b738981323042abd073c744103bf7f3aed23f9a33'
 }
 
 function Stop-Verify([string]$Message) {
@@ -66,6 +78,9 @@ function Test-Provisioned {
     if (-not (Test-Path "$RunnerHome\.runner")) { Stop-Verify 'the runner is not registered' }
     if (-not (Select-String -Quiet -SimpleMatch "`"${Label}:host`"" "$RunnerHome\.runner")) { Stop-Verify "the runner is not labelled ${Label}:host" }
     if (-not (Select-String -Quiet -SimpleMatch 'DPL_FORGE_GIT: http' "$RunnerHome\config.yml")) { Stop-Verify 'the runner gives jobs no DPL_FORGE_GIT' }
+    $pg = Get-Service $PgService -ErrorAction SilentlyContinue
+    if (-not $pg -or $pg.Status -ne 'Running') { Stop-Verify "the service $PgService is not running" }
+    if (-not (Select-String -Quiet -SimpleMatch 'DPL_TEST_BACKEND: postgres://dpl_ci:' "$RunnerHome\config.yml")) { Stop-Verify 'the runner gives jobs no DPL_TEST_BACKEND' }
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     if (-not $task) { Stop-Verify "the scheduled task $TaskName is missing" }
     if ($task.Principal.UserId -notmatch '(^|\\)ci$') { Stop-Verify "$TaskName does not run as ci" }
@@ -73,7 +88,7 @@ function Test-Provisioned {
     foreach ($dir in 'C:\ci\cargo', 'C:\ci\src', "$RunnerHome\work") {
         if (-not (Test-Path $dir)) { Stop-Verify "$dir is missing" }
     }
-    Write-Output "verify: git, MSVC, libclang, rustup, runner $RunnerVersion, registration (${Label}:host), task and folders are all in place"
+    Write-Output "verify: git, MSVC, libclang, rustup, Postgres, runner $RunnerVersion, registration (${Label}:host), task and folders are all in place"
 }
 
 if ($VerifyOnly) {
@@ -137,6 +152,34 @@ if (-not (Test-Path $Rustup)) {
     if ($LASTEXITCODE -ne 0) { Stop-Verify "rustup-init failed ($LASTEXITCODE)" }
 }
 
+# 4b. Postgres for the backend tests: unpacked once, its data folder made
+#     once with the superuser dpl_ci, and registered as a service that
+#     starts with Windows. Postgres listens on localhost only by default.
+if (-not (Test-Path "$PgRoot\bin\pg_ctl.exe")) {
+    & tar -xf (Join-Path $Installers $PgZip) -C 'C:\ci' pgsql/bin pgsql/lib pgsql/share
+    if ($LASTEXITCODE -ne 0) { Stop-Verify "the Postgres zip did not unpack ($LASTEXITCODE)" }
+}
+New-Item -ItemType Directory -Force -Path $RunnerHome | Out-Null
+if (-not (Test-Path $PgSecret)) {
+    $bytes = New-Object byte[] 24
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    (($bytes | ForEach-Object { $_.ToString('x2') }) -join '') | Set-Content -NoNewline -Encoding ascii $PgSecret
+}
+$PgPassword = (Get-Content -Raw $PgSecret).Trim()
+if (-not (Test-Path "$PgData\PG_VERSION")) {
+    $pwfile = Join-Path $env:TEMP 'dpl-ci-postgres.pw'
+    Set-Content -NoNewline -Encoding ascii $pwfile $PgPassword
+    & "$PgRoot\bin\initdb.exe" -D $PgData -U dpl_ci "--pwfile=$pwfile" -A scram-sha-256 -E UTF8 --no-instructions
+    $initdb = $LASTEXITCODE
+    Remove-Item -Force $pwfile
+    if ($initdb -ne 0) { Stop-Verify "initdb failed ($initdb)" }
+}
+if (-not (Get-Service $PgService -ErrorAction SilentlyContinue)) {
+    & "$PgRoot\bin\pg_ctl.exe" register -N $PgService -D $PgData -S auto
+    if ($LASTEXITCODE -ne 0) { Stop-Verify "the service $PgService did not register ($LASTEXITCODE)" }
+}
+Start-Service $PgService
+
 # 5. The runner, its configuration, and its registration (once).
 if (-not $Url) { Stop-Verify '-Url is needed (Forgejo as this VM reaches it)' }
 New-Item -ItemType Directory -Force -Path $RunnerHome, "$RunnerHome\work", 'C:\ci\cargo', 'C:\ci\src' | Out-Null
@@ -156,6 +199,7 @@ runner:
     DPL_FORGE_GIT: $Url
     CARGO_TARGET_DIR: 'C:\ci\cargo\devpulselabs'
     LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
+    DPL_TEST_BACKEND: 'postgres://dpl_ci:$PgPassword@127.0.0.1:5432/postgres'
 cache:
   enabled: false
 host:

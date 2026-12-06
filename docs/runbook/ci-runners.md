@@ -186,6 +186,23 @@ own `win11` desktop VM is never touched. On platinum:
      `hades/devpulselabs`) and `-PasswordFile`.
    - `-VerifyOnly` audits without changing anything.
 
+**Postgres for the backend tests** (plan `backend-postgres` BE1,
+2026-12-06). `cargo green` needs a Postgres it may make scratch databases
+on, named in `DPL_TEST_BACKEND`. Each forge runner supplies its own, through
+its bootstrap. Both scripts are idempotent, so on a runner that already
+exists, re-running them adds Postgres and keeps everything else. On
+platinum:
+- **Linux:** push `forge-runner-bootstrap.sh` in again and run it with the
+  same `--url` (no token: the runner is registered). It installs Postgres 18
+  from the Postgres project's apt repository, makes the role `dpl_ci`, and
+  writes `DPL_TEST_BACKEND` into the runner's `config.yml`.
+- **Windows:** copy `postgresql-18.7-1-windows-x64-binaries.zip` (inventory
+  row 66; pinned in the script) and `forge-windows-bootstrap.ps1` to
+  `C:\ci\installers`. Then run the script with `-Url` and `-PasswordFile`. It
+  makes the service `dpl-ci-postgres` and writes `DPL_TEST_BACKEND`.
+- **Check both** with `--verify-only` and `-VerifyOnly`. They name Postgres
+  in their last line.
+
 ## Historical estate recovery reference
 
 The sections below document the former private-repository estate. They

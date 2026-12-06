@@ -12,6 +12,12 @@
 # in host mode, with the label `dpl-linux`. The build cache lives outside
 # every checkout, in /ci/cargo, so a run rebuilds only what changed.
 #
+# Postgres 18 runs in the container for the backend tests
+# (docs/plans/backend-postgres.md §3.8), on loopback only. Jobs reach it as
+# DPL_TEST_BACKEND, as the role dpl_ci, which may create the scratch
+# databases the tests make. Its password is made once and kept in
+# $RUNNER_HOME/postgres.secret (root only).
+#
 # `--url` is Forgejo as the container reaches it. Jobs get it as
 # DPL_FORGE_GIT, so no server address is written into the public repo's
 # workflow file.
@@ -23,6 +29,8 @@ RUNNER_HOME=/ci/runner
 RUNNER_NAME=dpl-ci-linux
 RUNNER_LABEL=dpl-linux
 UNIT=/etc/systemd/system/forgejo-runner.service
+PG_MAJOR=18
+PG_SECRET=$RUNNER_HOME/postgres.secret
 
 URL=""
 TOKEN=""
@@ -54,10 +62,13 @@ verify() {
     || fail "$UNIT does not run $RUNNER_HOME's runner"
   systemctl is-active --quiet forgejo-runner || fail "forgejo-runner.service is not active"
   grep -q "DPL_FORGE_GIT: http" "$RUNNER_HOME/config.yml" || fail "the runner gives jobs no DPL_FORGE_GIT"
+  dpkg -s "postgresql-$PG_MAJOR" >/dev/null 2>&1 || fail "Postgres $PG_MAJOR is not installed"
+  pg_isready -q -h 127.0.0.1 -p 5432 || fail "Postgres is not answering on 127.0.0.1:5432"
+  grep -q "DPL_TEST_BACKEND: postgres://dpl_ci:" "$RUNNER_HOME/config.yml"     || fail "the runner gives jobs no DPL_TEST_BACKEND"
   for dir in /ci/cargo /ci/src "$RUNNER_HOME"; do
     [ "$(stat -c %U "$dir")" = "$RUNNER_USER" ] || fail "$dir is not owned by $RUNNER_USER"
   done
-  echo "verify: user, packages, rustup, runner $RUNNER_VERSION, registration ($RUNNER_LABEL:host), service and folders are all in place"
+  echo "verify: user, packages, rustup, Postgres $PG_MAJOR, runner $RUNNER_VERSION, registration ($RUNNER_LABEL:host), service and folders are all in place"
 }
 
 if [ "$VERIFY_ONLY" = 1 ]; then
@@ -83,6 +94,26 @@ apt-get install -y -qq \
 id "$RUNNER_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$RUNNER_USER"
 mkdir -p /ci/cargo /ci/src "$RUNNER_HOME/work"
 chown -R "$RUNNER_USER:$RUNNER_USER" /ci
+
+# 2b. Postgres for the backend tests, from the Postgres project's own apt
+#     repository (Ubuntu 24.04 ships only 16), on loopback only.
+if ! dpkg -s "postgresql-$PG_MAJOR" >/dev/null 2>&1; then
+  apt-get install -y -qq postgresql-common
+  /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+  apt-get install -y -qq "postgresql-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector"
+fi
+systemctl enable --now postgresql
+for _ in $(seq 1 30); do pg_isready -q -h 127.0.0.1 -p 5432 && break; sleep 1; done
+if [ ! -s "$PG_SECRET" ]; then
+  (umask 077 && tr -dc 'a-f0-9' </dev/urandom | head -c 48 > "$PG_SECRET")
+fi
+chmod 600 "$PG_SECRET"
+PG_PASSWORD=$(cat "$PG_SECRET")
+runuser -u postgres -- psql -q -v ON_ERROR_STOP=1 -v pw="$PG_PASSWORD" <<'SQL'
+select format('create role dpl_ci login createdb password %L', :'pw')
+  where not exists (select from pg_roles where rolname = 'dpl_ci') \gexec
+select format('alter role dpl_ci login createdb password %L', :'pw') \gexec
+SQL
 
 # 3. rustup with no default toolchain: each run installs the one that
 #    rust-toolchain.toml pins.
@@ -115,12 +146,14 @@ runner:
   envs:
     DPL_FORGE_GIT: $URL
     CARGO_TARGET_DIR: /ci/cargo/devpulselabs
+    DPL_TEST_BACKEND: postgres://dpl_ci:$PG_PASSWORD@127.0.0.1:5432/postgres
 cache:
   enabled: false
 host:
   workdir_parent: $RUNNER_HOME/work
 YAML
 chown "$RUNNER_USER:$RUNNER_USER" "$RUNNER_HOME/config.yml"
+chmod 600 "$RUNNER_HOME/config.yml"
 if [ ! -f "$RUNNER_HOME/.runner" ]; then
   [ -n "$TOKEN" ] || fail "--token is needed to register"
   (cd "$RUNNER_HOME" && runuser -u "$RUNNER_USER" -- forgejo-runner register --no-interactive \

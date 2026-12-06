@@ -14,8 +14,8 @@ asked for the following (not recorded as a requirement):
 
 **Status:** approved through the approval card on 2026-12-06, as written
 (round `question-1796594574496-91396`), with the order in §4 and the
-inventory rows in §7. BE0 was proven the same day (§8). BE1 starts when D1
-lands.
+inventory rows in §7. BE0 was proven the same day (§8). BE1, the adapter, is
+built on its branch (§8); BE2, bots, is next.
 
 ## 1. Goal
 
@@ -318,3 +318,36 @@ BE5, BE6, BE7.
 
   The schema was then dropped. The host reaches the published port. The
   secret is at `%LOCALAPPDATA%\DevPULSE\backend\secret`.
+- 2026-12-06, BE1, on `feat/be1-backend-adapter`:
+  - **`dpl-backend`:** the address (`dpl.backend/1` and its secret), the
+    numbered migrations under an advisory lock, the worker thread, and
+    scratch databases. Its 13 tests run on the real Postgres:
+    - every migration applies once, also with two opens at once;
+    - a newer schema and an edited migration are refused, and nothing is
+      written;
+    - a server that does not answer is named plainly;
+    - the worker reports ready, not set up and not reachable.
+  - **`cargo xtask backend up`** found the existing container and kept its
+    secret. In a drill with its own container and folder, it made a new
+    container on the next free loopback port, from the pinned image, and
+    removed its env file. The drill's container and volume were then
+    removed.
+  - **The real exe (dev run):** the log read `connecting`, then `ready` 70
+    ms later. The status bar read "Backend: ready".
+    - I stopped the container at 23:26:57Z; at 23:27:02Z the cell read "not
+      reachable", with Postgres's own reason on the card.
+    - I started it at 23:27:03Z; the quiet retry brought it back to "ready"
+      at 23:27:32Z.
+
+    Try again on the card is covered by the shell's test; clicking it live
+    would itself need the operator's approval card.
+  - **Screenshots** at 1440×900 and 1100×700 on a scratch library
+    (`docs/proof/be1-backend/`). The cell fits at both sizes.
+  - **Deviations from §3:**
+    - The card has no "Open the backend log" yet. In installed mode the
+      server's log is the container's (`docker logs devpulselabs-pg`); the
+      button comes with carried mode (BE7), which writes its own log.
+    - The `uuid` crate is not added until BE2, its first use.
+  - **The forge lanes** need their runners re-provisioned with Postgres
+    (`docs/runbook/ci-runners.md`). Auto mode refused my run of the
+    bootstrap on platinum; it is the operator's to run.

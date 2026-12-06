@@ -1,0 +1,173 @@
+//! The one backend adapter (plan `backend-postgres` §3.2).
+//!
+//! This is the only crate that knows which engine holds DevPULSE's lasting
+//! records: the driver, the SQL, the migrations and the address all live
+//! here. Each domain declares what it needs as a port (a trait and its
+//! records) in its own pure crate, and this crate implements the ports.
+//! Changing the engine means a new implementation of the ports here; no
+//! surface or domain code changes.
+//!
+//! - [`address`]: where the backend is, read from the platform's state
+//!   folder, which the caller passes.
+//! - [`migrate`]: the schema's numbered history.
+//! - [`worker`]: the backend's own thread, so the app never waits on it.
+//! - [`scratch`]: a database of its own for one test or one drill.
+
+pub mod address;
+pub mod migrate;
+pub mod scratch;
+pub mod worker;
+
+#[cfg(test)]
+mod tests;
+
+use address::{Address, Secret};
+use std::fmt;
+use std::path::PathBuf;
+
+/// Why the backend cannot be used, in the operator's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BackendError {
+    /// No `backend.json` on this computer yet.
+    NotSetUp { dir: PathBuf },
+    /// A file that exists but cannot be used.
+    Unreadable { path: PathBuf, reason: String },
+    /// The server did not answer.
+    Unreachable { address: String, reason: String },
+    /// The backend was moved on by a newer DevPULSE.
+    NewerSchema { found: u32, known: u32 },
+    /// An applied migration's file has changed since.
+    ChangedMigration { version: u32 },
+    /// A migration failed; nothing of it was kept.
+    Migration { version: u32, reason: String },
+    /// A query failed.
+    Query { reason: String },
+}
+
+impl fmt::Display for BackendError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotSetUp { dir } => write!(
+                f,
+                "No backend is set up on this computer: {} has no {}. \
+                 Run `cargo xtask backend up`.",
+                dir.display(),
+                address::FILE
+            ),
+            Self::Unreadable { path, reason } => {
+                write!(f, "{} cannot be used: {reason}", path.display())
+            }
+            Self::Unreachable { address, reason } => {
+                write!(f, "{address} did not answer: {reason}")
+            }
+            Self::NewerSchema { found, known } => write!(
+                f,
+                "The backend's schema is number {found}, newer than this \
+                 DevPULSE knows ({known}). Nothing was changed; update DevPULSE."
+            ),
+            Self::ChangedMigration { version } => write!(
+                f,
+                "Migration {version} was edited after it was applied. \
+                 Nothing was changed; a schema change is always a new file."
+            ),
+            Self::Migration { version, reason } => write!(
+                f,
+                "Migration {version} failed, and none of it was kept: {reason}"
+            ),
+            Self::Query { reason } => write!(f, "The backend refused a query: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for BackendError {}
+
+/// The whole error, its causes included: a driver's own message is often in
+/// its source.
+fn plain(error: &postgres::Error) -> String {
+    let mut text = error.to_string();
+    let mut next = std::error::Error::source(error);
+    while let Some(cause) = next {
+        let line = cause.to_string();
+        if !text.contains(&line) {
+            text.push_str(": ");
+            text.push_str(&line);
+        }
+        next = cause.source();
+    }
+    text
+}
+
+fn connect(address: &Address, secret: &Secret) -> Result<postgres::Client, BackendError> {
+    address
+        .config(secret)
+        .connect(postgres::NoTls)
+        .map_err(|error| BackendError::Unreachable {
+            address: address.to_string(),
+            reason: plain(&error),
+        })
+}
+
+/// An open backend, its schema brought up to date.
+pub struct Backend {
+    client: postgres::Client,
+    address: Address,
+    schema: u32,
+}
+
+impl Backend {
+    /// Connects and applies every migration the backend lacks. A newer
+    /// schema is refused before anything is written.
+    pub fn open(address: &Address, secret: &Secret) -> Result<Self, BackendError> {
+        let mut client = connect(address, secret)?;
+        let schema = migrate::apply(&mut client)?;
+        Ok(Self {
+            client,
+            address: address.clone(),
+            schema,
+        })
+    }
+
+    pub fn schema(&self) -> u32 {
+        self.schema
+    }
+
+    pub fn address(&self) -> &Address {
+        &self.address
+    }
+
+    /// Whether the connection still answers.
+    pub fn ping(&mut self) -> Result<(), BackendError> {
+        self.client
+            .simple_query("select 1")
+            .map(|_| ())
+            .map_err(|error| BackendError::Unreachable {
+                address: self.address.to_string(),
+                reason: plain(&error),
+            })
+    }
+}
+
+/// What a backend says about itself, read without changing it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Probe {
+    /// The server's own version, as it reports it.
+    pub server: String,
+    /// The schema number; `None` when it was never migrated.
+    pub schema: Option<u32>,
+}
+
+/// Connects, reads the server version and the schema number, and changes
+/// nothing.
+pub fn probe(address: &Address, secret: &Secret) -> Result<Probe, BackendError> {
+    let mut client = connect(address, secret)?;
+    let server = client
+        .query_one("show server_version", &[])
+        .map_err(|error| BackendError::Query {
+            reason: plain(&error),
+        })?
+        .get(0);
+    Ok(Probe {
+        server,
+        schema: migrate::current(&mut client)?,
+    })
+}

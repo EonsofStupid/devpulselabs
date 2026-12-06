@@ -63,16 +63,11 @@ fn state_home() -> Result<PathBuf, String> {
 }
 
 fn state_home_from(get: impl Fn(&str) -> Option<PathBuf>) -> Result<PathBuf, String> {
-    let base = if let Some(path) = get("DPL_CHAT_STATE_HOME") {
-        Some(path)
-    } else if cfg!(windows) {
-        get("LOCALAPPDATA").map(|path| path.join("DevPULSE/chat"))
-    } else if cfg!(target_os = "linux") {
-        get("XDG_STATE_HOME")
-            .or_else(|| get("HOME").map(|path| path.join(".local/state")))
-            .map(|path| path.join("devpulse/chat"))
-    } else {
-        None
+    let base = match get("DPL_CHAT_STATE_HOME") {
+        Some(path) => Some(path),
+        None => dpl_roots::machine::state_home_from(&get)
+            .ok()
+            .map(|home| home.join("chat")),
     };
     base.filter(|path| path.is_absolute())
         .ok_or_else(|| "The machine-local chat folder is unavailable. Configure an absolute OS profile folder before setting up project chats.".into())

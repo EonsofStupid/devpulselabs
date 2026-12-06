@@ -15,7 +15,7 @@ authored data      tokens/*.json · dptools-deps/sources.*.toml
 DOCUMENT crates    dpl-doc · dpl-comp · dpl-workflows · dpl-grant (pure serde data;
                    schema_v + newer-refusal + crash-safe tmp/bak writes)
 ENGINE crates      dpl-proc · dpl-roots · dpl-engine-{capture,media,steps,ae,browser} ·
-                   dpl-index · dpl-estate · dpl-landing · dpl-tools-deps ·
+                   dpl-index · dpl-estate · dpl-backend · dpl-landing · dpl-tools-deps ·
                    dpl-lottie · dpl-guide · dpl-intent · dpl-ledger · dpl-svg
                    (IO + subprocess leaves per ADR-009; egui-free; dpl-proc,
                    dpl-intent, and dpl-svg are pure LAW crates, ∅ deps;
@@ -101,6 +101,7 @@ brainstorm board document and emits its typed ops; the host owns all IO.
 | dpl-estate | fjall, moka, serde, serde_json | Ring-0 persistence, no app types |
 | dpl-intent | ∅ | the operator-intent proof must never learn to serialize, clone, or arrive over a wire (signal-ledger plan §9.3) |
 | dpl-svg | ∅ | the icon-subset SVG law is dependency-free — parsing, flattening, and stroking are owned (ADR-015) |
+| dpl-backend | postgres, serde, serde_json, sha2 | the one backend adapter (plan `backend-postgres` §3.2): the only crate that knows which engine holds the lasting records. Domains declare ports in their own pure crates; this crate implements them. No egui, no domain UI, no TLS (the backend is reached on this computer only); `sha2` checks each applied migration |
 | dpl-grant | serde, serde_json | the one approval and scoped-grant primitive (plan `ai-drives-the-app` §4.1) stays pure data: no IO, egui, engine or provider dependency. Every domain consumes it; it consumes none. Its card is painted by ColdLight (`patterns/grant.rs`) |
 
 Adding an edge to these crates is a DECISION: amend the table here + in
