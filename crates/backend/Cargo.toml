@@ -6,7 +6,9 @@ publish.workspace = true
 description = "The one backend adapter: the only crate that knows the engines behind DevPULSE's lasting records"
 
 [dependencies]
+dpl-ai-accounts.workspace = true
 dpl-ai-core.workspace = true
+dpl-ai-profiles.workspace = true
 dpl-workflows.workspace = true
 postgres.workspace = true
 serde.workspace = true

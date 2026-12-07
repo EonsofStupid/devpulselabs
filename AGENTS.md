@@ -197,6 +197,13 @@ The tool depot is staged beside it from
     `DPL_TEST_BACKEND` (`postgres://user:password@host:port/database`).
   - A drill that must not touch the operator's records sets
     `DPL_BACKEND_HOME` to a scratch folder holding its own `backend.json`.
+    `cargo xtask backend scratch <dir>` makes that folder and a scratch
+    database on this computer's backend; `cargo xtask backend drop <dir>`
+    removes both (it refuses anything that is not a scratch database).
+  - `cargo xtask backend carry-ai <ai-folder>` is the one-time move of the
+    AI stores from their old Turso files (BE2). It reads a copy, adds only
+    what the backend lacks, checks every moved row, and leaves the files as
+    they were. A second run moves nothing.
 - The pre-push hook (`.githooks/pre-push`; fresh clones run
   `git config core.hooksPath .githooks` once) runs formatting and clippy
   only (R295). Never bypass it with --no-verify. The full gate, `cargo

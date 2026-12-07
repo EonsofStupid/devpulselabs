@@ -13,32 +13,28 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-06)
 
-**BE1 of the backbone, on branch `feat/be1-backend-adapter`**
-([`plans/backend-postgres.md`](plans/backend-postgres.md), re-planned and
-approved through the card 2026-12-06). Asked 2026-12-06:
-- Postgres, not Turso or libSQL, through one backend adapter;
-- chat with saved bots: a provider, instructions, tasks and a taxonomy
-  boundary, kept until deleted;
-- Dragonfly for live chats;
-- the chat developing the app through our MCP servers.
+**BE2 of the backbone, on branch `feat/be2-bots`**
+([`plans/backend-postgres.md`](plans/backend-postgres.md)). Chat has saved
+bots:
+- **New chat** asks three things: who will help (the everyday assistant,
+  one of your bots, or + New bot), which AI, and the task.
+- **A bot** is a name, the AI it runs on, its instructions, its kind of work
+  and tasks. It starts from one of the 11 example roles or from nothing,
+  and is kept until deleted.
+- **The kinds of work** are data: Development (Planning, Research,
+  Brainstorming, Code, Review, Testing) and Content (Writing, Image, Video,
+  Slides, Audio). A task can be added from the bot card.
+- **Everything lives in Postgres** through the one adapter: bots, the
+  taxonomy, provider profiles, and the activation ledger. Turso is gone
+  from `crates/ai/`; the operator's two activation records moved and were
+  checked, and the old files were left as they were.
+- **Proven on the real exe** on a scratch database: a bot made from Skeptic
+  was saved, and found again after a relaunch.
 
-BE1 is the adapter:
-- **`dpl-backend`** is the only crate that knows the engine. It holds the
-  address (`dpl.backend/1`), the numbered migrations, the worker thread and
-  scratch databases.
-- **DevPULSE's own Postgres** (18.7 with pgvector 0.8.7) runs in Docker
-  Desktop as `devpulselabs-pg`, on `127.0.0.1` only. `cargo xtask backend
-  up` makes or starts it, and `status` reads it.
-- **Its address and secret are machine-local,** in
-  `%LOCALAPPDATA%\DevPULSE\backend\` (`dpl_roots::machine`), never in the
-  library.
-- **The status bar has a Backend cell,** "Backend: ready", whose card says
-  why when the backend is not ready and offers Try again. Live on the dev
-  run, a stopped container showed "not reachable" within 5 seconds and
-  recovered by itself 29 seconds after it was started.
-- **`cargo green` runs the backend tests on a real Postgres** and fails
-  without one. The hosted lanes bring their own; the forge runners need
-  theirs (waiting on the operator).
+**BE1 landed** (#351, fixed in #352): `dpl-backend`, DevPULSE's own
+Postgres (`devpulselabs-pg`), the status bar's Backend cell, and the gate's
+backend phase. The forge runners still need their Postgres (Waiting on the
+operator).
 
 **D1 landed** (#350):
 - Claude Code (and Cursor) can see and act on the running app through
@@ -314,7 +310,7 @@ commit as the audit table.
 | (d) Tests | Draft standard in `449bd60`; results held. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. Next M3–M5, then M8. |
 | Moments, R314 | Not written. |
-| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Re-planned and approved 2026-12-06: one adapter, bots, Dragonfly. BE0 proven; BE1 on its branch; BE2 (bots) next. |
+| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Re-planned and approved 2026-12-06: one adapter, bots, Dragonfly. BE1 landed (#351, #352); BE2 (bots) on its branch; BE3 next. |
 | [Internal build](plans/internal-build.md), R312, R313 | IB1, then code context. No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
@@ -328,11 +324,11 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **BE1 lands.** The forge runners get their Postgres when the operator
-   runs the two bootstraps (`docs/runbook/ci-runners.md`).
-2. **D1's live allow,** when the operator is at the app (one minute).
-3. **BE2:** bots and the taxonomy in New chat; AI accounts and profiles
-   off Turso.
+1. **BE2 lands,** and the AI store move runs once more after the exe is
+   rebuilt.
+2. **The forge runners get their Postgres** when the operator runs the two
+   bootstraps (`docs/runbook/ci-runners.md`).
+3. **D1's live allow,** when the operator is at the app (one minute).
 4. **BE3:** chats on the backend, live through Dragonfly.
 5. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
    **BE5 to BE7**, then **A5**.

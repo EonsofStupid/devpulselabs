@@ -29,10 +29,15 @@ schema, R305–R307), ADR-017 (capabilities).
 - **Every AI DevPULSE knows is a catalog entry** (`dpl.ai-catalog/1`):
   `crates/ai/core/catalog/acp-registry.json`, the vendored ACP registry,
   pinned by sha256; and `devpulse.json`, our own entries.
-- **The operator's AI data** lives in the account's `.userdata/.ai/` (see
-  `library.md`):
-  - accounts: `chat/accounts.db`;
-  - profiles: `chat/provider-profiles.db`.
+- **The operator's AI records** live in the backend (`library.md`,
+  `plans/backend-postgres.md`), each behind a port in its own crate:
+  - saved bots: `dpl_ai_core::bots::BotStore` (`ai.bots`, `ai.bot_tasks`);
+  - provider profiles: `dpl_ai_profiles::ProfileStore` (`ai.provider_profiles`);
+  - the activation ledger and permission modes: `dpl_ai_accounts::AccountStore`
+    (`ai.provider_activations`, `ai.provider_settings`). The ledger is held in
+    memory; its changes are queued and kept through the backend's worker.
+- **The operator's AI files** (roles, rooms, project chats) stay in the
+  account's `.userdata/.ai/`.
 - **A vendor's own history** stays in the vendor's folder
   (`~/.codex/sessions`, `~/.claude/projects`). It is read, never copied.
 - **To add an AI with no rebuild:** a catalog entry in the library. AH2

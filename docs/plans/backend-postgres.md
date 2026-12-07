@@ -14,8 +14,9 @@ asked for the following (not recorded as a requirement):
 
 **Status:** approved through the approval card on 2026-12-06, as written
 (round `question-1796594574496-91396`), with the order in §4 and the
-inventory rows in §7. BE0 was proven the same day (§8). BE1, the adapter, is
-built on its branch (§8); BE2, bots, is next.
+inventory rows in §7. BE0 was proven the same day (§8). BE1 landed (#351, #352). BE2,
+saved bots and the AI stores off Turso, is built on its branch (§8); BE3 is
+next.
 
 ## 1. Goal
 
@@ -351,3 +352,48 @@ BE5, BE6, BE7.
   - **The forge lanes** need their runners re-provisioned with Postgres
     (`docs/runbook/ci-runners.md`). Auto mode refused my run of the
     bootstrap on platinum; it is the operator's to run.
+- 2026-12-06, BE1 on `main`: the hosted Linux and Linux ARM lanes passed
+  with the pinned service container. Hosted Windows failed one test: its
+  trust-auth Postgres has no password, and an empty secret file was
+  refused. Fixed in #352: an empty secret means no password; a missing one
+  is still refused.
+- 2026-12-06, BE2, on `feat/be2-bots`:
+  - **The taxonomy** is `dpl.taxonomy/1` with its schema, and the approved
+    seed (Development, Content) is refreshed on every open. The operator's
+    own tasks are records; a built-in task cannot be removed.
+  - **Bots** (`dpl_ai_core::bots`): a bot is kept until deleted, an edit
+    keeps its id, and a task from another boundary is refused. Removing a
+    task unlinks it from its bots; deleting a bot leaves its chats.
+  - **New chat:** 1. Who will help? (the everyday assistant, your bots, +
+    New bot, Edit), 2. the AI, 3. the task. A chosen bot's instructions
+    start the chat. The 11 roles became the bot card's examples.
+  - **The frame never waits.** The host hands each store call to the
+    backend's worker (`Worker::run`) and answers the window on a later
+    frame. The activation ledger is held in memory; its changes are queued
+    and kept through the worker; its stored rows load when the backend
+    answers, and a change made in this session wins. All of this runs in
+    the chat window's own frame, so it starts when the chat opens, as the
+    provider activations that write the ledger always have.
+  - **Turso left `crates/ai/`.** The rows moved once with `cargo xtask
+    backend carry-ai`. On the operator's real files, drilled into a
+    scratch database first: 2 activation records (Codex 0.163.0, Grok
+    0.2.112), no profiles and no permission modes. A second run moved
+    nothing, and the six original files kept their sha256. Then the same
+    move into the operator's backend, checked the same way.
+  - **Tests:** 18 on the real Postgres in `dpl-backend` (taxonomy, bots,
+    profiles, the ledger's records to the millisecond, no secret column),
+    the ledger's in-memory rules, and the bot card in kittest (made from an
+    example, saved and chosen; no instructions refused; delete asks first;
+    an unreachable backend says why).
+  - **The real exe, on a scratch backend database:** `chat-bots` made a bot
+    from Skeptic with the Review task (the database row shows Skeptic,
+    Codex, `skeptic`, Development, Review), and `chat-bots-kept` found it
+    after a relaunch. `chat-new` passes with the new step and no backend.
+    On the dev run with the chat open, the ledger loaded both records from
+    Postgres.
+  - **Found by the drill:** in a small chat window the bot card's task row
+    sat below the fold; the instructions box was made shorter and the card
+    sized from the window.
+  - **Not drilled live:** a permission-mode change reaching Postgres from
+    the running app (no sign-in flow ran); the ledger and backend tests
+    cover it.

@@ -6,6 +6,8 @@
 //! the secret: it reaches Docker through a short-lived env file and the test
 //! run through its environment.
 
+mod carry;
+
 use dpl_backend::address::{Address, Secret, FOLDER};
 use std::path::PathBuf;
 use std::process::Command;
@@ -59,7 +61,11 @@ pub(crate) fn run(arguments: &[String]) -> Result<(), String> {
         Some("status") => status(),
         Some("scratch") => scratch(arguments.get(1)),
         Some("drop") => drop_scratch(arguments.get(1)),
-        _ => Err("usage: cargo xtask backend up|status|scratch <dir>|drop <dir>".to_owned()),
+        Some("carry-ai") => carry_ai(arguments.get(1)),
+        _ => Err(
+            "usage: cargo xtask backend up|status|scratch <dir>|drop <dir>|carry-ai <ai-folder>"
+                .to_owned(),
+        ),
     }
 }
 
@@ -235,6 +241,33 @@ fn drop_scratch(dir: Option<&String>) -> Result<(), String> {
         let _ = std::fs::remove_file(dir.join(name));
     }
     println!("backend: dropped {}", drill.database);
+    Ok(())
+}
+
+/// The one-time move of the AI stores from `<ai-folder>`'s Turso files
+/// (`<library>/accounts/<account>/.userdata/.ai`): see `carry.rs`.
+fn carry_ai(folder: Option<&String>) -> Result<(), String> {
+    let folder = PathBuf::from(folder.ok_or("usage: cargo xtask backend carry-ai <ai-folder>")?);
+    let (address, secret) = Address::load(&dir()?).map_err(|error| format!("backend: {error}"))?;
+    let mut backend = dpl_backend::Backend::open(&address, &secret)
+        .map_err(|error| format!("backend: {error}"))?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_millis());
+    let scratch = std::path::absolute(crate::target_dir().join("carry-ai").join(stamp.to_string()))
+        .map_err(|error| format!("backend: {error}"))?;
+    let carried = carry::carry(&mut backend, &folder, &scratch)
+        .map_err(|error| format!("backend: carry-ai: {error}"))?;
+    let _ = std::fs::remove_dir_all(&scratch);
+    println!("backend: carried from {} into {address}", folder.display());
+    for (what, (found, moved)) in [
+        ("provider profiles", carried.profiles),
+        ("activation records", carried.evidence),
+        ("permission modes", carried.modes),
+    ] {
+        println!("  {what}: {found} found, {moved} moved and checked");
+    }
+    println!("  the Turso files were read from a copy and left as they were");
     Ok(())
 }
 

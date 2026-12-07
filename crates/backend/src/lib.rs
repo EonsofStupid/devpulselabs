@@ -13,7 +13,7 @@
 //! - [`worker`]: the backend's own thread, so the app never waits on it.
 //! - [`scratch`]: a database of its own for one test or one drill.
 //! - [`work`]: the work taxonomy's store (`dpl_workflows::taxonomy`).
-//! - [`ai`]: saved bots' store (`dpl_ai_core::bots`).
+//! - [`ai`]: saved bots, provider profiles and activation evidence.
 
 pub mod address;
 pub mod ai;
@@ -142,6 +142,20 @@ impl Backend {
 
     pub fn address(&self) -> &Address {
         &self.address
+    }
+
+    /// Provider profiles' store.
+    pub fn profiles(&mut self) -> ai::Profiles<'_> {
+        ai::Profiles {
+            client: &mut self.client,
+        }
+    }
+
+    /// Activation evidence and permission modes.
+    pub fn accounts(&mut self) -> ai::Accounts<'_> {
+        ai::Accounts {
+            client: &mut self.client,
+        }
     }
 
     /// Saved bots' store.

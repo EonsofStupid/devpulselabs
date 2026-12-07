@@ -338,3 +338,97 @@ fn a_bot_is_kept_until_deleted_with_its_provider_instructions_and_tasks() {
         .delete(&saved.id)
         .expect("deleting twice is not an error");
 }
+
+#[test]
+fn profiles_and_activation_evidence_round_trip_with_no_secret_column() {
+    use dpl_ai_accounts::{AccountStore, ActivationLedger, EvidenceState};
+    use dpl_ai_core::approval::PermissionMode;
+    use dpl_ai_core::provider::ProviderId;
+    use dpl_ai_profiles::{
+        ProfileStore, ProviderConfigurationKind, ProviderProfile, ProviderProfileDraft,
+    };
+
+    let db = scratch("accounts");
+    let mut backend = Backend::open(&db.address(), db.secret()).expect("opens");
+
+    let mut draft = ProviderProfileDraft::for_kind(ProviderConfigurationKind::Local);
+    draft.display_name = "Studio model".into();
+    draft.model = "devpulse-8b".into();
+    let profile = ProviderProfile::create(draft).expect("profile");
+    backend.profiles().save(&profile).expect("saved");
+    backend
+        .profiles()
+        .save(&profile)
+        .expect("saving again replaces");
+    assert_eq!(
+        backend.profiles().profiles().expect("read"),
+        vec![profile.clone()]
+    );
+
+    let development = backend.taxonomy().boundaries().expect("read")[0].id.clone();
+    let local_bot = BotDraft {
+        name: "Local helper".into(),
+        provider: "local".into(),
+        profile: Some(profile.key.as_str().to_owned()),
+        instructions: "Answer briefly.".into(),
+        example_role: None,
+        boundary: development,
+        tasks: Vec::new(),
+    };
+    backend
+        .bots()
+        .save(None, &local_bot)
+        .expect("a bot can point at a profile now");
+
+    let mut ledger = ActivationLedger::new();
+    ledger.record_ready_for_attempt(ProviderId("codex"), Some(7), "0.163.0", "chatgpt");
+    ledger.record_failed(ProviderId("grok"), "0.2.112", "device_code", "timeout");
+    ledger.set_permission_mode(ProviderId("codex"), PermissionMode::ReadOnly);
+    for write in ledger.take_writes() {
+        backend.accounts().write(&write).expect("kept");
+    }
+    let stored = backend.accounts().evidence().expect("read");
+    assert_eq!(stored.len(), 2);
+    let codex = ledger.get(ProviderId("codex")).expect("in memory");
+    assert_eq!(
+        stored.iter().find(|e| e.provider_id == "codex"),
+        Some(&codex),
+        "to the millisecond"
+    );
+    assert_eq!(
+        stored
+            .iter()
+            .find(|e| e.provider_id == "grok")
+            .map(|e| e.state),
+        Some(EvidenceState::Failed)
+    );
+    assert_eq!(
+        backend.accounts().permission_modes().expect("read"),
+        vec![("codex".to_owned(), PermissionMode::ReadOnly)]
+    );
+
+    let columns: Vec<String> = client(&db)
+        .query(
+            "select column_name from information_schema.columns
+             where table_schema = 'ai' and table_name in ('provider_activations', 'provider_settings', 'provider_profiles')",
+            &[],
+        )
+        .expect("columns")
+        .iter()
+        .map(|row| row.get(0))
+        .collect();
+    for forbidden in [
+        "access_token",
+        "refresh_token",
+        "device_code",
+        "auth_url",
+        "cookie",
+        "password",
+        "api_key",
+    ] {
+        assert!(
+            !columns.iter().any(|column| column == forbidden),
+            "{forbidden} must never be a column"
+        );
+    }
+}

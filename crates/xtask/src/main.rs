@@ -1551,7 +1551,9 @@ fn structure_audit() -> Result<(), String> {
         (
             "dpl-backend",
             &[
+                "dpl-ai-accounts",
                 "dpl-ai-core",
+                "dpl-ai-profiles",
                 "dpl-workflows",
                 "postgres",
                 "serde",

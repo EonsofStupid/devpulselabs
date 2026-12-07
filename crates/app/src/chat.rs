@@ -1,6 +1,6 @@
-mod bots;
 mod native;
 pub(super) mod project;
+mod stores;
 mod trust;
 
 use dpl_ai_accounts::ActivationLedger;
@@ -20,7 +20,7 @@ use dpl_ai_core::session::ProviderSessionId;
 use dpl_ai_core::turn::TurnId;
 use dpl_ai_core::usage::TokenUsage;
 use dpl_ai_imagine::{ImagineCache, ImagineClient, ImaginePolicy, SystemImagineClient};
-use dpl_ai_profiles::{ProfileStore, ProviderProfileDraft};
+use dpl_ai_profiles::ProviderProfileDraft;
 #[cfg(feature = "eguipilotai-devtools")]
 use dpl_chat_core::ChatDomain;
 use dpl_chat_core::{
@@ -190,9 +190,9 @@ struct Shared {
     provider_runtime_enabled: bool,
     auth_browser: BrowserAuthCoordinator,
     activation_ledger: Option<ActivationLedger>,
-    profile_store: Option<ProfileStore>,
-    /// Saved bots: the backend's worker and the calls in flight (BE2).
-    bots: bots::Bots,
+    /// The backend's worker and the store calls in flight (BE2): bots,
+    /// provider profiles and the activation ledger.
+    stores: stores::Stores,
     next_chat_session_id: u64,
     next_chat_event_id: u64,
     next_turn_id: u64,
@@ -767,7 +767,7 @@ pub struct ChatWindowConfig {
 impl ChatWindowCoordinator {
     /// Gives the chat the backend's worker, for saved bots (BE2).
     pub fn attach_backend(&self, worker: dpl_backend::worker::Worker) {
-        lock(&self.shared).bots.attach(worker);
+        stores::attach(&mut lock(&self.shared), worker);
     }
 
     pub fn new(fabric: &Fabric, runtime: ChatRuntime, config: ChatWindowConfig) -> Self {
@@ -830,26 +830,8 @@ impl ChatWindowCoordinator {
             ) && std::env::var_os("DPL_CHAT_STATE_HOME").is_some());
         #[cfg(not(feature = "eguipilotai-devtools"))]
         let project_storage_enabled = provider_runtime_enabled;
-        let (profile_store, provider_profiles) = if provider_runtime_enabled {
-            match ProfileStore::open_default() {
-                Ok(store) => {
-                    let profiles = match store.list() {
-                        Ok(profiles) => profiles,
-                        Err(error) => {
-                            tracing::warn!(%error, "Chat provider profiles are unreadable");
-                            Vec::new()
-                        }
-                    };
-                    (Some(store), profiles)
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "Chat provider profile store is unavailable");
-                    (None, Vec::new())
-                }
-            }
-        } else {
-            (None, Vec::new())
-        };
+        // Profiles arrive once the backend answers (`stores::attach`).
+        let provider_profiles: Vec<dpl_ai_profiles::ProviderProfile> = Vec::new();
         // The host keeps its own copy of the route census: /route
         // validates against and navigates through it (BND1).
         let route_table = routes.clone();
@@ -1127,73 +1109,28 @@ impl ChatWindowCoordinator {
             });
         let probe_grok_cached_subscription =
             provider_runtime_enabled && grok_activation.activation_capability_qualified();
-        let mut saved_permission_modes = BTreeMap::new();
-        let activation_ledger = if !provider_runtime_enabled {
-            None
-        } else {
-            match ActivationLedger::open_default() {
-                Ok(ledger) => {
-                    match ledger.get(dpl_ai_grok::PROVIDER) {
-                        Ok(Some(evidence)) => tracing::info!(
-                            state = ?evidence.state,
-                            version = %evidence.client_version,
-                            method = %evidence.auth_method,
-                            "loaded non-secret Grok activation evidence"
-                        ),
-                        Ok(None) => tracing::info!("no prior Grok activation evidence"),
-                        Err(error) => tracing::warn!(%error, "Grok activation evidence unreadable"),
-                    }
-                    match ledger.get(dpl_ai_codex::PROVIDER) {
-                        Ok(Some(evidence)) => tracing::info!(
-                            state = ?evidence.state,
-                            version = %evidence.client_version,
-                            method = %evidence.auth_method,
-                            "loaded non-secret Codex activation evidence"
-                        ),
-                        Ok(None) => tracing::info!("no prior Codex activation evidence"),
-                        Err(error) => {
-                            tracing::warn!(%error, "Codex activation evidence unreadable")
-                        }
-                    }
-                    for provider in [dpl_ai_codex::PROVIDER] {
-                        match ledger.permission_mode(provider) {
-                            Ok(Some(mode)) => {
-                                saved_permission_modes.insert(provider, mode);
-                            }
-                            Ok(None) => {}
-                            Err(error) => {
-                                tracing::warn!(%provider, %error, "saved permission mode unreadable");
-                            }
-                        }
-                    }
-                    Some(ledger)
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "Chat activation ledger is unavailable");
-                    None
-                }
-            }
-        };
+        // The ledger lives in memory, so no frame waits on a store. Its stored
+        // rows arrive once the backend answers (`stores::attach`), and the
+        // saved permission modes are restored then (`restored_ledger`).
+        let saved_permission_modes = BTreeMap::new();
+        let mut activation_ledger = provider_runtime_enabled.then(ActivationLedger::new);
         // Persist only evidence supplied by an already configured coordinator.
         // Production boots inert; project recovery discovers its workspace
         // asynchronously. Ready is advisory evidence, never launch authority.
         if provider_runtime_enabled {
-            if let Some(ledger) = activation_ledger.as_ref() {
+            if let Some(ledger) = activation_ledger.as_mut() {
                 let version = codex_activation.runtime_profile().map_or_else(
                     || "unknown".to_owned(),
                     |profile| profile.version().to_string(),
                 );
-                let recorded = match codex_activation.activation() {
+                match codex_activation.activation() {
                     ActivationState::Ready => {
-                        ledger.record_ready(dpl_ai_codex::PROVIDER, &version, "chatgpt")
+                        ledger.record_ready(dpl_ai_codex::PROVIDER, &version, "chatgpt");
                     }
                     ActivationState::SignedOut { .. } => {
-                        ledger.record_signed_out(dpl_ai_codex::PROVIDER, &version, "chatgpt")
+                        ledger.record_signed_out(dpl_ai_codex::PROVIDER, &version, "chatgpt");
                     }
-                    _ => Ok(()),
-                };
-                if let Err(error) = recorded {
-                    tracing::warn!(%error, "Codex boot evidence could not be stored");
+                    _ => {}
                 }
             }
         }
@@ -1274,8 +1211,7 @@ impl ChatWindowCoordinator {
             provider_runtime_enabled,
             auth_browser: BrowserAuthCoordinator::new(),
             activation_ledger,
-            profile_store,
-            bots: bots::Bots::default(),
+            stores: stores::Stores::default(),
             next_chat_session_id: 1_000_000,
             next_chat_event_id: 1_000_000,
             next_turn_id: 1,
@@ -1594,7 +1530,7 @@ impl ChatWindowCoordinator {
                             | poll_seam_runtimes(&mut state)
                             | drive_codex_runtime(&mut state)
                             | poll_imagine(&mut state)
-                            | bots::poll(&mut state)
+                            | stores::poll(&mut state)
                             | poll_brainstorm_assist(&mut state));
                     let provider_runtime_live = state.grok_runtime.is_some()
                         || state.grok_runtime_retry_at.is_some()
@@ -1602,7 +1538,7 @@ impl ChatWindowCoordinator {
                     let login_running = state.codex_activation.is_login_running()
                         || state.grok_activation.is_login_running()
                         || state.imagine.in_flight()
-                        || state.bots.waiting();
+                        || state.stores.waiting();
                     let intents = egui::CentralPanel::default()
                         .frame(
                             egui::Frame::new()
@@ -2042,11 +1978,11 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
             }
             ctx.request_repaint();
         }
-        HostIntent::LoadBots => bots::load(&mut lock(shared)),
-        HostIntent::SaveBot { id, draft } => bots::save(&mut lock(shared), id, draft),
-        HostIntent::DeleteBot(id) => bots::delete(&mut lock(shared), id),
+        HostIntent::LoadBots => stores::load_bots(&mut lock(shared)),
+        HostIntent::SaveBot { id, draft } => stores::save_bot(&mut lock(shared), id, draft),
+        HostIntent::DeleteBot(id) => stores::delete_bot(&mut lock(shared), id),
         HostIntent::AddBotTask { boundary, name } => {
-            bots::add_task(&mut lock(shared), boundary, name);
+            stores::add_task(&mut lock(shared), boundary, name);
         }
         HostIntent::CreateChat { provider, starter } => {
             let mut state = lock(shared);
@@ -2213,10 +2149,8 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
         HostIntent::SetPermissionMode { provider, mode } => {
             let mut state = lock(shared);
             state.permission_modes.insert(provider, mode);
-            if let Some(ledger) = state.activation_ledger.as_ref() {
-                if let Err(error) = ledger.set_permission_mode(provider, mode) {
-                    tracing::warn!(%provider, %error, "permission mode could not be saved");
-                }
+            if let Some(ledger) = state.activation_ledger.as_mut() {
+                ledger.set_permission_mode(provider, mode);
             }
             tracing::info!(%provider, mode = mode.as_str(), "permission mode chosen");
             let mode = trust::effective_mode(&state, provider);
@@ -2445,18 +2379,18 @@ fn resolve_operator_slash(
 }
 
 fn save_provider_profile(shared: &Arc<Mutex<Shared>>, draft: ProviderProfileDraft) {
-    let mut state = lock(shared);
-    let Some(store) = state.profile_store.as_ref() else {
-        tracing::warn!("provider profile save requested without an available profile store");
-        return;
-    };
-    let profile = match store.create(draft) {
+    let profile = match dpl_ai_profiles::ProviderProfile::create(draft) {
         Ok(profile) => profile,
         Err(error) => {
             tracing::warn!(%error, "provider profile was rejected");
             return;
         }
     };
+    stores::save_profile(&mut lock(shared), profile);
+}
+
+/// A profile was kept: the platform hears of it and the window shows it.
+fn profile_saved(state: &mut Shared, profile: dpl_ai_profiles::ProviderProfile) {
     state
         .fabric
         .publish_provider(ProviderEvent::ProfileConfigured {
@@ -2497,7 +2431,7 @@ fn activate_provider(shared: &Arc<Mutex<Shared>>, provider: ProviderId) {
                             | dpl_ai_codex::CodexActivationError::StatusFailed(_)
                     ) {
                         state.codex_activation.fail(error);
-                        record_codex_failed(&state, "authorization_launch");
+                        record_codex_failed(&mut state, "authorization_launch");
                     }
                     publish_codex_failure(
                         &state,
@@ -2538,7 +2472,7 @@ fn activate_provider(shared: &Arc<Mutex<Shared>>, provider: ProviderId) {
                             | dpl_ai_grok::GrokActivationError::PollFailed(_)
                     ) {
                         state.grok_activation.fail(error);
-                        record_grok_failed(&state, "device_code", "authorization_launch");
+                        record_grok_failed(&mut state, "device_code", "authorization_launch");
                     }
                     publish_grok_failure(
                         &state,
@@ -2671,17 +2605,48 @@ fn grok_client_version(state: &Shared) -> String {
     )
 }
 
-fn record_grok_failed(state: &Shared, auth_method: &str, failure_class: &str) {
-    if let Some(ledger) = state.activation_ledger.as_ref() {
-        if let Err(error) = ledger.record_failed_for_attempt(
+/// The ledger's stored rows have arrived (BE2): say what was known, and
+/// restore Codex's saved permission mode unless the operator chose one this
+/// session. A runtime that connects from now on uses it.
+fn restored_ledger(state: &mut Shared) {
+    let Some(ledger) = state.activation_ledger.as_ref() else {
+        return;
+    };
+    for (provider, name) in [
+        (dpl_ai_grok::PROVIDER, "Grok"),
+        (dpl_ai_codex::PROVIDER, "Codex"),
+    ] {
+        match ledger.get(provider) {
+            Some(evidence) => tracing::info!(
+                state = ?evidence.state,
+                version = %evidence.client_version,
+                method = %evidence.auth_method,
+                "loaded non-secret {name} activation evidence"
+            ),
+            None => tracing::info!("no prior {name} activation evidence"),
+        }
+    }
+    let provider = dpl_ai_codex::PROVIDER;
+    if let (Some(mode), std::collections::btree_map::Entry::Vacant(slot)) = (
+        ledger.permission_mode(provider),
+        state.permission_modes.entry(provider),
+    ) {
+        slot.insert(mode);
+        tracing::info!(%provider, mode = mode.as_str(), "saved permission mode restored");
+    }
+}
+
+fn record_grok_failed(state: &mut Shared, auth_method: &str, failure_class: &str) {
+    let attempt = state.grok_attempt.map(|attempt| attempt.0);
+    let version = grok_client_version(state);
+    if let Some(ledger) = state.activation_ledger.as_mut() {
+        ledger.record_failed_for_attempt(
             dpl_ai_grok::PROVIDER,
-            state.grok_attempt.map(|attempt| attempt.0),
-            &grok_client_version(state),
+            attempt,
+            &version,
             auth_method,
             failure_class,
-        ) {
-            tracing::warn!(%error, "Grok failure evidence could not be stored");
-        }
+        );
     }
 }
 
@@ -2710,17 +2675,17 @@ fn codex_client_version(state: &Shared) -> String {
     )
 }
 
-fn record_codex_failed(state: &Shared, failure_class: &str) {
-    if let Some(ledger) = state.activation_ledger.as_ref() {
-        if let Err(error) = ledger.record_failed_for_attempt(
+fn record_codex_failed(state: &mut Shared, failure_class: &str) {
+    let attempt = state.codex_attempt.map(|attempt| attempt.0);
+    let version = codex_client_version(state);
+    if let Some(ledger) = state.activation_ledger.as_mut() {
+        ledger.record_failed_for_attempt(
             dpl_ai_codex::PROVIDER,
-            state.codex_attempt.map(|attempt| attempt.0),
-            &codex_client_version(state),
+            attempt,
+            &version,
             "chatgpt",
             failure_class,
-        ) {
-            tracing::warn!(%error, "Codex failure evidence could not be stored");
-        }
+        );
     }
 }
 
@@ -3543,15 +3508,14 @@ fn poll_provider_activations(state: &mut Shared) -> bool {
         let version = codex_client_version(state);
         match status {
             dpl_ai_codex::CodexLoginStatus::ChatGpt => {
-                if let Some(ledger) = state.activation_ledger.as_ref() {
-                    if let Err(error) = ledger.record_ready_for_attempt(
+                let attempt = state.codex_attempt.map(|attempt| attempt.0);
+                if let Some(ledger) = state.activation_ledger.as_mut() {
+                    ledger.record_ready_for_attempt(
                         dpl_ai_codex::PROVIDER,
-                        state.codex_attempt.map(|attempt| attempt.0),
+                        attempt,
                         &version,
                         "chatgpt",
-                    ) {
-                        tracing::warn!(%error, "Codex ready evidence could not be stored");
-                    }
+                    );
                 }
                 if let Some(attempt) = state.codex_attempt {
                     state.fabric.publish_provider(ProviderEvent::Ready {
@@ -3563,15 +3527,14 @@ fn poll_provider_activations(state: &mut Shared) -> bool {
                 }
             }
             dpl_ai_codex::CodexLoginStatus::ApiKey | dpl_ai_codex::CodexLoginStatus::SignedOut => {
-                if let Some(ledger) = state.activation_ledger.as_ref() {
-                    if let Err(error) = ledger.record_signed_out_for_attempt(
+                let attempt = state.codex_attempt.map(|attempt| attempt.0);
+                if let Some(ledger) = state.activation_ledger.as_mut() {
+                    ledger.record_signed_out_for_attempt(
                         dpl_ai_codex::PROVIDER,
-                        state.codex_attempt.map(|attempt| attempt.0),
+                        attempt,
                         &version,
                         "chatgpt",
-                    ) {
-                        tracing::warn!(%error, "Codex signed-out evidence could not be stored");
-                    }
+                    );
                 }
                 publish_codex_failure(
                     state,
@@ -3835,15 +3798,15 @@ fn handle_grok_runtime_failure(state: &mut Shared, failure: dpl_ai_grok::GrokRun
             {
                 tracing::warn!(%error, "Grok sign-in requirement could not be projected");
             }
-            if let Some(ledger) = state.activation_ledger.as_ref() {
-                if let Err(error) = ledger.record_signed_out_for_attempt(
+            let attempt = state.grok_attempt.map(|attempt| attempt.0);
+            let version = grok_client_version(state);
+            if let Some(ledger) = state.activation_ledger.as_mut() {
+                ledger.record_signed_out_for_attempt(
                     dpl_ai_grok::PROVIDER,
-                    state.grok_attempt.map(|attempt| attempt.0),
-                    &grok_client_version(state),
+                    attempt,
+                    &version,
                     "cached_token",
-                ) {
-                    tracing::warn!(%error, "Grok signed-out evidence could not be stored");
-                }
+                );
             }
             publish_grok_failure(
                 state,
@@ -3925,15 +3888,15 @@ fn poll_grok_runtime(state: &mut Shared) -> bool {
                 {
                     tracing::warn!(%error, "Grok authenticated state could not be projected");
                 }
-                if let Some(ledger) = state.activation_ledger.as_ref() {
-                    if let Err(error) = ledger.record_ready_for_attempt(
+                let attempt = state.grok_attempt.map(|attempt| attempt.0);
+                let version = grok_client_version(state);
+                if let Some(ledger) = state.activation_ledger.as_mut() {
+                    ledger.record_ready_for_attempt(
                         dpl_ai_grok::PROVIDER,
-                        state.grok_attempt.map(|attempt| attempt.0),
-                        &grok_client_version(state),
+                        attempt,
+                        &version,
                         "cached_token",
-                    ) {
-                        tracing::warn!(%error, "Grok ready evidence could not be stored");
-                    }
+                    );
                 }
                 if let Some(attempt) = state.grok_attempt {
                     state.fabric.publish_provider(ProviderEvent::Ready {
