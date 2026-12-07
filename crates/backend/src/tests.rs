@@ -185,6 +185,20 @@ fn the_worker_reports_ready_not_set_up_and_not_reachable() {
     let health = wait_for(&closed, |h| matches!(h, Health::Unreachable { .. }));
     assert_eq!(health.label(), "not reachable");
 
+    // A store call runs on the backend's thread; without a backend it is
+    // answered with the reason, never left waiting.
+    let answer = worker.run(|backend| backend.bots().bots());
+    let bots = answer
+        .recv_timeout(Duration::from_secs(10))
+        .expect("answered")
+        .expect("read");
+    assert!(bots.is_empty());
+    let refused = closed
+        .run(|backend| backend.bots().bots())
+        .recv_timeout(Duration::from_secs(10))
+        .expect("answered");
+    assert_eq!(refused.err(), Some(health.detail()));
+
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -48,6 +48,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt;
 use std::path::PathBuf;
 
+mod bots;
 pub mod new_chat;
 mod projects;
 pub use projects::{
@@ -583,6 +584,19 @@ pub enum ChatWindowIntent {
         provider: ProviderId,
         starter: String,
     },
+    /// Read the saved bots and the work taxonomy (BE2).
+    LoadBots,
+    /// Save a new bot (`id` is `None`) or replace one.
+    SaveBot {
+        id: Option<String>,
+        draft: dpl_ai_core::bots::BotDraft,
+    },
+    DeleteBot(String),
+    /// Add a task the operator named to a kind of work.
+    AddBotTask {
+        boundary: String,
+        name: String,
+    },
     RefreshMachine,
     LoadSession {
         provider: ProviderId,
@@ -802,6 +816,16 @@ pub enum HostIntent {
         provider: ProviderId,
         starter: String,
     },
+    LoadBots,
+    SaveBot {
+        id: Option<String>,
+        draft: dpl_ai_core::bots::BotDraft,
+    },
+    DeleteBot(String),
+    AddBotTask {
+        boundary: String,
+        name: String,
+    },
     RefreshMachine,
     LoadSession {
         provider: ProviderId,
@@ -967,6 +991,8 @@ pub struct ChatWindow {
     project_view: ProjectView,
     project_ui: projects::ProjectUi,
     new_chat: new_chat::NewChatUi,
+    /// Saved bots and the bot card (plan `backend-postgres` BE2).
+    bots: bots::BotsUi,
     project_input_locked: bool,
     native_sessions: BTreeMap<ProviderId, NativeSessionStatus>,
     route_context: RouteContextState,
@@ -1165,6 +1191,7 @@ impl ChatWindow {
             trust_dialog: None,
             room_library: dpl_chat_core::rooms::Library::builtin(),
             new_chat: new_chat::NewChatUi::default(),
+            bots: bots::BotsUi::default(),
             library_open: false,
             library_room_filter: None,
             library_role_filter: None,
@@ -1776,6 +1803,15 @@ impl ChatWindow {
             ChatWindowIntent::CreateChat { provider, starter } => {
                 Ok(Some(HostIntent::CreateChat { provider, starter }))
             }
+            ChatWindowIntent::LoadBots => {
+                self.bots.state = bots::BotsState::Loading;
+                Ok(Some(HostIntent::LoadBots))
+            }
+            ChatWindowIntent::SaveBot { id, draft } => Ok(Some(HostIntent::SaveBot { id, draft })),
+            ChatWindowIntent::DeleteBot(id) => Ok(Some(HostIntent::DeleteBot(id))),
+            ChatWindowIntent::AddBotTask { boundary, name } => {
+                Ok(Some(HostIntent::AddBotTask { boundary, name }))
+            }
             ChatWindowIntent::RefreshMachine => Ok(Some(HostIntent::RefreshMachine)),
             ChatWindowIntent::LoadSession { provider, session } => {
                 Ok(Some(HostIntent::LoadSession { provider, session }))
@@ -1942,6 +1978,7 @@ impl ChatWindow {
         self.project_popup(ui, &mut intents);
         self.trust_dialog_view(ui, &mut intents);
         self.new_chat_popup(ui, &mut intents);
+        self.bot_card(ui, &mut intents);
         if !self.project_input_locked {
             self.provider_hover_overlay(ui, &mut intents);
             self.provider_catalog_overlay(ui, &mut intents);

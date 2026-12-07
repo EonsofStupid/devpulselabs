@@ -1,3 +1,4 @@
+mod bots;
 mod native;
 pub(super) mod project;
 mod trust;
@@ -190,6 +191,8 @@ struct Shared {
     auth_browser: BrowserAuthCoordinator,
     activation_ledger: Option<ActivationLedger>,
     profile_store: Option<ProfileStore>,
+    /// Saved bots: the backend's worker and the calls in flight (BE2).
+    bots: bots::Bots,
     next_chat_session_id: u64,
     next_chat_event_id: u64,
     next_turn_id: u64,
@@ -762,6 +765,11 @@ pub struct ChatWindowConfig {
 }
 
 impl ChatWindowCoordinator {
+    /// Gives the chat the backend's worker, for saved bots (BE2).
+    pub fn attach_backend(&self, worker: dpl_backend::worker::Worker) {
+        lock(&self.shared).bots.attach(worker);
+    }
+
     pub fn new(fabric: &Fabric, runtime: ChatRuntime, config: ChatWindowConfig) -> Self {
         let ChatWindowConfig {
             initial_route,
@@ -1267,6 +1275,7 @@ impl ChatWindowCoordinator {
             auth_browser: BrowserAuthCoordinator::new(),
             activation_ledger,
             profile_store,
+            bots: bots::Bots::default(),
             next_chat_session_id: 1_000_000,
             next_chat_event_id: 1_000_000,
             next_turn_id: 1,
@@ -1585,13 +1594,15 @@ impl ChatWindowCoordinator {
                             | poll_seam_runtimes(&mut state)
                             | drive_codex_runtime(&mut state)
                             | poll_imagine(&mut state)
+                            | bots::poll(&mut state)
                             | poll_brainstorm_assist(&mut state));
                     let provider_runtime_live = state.grok_runtime.is_some()
                         || state.grok_runtime_retry_at.is_some()
                         || !state.runtimes.is_empty();
                     let login_running = state.codex_activation.is_login_running()
                         || state.grok_activation.is_login_running()
-                        || state.imagine.in_flight();
+                        || state.imagine.in_flight()
+                        || state.bots.waiting();
                     let intents = egui::CentralPanel::default()
                         .frame(
                             egui::Frame::new()
@@ -2030,6 +2041,12 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
                 }
             }
             ctx.request_repaint();
+        }
+        HostIntent::LoadBots => bots::load(&mut lock(shared)),
+        HostIntent::SaveBot { id, draft } => bots::save(&mut lock(shared), id, draft),
+        HostIntent::DeleteBot(id) => bots::delete(&mut lock(shared), id),
+        HostIntent::AddBotTask { boundary, name } => {
+            bots::add_task(&mut lock(shared), boundary, name);
         }
         HostIntent::CreateChat { provider, starter } => {
             let mut state = lock(shared);

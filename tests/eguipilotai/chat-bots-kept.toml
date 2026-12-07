@@ -1,0 +1,16 @@
+# BE2: after `chat-bots`, a fresh launch on the same scratch backend still
+# lists the bot in New chat: a bot stays until it is deleted.
+id = "chat-bots-kept"
+fixture = "chat-bots"
+record = true
+
+[[steps]]
+kind = "wait"
+milliseconds = 1500
+
+[[steps]]
+kind = "expect"
+[steps.expectation]
+type = "visible"
+[steps.expectation.target]
+name = "Use bot Skeptic"

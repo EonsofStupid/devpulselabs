@@ -4,20 +4,20 @@ use super::*;
 pub const NEW_CHAT_POPUP_ID: PilotId = PilotId::new("chat.new");
 pub const NEW_CHAT_CREATE_ID: PilotId = PilotId::new("chat.new.create");
 pub const NEW_CHAT_REFRESH_ID: PilotId = PilotId::new("chat.new.refresh");
-pub const NEW_CHAT_ROLE_ID: PilotId = PilotId::new("chat.new.role");
+pub const NEW_CHAT_BOT_ID: PilotId = PilotId::new("chat.new.bot");
+const NEW_CHAT_BOT_RETRY_ID: PilotId = PilotId::new("chat.new.bot.retry");
+const NEW_CHAT_BOT_EDIT_ID: PilotId = PilotId::new("chat.new.bot.edit");
 pub const NEW_CHAT_TASK_ID: PilotId = PilotId::new("chat.new.task");
 const SETUP_ID: PilotId = PilotId::new("chat.new.setup");
 const EXAMPLE_ID: PilotId = PilotId::new("chat.new.example");
 const PERMISSIONS_ID: PilotId = PilotId::new("chat.new.permissions");
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct RoleChoice(String);
-
 #[derive(Debug, Clone, Default)]
 pub(super) struct NewChatUi {
     open: bool,
-    provider: Option<ProviderId>,
-    role: Option<RoleChoice>,
+    pub(super) provider: Option<ProviderId>,
+    /// The saved bot chosen (its id); `None` is the everyday assistant.
+    pub(super) bot: Option<String>,
     task: String,
     pending: Option<(ProviderId, String)>,
     message: String,
@@ -138,8 +138,10 @@ impl ChatWindow {
                         }
                     });
                     ui.separator();
+                    self.who_will_help(ui, intents);
+                    ui.separator();
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("1. Choose your AI").strong());
+                        ui.label(RichText::new("2. Choose your AI").strong());
                         let response = ui.add_enabled(!self.new_chat.checking, egui::Button::new("Check again"));
                         ui.pilot_track(&response, NodeMetadata::new(NEW_CHAT_REFRESH_ID, Role::Button, "Check AI availability"));
                         if response.clicked() { intents.push(ChatWindowIntent::RefreshMachine); }
@@ -181,26 +183,6 @@ impl ChatWindow {
                         }
                     }
                     ui.separator();
-                    ui.label(RichText::new("2. Give your AI a role").strong());
-                    ui.add_enabled_ui(self.new_chat.pending.is_none(), |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            let response = ui.selectable_label(self.new_chat.role.is_none(), "Everyday assistant");
-                            ui.pilot_track(&response, NodeMetadata::new(NEW_CHAT_ROLE_ID.child(&PilotKey::new("none")), Role::Button, "Everyday assistant"));
-                            if response.clicked() { self.new_chat.role = None; }
-                            for role in &self.room_library.roles {
-                                let choice = RoleChoice(role.id.clone());
-                                let response = cl::tip(ui.selectable_label(self.new_chat.role.as_ref() == Some(&choice), &role.name), &role.summary);
-                                ui.pilot_track(&response, NodeMetadata::new(NEW_CHAT_ROLE_ID.child(&PilotKey::new(&role.id)), Role::Button, format!("Use {} role", role.name)));
-                                if response.clicked() { self.new_chat.role = Some(choice); }
-                            }
-                        });
-                    });
-                    let role = self.new_chat.role.as_ref().and_then(|choice| self.room_library.role(&choice.0));
-                    if let Some(role) = role {
-                        ui.label(&role.summary);
-                        ui.label(RichText::new("A single AI follows this role. Tools still use your selected permissions.").small().color(cl::ink::MUTED));
-                    }
-                    ui.separator();
                     ui.label(RichText::new("3. What would you like help with?").strong());
                     ui.add_enabled_ui(self.new_chat.pending.is_none(), |ui| {
                         let response = ui.add(egui::TextEdit::multiline(&mut self.new_chat.task).desired_rows(3).desired_width(f32::INFINITY).hint_text("Describe your task, or try the example below."));
@@ -209,11 +191,10 @@ impl ChatWindow {
                             self.new_chat.task = "Help me turn a large unfinished project into one small, useful milestone I can test today.".into();
                         }
                     });
-                    let starter = starter_message(role, &self.new_chat.task);
+                    let starter = starter_message(self.chosen_bot(), &self.new_chat.task);
                     ui.collapsing("Preview first message", |ui| { ui.label(&starter); });
                 });
-                    let role = self.new_chat.role.as_ref().and_then(|choice| self.room_library.role(&choice.0));
-                    let starter = starter_message(role, &self.new_chat.task);
+                    let starter = starter_message(self.chosen_bot(), &self.new_chat.task);
                     ui.label(RichText::new("Nothing is sent yet. Review the draft, then press Send.").small().color(cl::ink::MUTED));
                     if !self.new_chat.message.is_empty() { ui.label(&self.new_chat.message); }
                     let enabled = self.new_chat.provider.is_some_and(|provider| self.can_prepare_chat(provider))
@@ -235,19 +216,137 @@ fn ready(view: &ProviderView) -> bool {
         && view.registration.has_capability(Capability::StartSession)
 }
 
-fn starter_message(role: Option<&dpl_chat_core::rooms::RoleCard>, task: &str) -> String {
-    let Some(role) = role else {
-        return task.trim().into();
-    };
-    format!(
-        "Role: {}\n{}\n\nMethod:\n- {}\n\nDo not: {}\n\nExpected output: {}\n\nTask:\n{}",
-        role.name,
-        role.instructions,
-        role.method.steps.join("\n- "),
-        role.must_not.join("; "),
-        role.output_fields().join(", "),
-        task.trim()
-    )
+/// A chat's first message: the chosen bot's instructions and the task, or
+/// the task alone.
+fn starter_message(bot: Option<&dpl_ai_core::bots::Bot>, task: &str) -> String {
+    match bot {
+        Some(bot) => super::bots::bot_starter(bot, task),
+        None => task.trim().into(),
+    }
+}
+
+impl ChatWindow {
+    /// Step 1: the everyday assistant, a saved bot, or a new one.
+    fn who_will_help(&mut self, ui: &mut egui::Ui, intents: &mut Vec<ChatWindowIntent>) {
+        if self.bots.state == super::bots::BotsState::NotLoaded {
+            intents.push(ChatWindowIntent::LoadBots);
+        }
+        ui.label(RichText::new("1. Who will help?").strong());
+        ui.add_enabled_ui(self.new_chat.pending.is_none(), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let everyday =
+                    ui.selectable_label(self.new_chat.bot.is_none(), "Everyday assistant");
+                ui.pilot_track(
+                    &everyday,
+                    NodeMetadata::new(
+                        NEW_CHAT_BOT_ID.child(&PilotKey::new("none")),
+                        Role::Button,
+                        "Everyday assistant",
+                    ),
+                );
+                if cl::tip(everyday, "No saved instructions: just you and the AI").clicked() {
+                    self.choose_bot(None);
+                }
+                let bots: Vec<(String, String)> = self
+                    .bots
+                    .bots
+                    .iter()
+                    .map(|bot| (bot.id.clone(), bot.draft.name.clone()))
+                    .collect();
+                for (id, name) in bots {
+                    let chosen = self.new_chat.bot.as_deref() == Some(id.as_str());
+                    let choice = ui.selectable_label(chosen, &name);
+                    ui.pilot_track(
+                        &choice,
+                        NodeMetadata::new(
+                            NEW_CHAT_BOT_ID.child(&PilotKey::new(&id)),
+                            Role::Button,
+                            format!("Use bot {name}"),
+                        ),
+                    );
+                    if choice.clicked() {
+                        self.choose_bot(Some(&id));
+                    }
+                }
+                let ready = self.bots.state == super::bots::BotsState::Ready;
+                let new = ui.add_enabled(ready, egui::Button::new("+ New bot"));
+                ui.pilot_track(
+                    &new,
+                    NodeMetadata::new(
+                        NEW_CHAT_BOT_ID.child(&PilotKey::new("new")),
+                        Role::Button,
+                        "New bot",
+                    ),
+                );
+                if cl::tip(
+                    new,
+                    "Make a bot from an example or from nothing; it is kept until you delete it",
+                )
+                .clicked()
+                {
+                    self.open_bot_editor(None);
+                }
+            });
+        });
+        match &self.bots.state {
+            super::bots::BotsState::NotLoaded | super::bots::BotsState::Loading => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(
+                        RichText::new("Loading your bots…")
+                            .small()
+                            .color(cl::ink::MUTED),
+                    );
+                });
+            }
+            super::bots::BotsState::Unavailable(reason) => {
+                let reason = reason.clone();
+                let line = ui.label(
+                    RichText::new(format!("Your bots are unavailable: {reason}"))
+                        .small()
+                        .color(Tone::Amber.color()),
+                );
+                ui.pilot_track(
+                    &line,
+                    NodeMetadata::new(
+                        NEW_CHAT_BOT_ID.child(&PilotKey::new("unavailable")),
+                        Role::Alert,
+                        &reason,
+                    ),
+                );
+                if quiet_button(
+                    ui,
+                    NEW_CHAT_BOT_RETRY_ID,
+                    "Try again",
+                    "Read your bots again",
+                )
+                .clicked()
+                {
+                    intents.push(ChatWindowIntent::LoadBots);
+                }
+            }
+            super::bots::BotsState::Ready => {}
+        }
+        if let Some(bot) = self.chosen_bot().cloned() {
+            let mut line = format!("Runs on {}", self.provider_label(&bot.draft.provider));
+            if let Some(work) = self.boundary_name(&bot.draft.boundary) {
+                line.push_str(&format!(" · {work}"));
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(line).small().color(cl::ink::MUTED));
+                if quiet_button(
+                    ui,
+                    NEW_CHAT_BOT_EDIT_ID,
+                    "Edit",
+                    "Change this bot's AI, instructions or tasks",
+                )
+                .clicked()
+                {
+                    self.open_bot_editor(Some(&bot));
+                }
+            });
+        }
+    }
 }
 
 #[cfg(test)]
@@ -284,7 +383,7 @@ mod tests {
     }
 
     #[test]
-    fn unavailable_provider_still_allows_opening_new_chat_and_roles() {
+    fn unavailable_provider_still_allows_opening_new_chat_and_bots() {
         let mut harness = Harness::builder()
             .with_size([1100.0, 700.0])
             .build_ui_state(
@@ -299,11 +398,32 @@ mod tests {
         harness.get_by_label("New chat").click();
         harness.run_steps(3);
         assert!(harness.state().new_chat.open);
-        harness.get_by_label("Use Skeptic role").click();
-        harness.run_steps(2);
         assert_eq!(
-            harness.state().new_chat.role,
-            Some(RoleChoice("skeptic".into()))
+            harness.state().bots.state,
+            super::super::bots::BotsState::Loading,
+            "opening New chat asks for the bots"
+        );
+        harness
+            .state_mut()
+            .replace_bots(Vec::new(), super::super::bots::tests::taxonomy());
+        harness.run_steps(2);
+        harness.get_by_label("New bot").click();
+        harness.run_steps(2);
+        harness.get_by_label("Start from Skeptic").click();
+        harness.run_steps(2);
+        let editor = harness
+            .state()
+            .bots
+            .editor
+            .clone()
+            .expect("the bot card is open");
+        assert_eq!(editor.draft.example_role.as_deref(), Some("skeptic"));
+        assert_eq!(editor.draft.name, "Skeptic");
+        harness.get_by_label("Cancel").click();
+        harness.run_steps(2);
+        assert!(
+            harness.state().bots.editor.is_none(),
+            "Cancel closes the card"
         );
         harness.get_by_label("Create chat");
         let provider = harness.state().new_chat.provider.unwrap();
@@ -314,13 +434,24 @@ mod tests {
     }
 
     #[test]
-    fn role_starter_contains_the_authored_method_and_task() {
+    fn an_example_role_becomes_a_bots_instructions_and_starts_its_chats() {
         let library = dpl_chat_core::rooms::Library::builtin();
         for role in &library.roles {
-            let starter = starter_message(Some(role), "Review my test plan");
+            let instructions = super::super::bots::role_instructions(role);
+            assert!(instructions.contains(&role.instructions));
+            assert!(instructions.contains(&role.method.steps[0]));
+            let bot = dpl_ai_core::bots::Bot {
+                id: "b".into(),
+                draft: dpl_ai_core::bots::BotDraft {
+                    name: role.name.clone(),
+                    instructions,
+                    ..Default::default()
+                },
+            };
+            let starter = starter_message(Some(&bot), " Review my test plan ");
+            assert!(starter.starts_with(&format!("Bot: {}\n", role.name)));
             assert!(starter.contains(&role.instructions));
-            assert!(starter.contains(&role.method.steps[0]));
-            assert!(starter.ends_with("Review my test plan"));
+            assert!(starter.ends_with("Task:\nReview my test plan"));
         }
         assert_eq!(starter_message(None, " Hello "), "Hello");
     }
@@ -405,10 +536,16 @@ mod tests {
     fn long_role_draft_can_be_sent_from_a_small_window() {
         let mut window = super::super::tests::multi_provider_window();
         let provider = window.runtime.selected_provider_id().unwrap();
-        let starter = starter_message(
-            window.room_library.role("skeptic"),
-            "Check platform awareness.",
-        );
+        let skeptic = window.room_library.role("skeptic").expect("built in");
+        let bot = dpl_ai_core::bots::Bot {
+            id: "b".into(),
+            draft: dpl_ai_core::bots::BotDraft {
+                name: skeptic.name.clone(),
+                instructions: super::super::bots::role_instructions(skeptic),
+                ..Default::default()
+            },
+        };
+        let starter = starter_message(Some(&bot), "Check platform awareness.");
         window.runtime.set_draft(provider, starter.clone()).unwrap();
         let mut harness = Harness::builder()
             .with_size([1040.0, 640.0])

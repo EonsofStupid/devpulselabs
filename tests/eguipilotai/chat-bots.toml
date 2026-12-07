@@ -1,0 +1,84 @@
+# BE2: make a saved bot from an example in the real exe, on a scratch
+# backend database (the `chat-bots` fixture explains the setup). New chat →
+# New bot → Start from Skeptic → the Review task → Save bot. Saved, the card
+# closes and New chat uses the bot, which offers Edit.
+id = "chat-bots"
+fixture = "chat-bots"
+record = true
+
+[[steps]]
+kind = "wait"
+milliseconds = 1500
+
+[[steps]]
+kind = "expect"
+[steps.expectation]
+type = "visible"
+[steps.expectation.target]
+id = "chat.primary/chat.new.bot/new"
+
+[[steps]]
+kind = "action"
+[steps.action]
+type = "click"
+[steps.action.target]
+id = "chat.primary/chat.new.bot/new"
+
+[[steps]]
+kind = "wait"
+milliseconds = 500
+
+[[steps]]
+kind = "action"
+[steps.action]
+type = "click"
+[steps.action.target]
+id = "chat.primary/chat.bot.example/skeptic"
+
+# The card scrolls in a small chat window: bring the kind of work up (the
+# pointer is still over the card from the last click).
+[[steps]]
+kind = "action"
+[steps.action]
+type = "scroll"
+delta_x = 0.0
+delta_y = -600.0
+[steps.action.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "action"
+[steps.action]
+type = "click"
+[steps.action.target]
+id = "chat.primary/chat.bot.task/review"
+
+[[steps]]
+kind = "action"
+[steps.action]
+type = "click"
+[steps.action.target]
+id = "chat.primary/chat.bot.save"
+
+[[steps]]
+kind = "wait"
+milliseconds = 1500
+
+[[steps]]
+kind = "expect"
+[steps.expectation]
+type = "count"
+value = 0
+[steps.expectation.target]
+id = "chat.primary/chat.bot.save"
+
+[[steps]]
+kind = "expect"
+[steps.expectation]
+type = "visible"
+[steps.expectation.target]
+id = "chat.primary/chat.new.bot.edit"

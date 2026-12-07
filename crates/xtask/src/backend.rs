@@ -57,7 +57,9 @@ pub(crate) fn run(arguments: &[String]) -> Result<(), String> {
     match arguments.first().map(String::as_str) {
         Some("up") => up(),
         Some("status") => status(),
-        _ => Err("usage: cargo xtask backend up|status".to_owned()),
+        Some("scratch") => scratch(arguments.get(1)),
+        Some("drop") => drop_scratch(arguments.get(1)),
+        _ => Err("usage: cargo xtask backend up|status|scratch <dir>|drop <dir>".to_owned()),
     }
 }
 
@@ -196,6 +198,44 @@ fn secret_text(dir: &std::path::Path) -> Result<String, String> {
     std::fs::read_to_string(dir.join(dpl_backend::address::SECRET_FILE))
         .map(|text| text.trim().to_owned())
         .map_err(|error| format!("backend: the secret: {error}"))
+}
+
+/// A drill's own database: made on this computer's backend and kept until
+/// `drop`, its address written to `<dir>` for the drill's
+/// `DPL_BACKEND_HOME`. The operator's records are never touched.
+fn scratch(dir: Option<&String>) -> Result<(), String> {
+    let dir = PathBuf::from(dir.ok_or("usage: cargo xtask backend scratch <dir>")?);
+    let (admin, secret) =
+        Address::load(&self::dir()?).map_err(|error| format!("backend: {error}"))?;
+    let kept = dpl_backend::scratch::Scratch::create(&admin, &secret, "drill")
+        .map_err(|error| format!("backend: {error}"))?
+        .keep();
+    kept.save(&dir, &secret)
+        .map_err(|error| format!("backend: {error}"))?;
+    println!(
+        "backend: scratch database {} for drills; its address is in {}",
+        kept.database,
+        dir.display()
+    );
+    Ok(())
+}
+
+/// Drops the database `scratch` made for `<dir>`, and its address.
+fn drop_scratch(dir: Option<&String>) -> Result<(), String> {
+    let dir = PathBuf::from(dir.ok_or("usage: cargo xtask backend drop <dir>")?);
+    let (drill, _) = Address::load(&dir).map_err(|error| format!("backend: {error}"))?;
+    let (admin, secret) =
+        Address::load(&self::dir()?).map_err(|error| format!("backend: {error}"))?;
+    dpl_backend::scratch::drop_kept(&admin, &secret, &drill.database)
+        .map_err(|error| format!("backend: {error}"))?;
+    for name in [
+        dpl_backend::address::FILE,
+        dpl_backend::address::SECRET_FILE,
+    ] {
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+    println!("backend: dropped {}", drill.database);
+    Ok(())
 }
 
 /// The address, whether it answers, and the schema number.

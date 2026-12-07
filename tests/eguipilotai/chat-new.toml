@@ -18,7 +18,7 @@ kind = "expect"
 [steps.expectation]
 type = "visible"
 [steps.expectation.target]
-id = "chat.primary/chat.new.role/skeptic"
+id = "chat.primary/chat.new.bot/none"
 
 [[steps]]
 kind = "expect"
