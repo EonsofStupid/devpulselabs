@@ -166,6 +166,21 @@ arguments = ["--chat-open", "--chat-authored", "--chat-proof", "new-chat", "--mo
 CONTENT_ROOT = "target/chat-new-proof/library/content"
 ASSETS_ROOT = "target/chat-new-proof/library/assets"
 USERDATA_ROOT = "target/chat-new-proof/library/.userdata"
+# No backend.json here: the run never reads the operator's records.
+DPL_BACKEND_HOME = "target/chat-new-proof/backend"
+
+# BE2: saved bots on a SCRATCH backend database (plan backend-postgres).
+# Make it first with `cargo xtask backend scratch target/chat-bots-proof/backend`;
+# run `chat-bots`, then `chat-bots-kept`; then
+# `cargo xtask backend drop target/chat-bots-proof/backend`.
+[fixtures.chat-bots]
+arguments = ["--chat-open", "--chat-authored", "--chat-proof", "new-chat", "--mood", "0", "--no-seam"]
+
+[fixtures.chat-bots.environment]
+CONTENT_ROOT = "target/chat-bots-proof/library/content"
+ASSETS_ROOT = "target/chat-bots-proof/library/assets"
+USERDATA_ROOT = "target/chat-bots-proof/library/.userdata"
+DPL_BACKEND_HOME = "target/chat-bots-proof/backend"
 
 [fixtures.chat-peer]
 arguments = ["--chat-open", "--mood", "0"]

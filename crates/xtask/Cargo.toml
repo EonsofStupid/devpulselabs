@@ -20,6 +20,12 @@ dpl-ai-codex.workspace = true
 # `ai-catalog refresh`: proves a downloaded ACP registry still fits the AI
 # catalog before it replaces the vendored copy (AH1a).
 dpl-ai-core.workspace = true
+dpl-ai-accounts.workspace = true
+dpl-ai-profiles.workspace = true
+# The one-time move of the AI stores (BE2) reads their Turso files; Turso
+# leaves the workspace in BE4.
+turso.workspace = true
+tokio = { workspace = true, features = ["rt"] }
 # The smoke phase decodes what the renderers actually PRODUCED. Counting
 # opaque pixels is the whole point: three separate failures shipped behind an
 # exit code of 0, and only the pixels would have caught them.

@@ -154,7 +154,10 @@ turso = "0.8"
 # The backbone (plan `backend-postgres`, BE1): the one backend adapter's
 # Postgres client, synchronous, run on dpl-backend's own thread. No TLS: the
 # backend is reached on this computer only.
-postgres = "0.19"
+postgres = { version = "0.19", features = ["with-uuid-1"] }
+# Record ids made by the app (BE2): UUIDv7, which sort by time on any
+# Postgres. Already in the lock through other crates.
+uuid = { version = "1", features = ["v7"] }
 # The agent seam (R1v): localhost HTTP over the fabric — axum is the
 # operator-ratified server; tokio-stream folds broadcast → SSE; tower is
 # dev-only endpoint testing (oneshot, no sockets).

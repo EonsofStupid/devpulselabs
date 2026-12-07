@@ -7,16 +7,15 @@ use dpl_shell::{BackendLight, BackendState, Shell};
 use std::path::PathBuf;
 
 /// Where this computer keeps the backend's address: `DPL_BACKEND_HOME` when
-/// a drill names one, else `<state folder>/backend`.
+/// a drill names one (resolved against the working folder, and never
+/// falling back to the operator's backend), else `<state folder>/backend`.
 fn home() -> Option<PathBuf> {
-    std::env::var_os("DPL_BACKEND_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| {
-            dpl_roots::machine::state_home()
-                .ok()
-                .map(|home| home.join(dpl_backend::address::FOLDER))
-        })
+    if let Some(path) = std::env::var_os("DPL_BACKEND_HOME") {
+        return std::path::absolute(PathBuf::from(path)).ok();
+    }
+    dpl_roots::machine::state_home()
+        .ok()
+        .map(|home| home.join(dpl_backend::address::FOLDER))
 }
 
 /// What the status bar shows for a health.
@@ -53,6 +52,11 @@ impl BackendCell {
                 None
             }
         }
+    }
+
+    /// The worker, for the chat's saved bots.
+    pub(crate) fn worker(&self) -> Worker {
+        self.worker.clone()
     }
 
     /// One frame: light the cell, log a change, and pass on Try again.

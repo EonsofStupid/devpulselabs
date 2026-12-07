@@ -76,6 +76,35 @@ impl Scratch {
     pub fn name(&self) -> &str {
         &self.name
     }
+
+    /// Keeps the database past this process, for a drill run in another
+    /// one; [`drop_kept`] removes it after.
+    pub fn keep(self) -> Address {
+        let kept = std::mem::ManuallyDrop::new(self);
+        kept.admin.with_database(&kept.name)
+    }
+}
+
+/// Drops a database [`Scratch::keep`] kept. Anything not named as a scratch
+/// database is refused.
+pub fn drop_kept(admin: &Address, secret: &Secret, name: &str) -> Result<(), BackendError> {
+    let safe = name.strip_prefix(PREFIX).is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    });
+    if !safe {
+        return Err(BackendError::Query {
+            reason: format!("`{name}` is not a scratch database; it is never dropped"),
+        });
+    }
+    let mut client = crate::connect(admin, secret)?;
+    client
+        .batch_execute(&format!("drop database if exists {name} with (force)"))
+        .map_err(|error| BackendError::Query {
+            reason: crate::plain(&error),
+        })
 }
 
 impl Drop for Scratch {
@@ -102,6 +131,14 @@ impl Drop for Scratch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_scratch_database_is_ever_dropped() {
+        let admin = Address::installed("127.0.0.1", 1, "devpulselabs", "devpulselabs");
+        let refused = drop_kept(&admin, &Secret::new("x"), "devpulselabs").unwrap_err();
+        assert!(refused.to_string().contains("never dropped"));
+        assert!(drop_kept(&admin, &Secret::new("x"), "dpl_scratch_x; drop database y").is_err());
+    }
 
     #[test]
     fn a_label_becomes_a_safe_name_part() {

@@ -1944,9 +1944,6 @@ name = "dpl-ai-accounts"
 version = "0.1.0"
 dependencies = [
  "dpl-ai-core",
- "dpl-roots",
- "tokio",
- "turso",
 ]
 
 [[package]]
@@ -2046,9 +2043,6 @@ name = "dpl-ai-profiles"
 version = "0.1.0"
 dependencies = [
  "dpl-ai-core",
- "dpl-roots",
- "tokio",
- "turso",
 ]
 
 [[package]]
@@ -2065,10 +2059,15 @@ dependencies = [
 name = "dpl-backend"
 version = "0.1.0"
 dependencies = [
+ "dpl-ai-accounts",
+ "dpl-ai-core",
+ "dpl-ai-profiles",
+ "dpl-workflows",
  "postgres",
  "serde",
  "serde_json",
  "sha2",
+ "uuid",
 ]
 
 [[package]]
@@ -6317,6 +6316,7 @@ dependencies = [
  "bytes",
  "fallible-iterator 0.2.0",
  "postgres-protocol",
+ "uuid",
 ]
 
 [[package]]
@@ -9700,8 +9700,10 @@ checksum = "3ae8337f8a065cfc972643663ea4279e04e7256de865aa66fe25cec5fb912d3f"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "dpl-ai-accounts",
  "dpl-ai-codex",
  "dpl-ai-core",
+ "dpl-ai-profiles",
  "dpl-backend",
  "dpl-doc",
  "dpl-grant",
@@ -9711,7 +9713,9 @@ dependencies = [
  "pelite",
  "serde",
  "serde_json",
+ "tokio",
  "toml",
+ "turso",
 ]
 
 [[package]]

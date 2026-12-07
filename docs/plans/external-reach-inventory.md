@@ -166,13 +166,13 @@ Exact provider paths and link ownership still need qualification.
 Signed off through the approval card with the backbone plan
 ([`backend-postgres.md`](backend-postgres.md) §7, round
 `question-1796594574496-91396`). BE3's Dragonfly image and `redis` crate
-are signed off the same way and get their rows when BE3 brings them in;
-the `uuid` crate gets its row in BE2.
+are signed off the same way and get their rows when BE3 brings them in.
 
 | # | Reach | Evidence | Status |
 |---|---|---|---|
 | 67 | The `pgvector/pgvector:pg18` container image from Docker Hub (Postgres 18.7 with pgvector 0.8.7; PostgreSQL Licence), pinned by its index digest `sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782` (linux/amd64 and linux/arm64) | `backend-postgres.md` §3.1, §3.8 (BE0, BE1) | In use. On this computer it is the `devpulselabs-pg` container, published on `127.0.0.1` only (`cargo xtask backend up`). The hosted Linux lanes run it as a job-only service. Its secret is machine-local, never in the library or git. |
-| 68 | The `postgres` crate 0.19 (rust-postgres, MIT or Apache-2.0) and the 16 packages it brings: `tokio-postgres`, `postgres-protocol`, `postgres-types`, `fallible-iterator`, `hmac`, `md-5`, `stringprep`, `unicode-bidi`, `unicode-normalization`, `unicode-properties`, `whoami`, `wasite`, `wasi`, `cmov`, `ctutils`, `objc2-system-configuration` | `crates/backend/Cargo.toml`; `Cargo.lock` | In use, by `dpl-backend` only (the ceiling in architecture §2). No TLS feature: the backend is reached on this computer only. |
+| 68 | The `postgres` crate 0.19 (rust-postgres, MIT or Apache-2.0) and the 16 packages it brings: `tokio-postgres`, `postgres-protocol`, `postgres-types`, `fallible-iterator`, `hmac`, `md-5`, `stringprep`, `unicode-bidi`, `unicode-normalization`, `unicode-properties`, `whoami`, `wasite`, `wasi`, `cmov`, `ctutils`, `objc2-system-configuration` | `crates/backend/Cargo.toml`; `Cargo.lock` | In use, by `dpl-backend` only (the ceiling in architecture §2). No TLS feature: the backend is reached on this computer only. Its `with-uuid-1` feature (BE2) maps the records' ids. |
+| 69 | The `uuid` crate 1 with its `v7` feature (MIT or Apache-2.0), already in the lock through other crates | `Cargo.toml` (workspace); `crates/backend/Cargo.toml` | In use, by `dpl-backend` (BE2): every record's id is a UUIDv7 made by the app. |
 
 The one-time YAML-to-JSON conversion used the official `nodeca/js-yaml` 4.1.0
 distribution in ignored `target/`; its source and checksum are recorded with the

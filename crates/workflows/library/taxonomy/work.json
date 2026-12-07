@@ -1,0 +1,30 @@
+{
+  "schema": "dpl.taxonomy/1",
+  "id": "work",
+  "name": "Kinds of work",
+  "boundaries": [
+    {
+      "slug": "development",
+      "name": "Development",
+      "tasks": [
+        { "slug": "planning", "name": "Planning" },
+        { "slug": "research", "name": "Research" },
+        { "slug": "brainstorming", "name": "Brainstorming" },
+        { "slug": "code", "name": "Code" },
+        { "slug": "review", "name": "Review" },
+        { "slug": "testing", "name": "Testing" }
+      ]
+    },
+    {
+      "slug": "content",
+      "name": "Content",
+      "tasks": [
+        { "slug": "writing", "name": "Writing" },
+        { "slug": "image", "name": "Image" },
+        { "slug": "video", "name": "Video" },
+        { "slug": "slides", "name": "Slides" },
+        { "slug": "audio", "name": "Audio" }
+      ]
+    }
+  ]
+}

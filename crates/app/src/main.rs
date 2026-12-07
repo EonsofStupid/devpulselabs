@@ -852,6 +852,9 @@ impl Root {
             .map_err(|error| tracing::warn!(%error, "locations won't be watched"))
             .ok();
         app.backend = backend::BackendCell::start(ctx);
+        if let Some(cell) = &app.backend {
+            app.chat.attach_backend(cell.worker());
+        }
         #[cfg(feature = "eguipilotai-devtools")]
         let app = {
             let mut app = app;

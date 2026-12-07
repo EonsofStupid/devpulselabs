@@ -31,11 +31,23 @@ impl Migration {
 
 /// Every migration this build knows, in order. A census test pins it to the
 /// folder.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "backend",
-    sql: include_str!("../migrations/V0001__backend.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "backend",
+        sql: include_str!("../migrations/V0001__backend.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "work",
+        sql: include_str!("../migrations/V0002__work.sql"),
+    },
+    Migration {
+        version: 3,
+        name: "ai",
+        sql: include_str!("../migrations/V0003__ai.sql"),
+    },
+];
 
 /// The schema number this build brings a backend to.
 pub fn latest() -> u32 {

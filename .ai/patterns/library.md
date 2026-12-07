@@ -120,6 +120,5 @@ closes.
 | Shows in two shapes: `content/<show>/<ep>` and `content/shows/<show>/episodes` | unscheduled |
 | `find_upward` walks up from the exe (ADR-014 law 5) | M8 |
 | The legacy `content/` tree at the checkout; bringing in the library | M8 |
-| AI accounts and provider profiles are Turso files, not backend rows | BE2 |
 | The library index is a Turso file, not backend rows | BE4 |
 | The estate is Fjall, not the backend's `app.state` | BE6 |

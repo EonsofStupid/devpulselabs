@@ -1548,7 +1548,20 @@ fn structure_audit() -> Result<(), String> {
         ("dpl-intent", &[]),
         ("dpl-svg", &[]),
         ("dpl-grant", &["serde", "serde_json"]),
-        ("dpl-backend", &["postgres", "serde", "serde_json", "sha2"]),
+        (
+            "dpl-backend",
+            &[
+                "dpl-ai-accounts",
+                "dpl-ai-core",
+                "dpl-ai-profiles",
+                "dpl-workflows",
+                "postgres",
+                "serde",
+                "serde_json",
+                "sha2",
+                "uuid",
+            ],
+        ),
     ];
     // The egui-free census (architecture.md §1): document/engine/service
     // crates never link egui/eframe directly. Adding UI to one is a

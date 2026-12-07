@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub mod interop;
+pub mod taxonomy;
 
 /// Current schema version for both documents. Bump on breaking shape
 /// changes; `load` refuses a newer version honestly instead of misreading.

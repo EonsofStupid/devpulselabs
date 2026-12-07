@@ -6,7 +6,7 @@
 use crate::address::Address;
 use crate::Backend;
 use std::path::PathBuf;
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -53,11 +53,17 @@ impl Health {
     }
 }
 
+/// A store call to run on the backend's thread. It is handed the open
+/// backend, or the reason there is none.
+type Job = Box<dyn FnOnce(Result<&mut Backend, String>) + Send>;
+
 enum Request {
     Retry,
+    Job(Job),
 }
 
-/// The handle the app keeps.
+/// The handle the app keeps. Clones share the one thread.
+#[derive(Clone)]
 pub struct Worker {
     requests: Sender<Request>,
     health: Arc<Mutex<Health>>,
@@ -89,6 +95,7 @@ impl Worker {
                     };
                     match inbox.recv_timeout(wait) {
                         Ok(Request::Retry) => state.check(true),
+                        Ok(Request::Job(job)) => state.run(job),
                         Err(RecvTimeoutError::Timeout) => state.check(false),
                         Err(RecvTimeoutError::Disconnected) => return,
                     }
@@ -96,6 +103,21 @@ impl Worker {
             })
             .map_err(|error| format!("the backend's thread did not start: {error}"))?;
         Ok(Self { requests, health })
+    }
+
+    /// Runs `job` on the backend's thread and wakes the window when it is
+    /// done. Its answer arrives on the returned receiver; without an open
+    /// backend the answer is the reason. The caller never waits: it polls
+    /// the receiver, and a closed receiver means the thread has stopped.
+    pub fn run<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Backend) -> Result<T, String> + Send + 'static,
+    ) -> Receiver<Result<T, String>> {
+        let (reply, answer) = mpsc::channel();
+        let _ = self.requests.send(Request::Job(Box::new(move |backend| {
+            let _ = reply.send(backend.and_then(job));
+        })));
+        answer
     }
 
     /// Try again now (the card's Retry).
@@ -157,6 +179,22 @@ impl State {
                 reason: error.to_string(),
             }),
         }
+    }
+
+    /// Runs one store call, then wakes the window to collect its answer.
+    fn run(&mut self, job: Job) {
+        match self.backend.as_mut() {
+            Some(backend) => job(Ok(backend)),
+            None => {
+                let health = self
+                    .health
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone();
+                job(Err(health.detail()));
+            }
+        }
+        (self.wake)();
     }
 
     /// Checks an open backend, or tries a closed one again.

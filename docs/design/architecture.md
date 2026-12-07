@@ -53,8 +53,10 @@ capabilities, presence, activation, approval, usage, events, history
 decoding, the runtime adapter contract, the provider registration, and the
 AI catalog (every AI DevPULSE knows, as data). It is engine-free pure data
 (its exact deps are in §2). The provider crates
-`dpl-ai-<vendor>` under `crates/ai/providers/`, plus `dpl-ai-accounts`,
-`dpl-ai-profiles`, `dpl-ai-browser-auth` and `dpl-ai-imagine`, are engines.
+`dpl-ai-<vendor>` under `crates/ai/providers/`, plus `dpl-ai-browser-auth` and
+`dpl-ai-imagine`, are engines. `dpl-ai-accounts` (the activation ledger, held
+in memory) and `dpl-ai-profiles` (provider profiles) are pure data with
+their ports; `dpl-backend` keeps them (plan `backend-postgres` BE2).
 `dpl-ai-host` (`crates/ai/host`) holds host work that spans providers:
 `presence` (asking each vendor's tool whether the operator is signed in) and
 `usage` (the census of provider usage adapters). The app wires AI to chat;
@@ -101,7 +103,7 @@ brainstorm board document and emits its typed ops; the host owns all IO.
 | dpl-estate | fjall, moka, serde, serde_json | Ring-0 persistence, no app types |
 | dpl-intent | ∅ | the operator-intent proof must never learn to serialize, clone, or arrive over a wire (signal-ledger plan §9.3) |
 | dpl-svg | ∅ | the icon-subset SVG law is dependency-free — parsing, flattening, and stroking are owned (ADR-015) |
-| dpl-backend | postgres, serde, serde_json, sha2 | the one backend adapter (plan `backend-postgres` §3.2): the only crate that knows which engine holds the lasting records. Domains declare ports in their own pure crates; this crate implements them. No egui, no domain UI, no TLS (the backend is reached on this computer only); `sha2` checks each applied migration |
+| dpl-backend | dpl-ai-accounts, dpl-ai-core, dpl-ai-profiles, dpl-workflows, postgres, serde, serde_json, sha2, uuid | the one backend adapter (plan `backend-postgres` §3.2): the only crate that knows which engine holds the lasting records. Domains declare ports in their own pure crates (`dpl-ai-core` bots, `dpl-ai-profiles` profiles, `dpl-ai-accounts` the activation ledger, `dpl-workflows` taxonomy); this crate implements them, so it depends down on those crates and never on a surface. No egui, no TLS (the backend is reached on this computer only); `sha2` checks each applied migration; `uuid` makes the records' UUIDv7 ids |
 | dpl-grant | serde, serde_json | the one approval and scoped-grant primitive (plan `ai-drives-the-app` §4.1) stays pure data: no IO, egui, engine or provider dependency. Every domain consumes it; it consumes none. Its card is painted by ColdLight (`patterns/grant.rs`) |
 
 Adding an edge to these crates is a DECISION: amend the table here + in
