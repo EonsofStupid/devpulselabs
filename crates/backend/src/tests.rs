@@ -153,7 +153,7 @@ fn the_worker_reports_ready_not_set_up_and_not_reachable() {
     let db = scratch("worker");
     let ready_dir = root.join("ready");
     db.address().save(&ready_dir, db.secret()).expect("saved");
-    let worker = Worker::start(Some(ready_dir), || {}).expect("starts");
+    let worker = Worker::start(Some(ready_dir), None, || {}).expect("starts");
     let health = wait_for(&worker, Health::is_ready);
     assert_eq!(
         health,
@@ -168,7 +168,7 @@ fn the_worker_reports_ready_not_set_up_and_not_reachable() {
         "a retry keeps it ready"
     );
 
-    let empty = Worker::start(Some(root.join("empty")), || {}).expect("starts");
+    let empty = Worker::start(Some(root.join("empty")), None, || {}).expect("starts");
     let health = wait_for(&empty, |h| matches!(h, Health::NotSetUp { .. }));
     assert_eq!(health.label(), "not set up");
     assert!(
@@ -181,7 +181,7 @@ fn the_worker_reports_ready_not_set_up_and_not_reachable() {
     Address::installed("127.0.0.1", 1, "devpulselabs", "devpulselabs")
         .save(&closed_dir, &Secret::new("x"))
         .expect("saved");
-    let closed = Worker::start(Some(closed_dir), || {}).expect("starts");
+    let closed = Worker::start(Some(closed_dir), None, || {}).expect("starts");
     let health = wait_for(&closed, |h| matches!(h, Health::Unreachable { .. }));
     assert_eq!(health.label(), "not reachable");
 
@@ -431,4 +431,82 @@ fn profiles_and_activation_evidence_round_trip_with_no_secret_column() {
             "{forbidden} must never be a column"
         );
     }
+}
+
+/// Carried mode on the depot's real Postgres (Windows first, plan §3.9).
+/// `cargo green` sets `DPL_TEST_POSTGRES_BIN` to the pinned binaries; a CI
+/// lane sets its own. Without it the test fails: it never skips.
+#[cfg(windows)]
+#[test]
+fn the_apps_own_postgres_starts_is_shared_dumps_stops_and_comes_back() {
+    use crate::carried::{self, Setup};
+    let bin = std::env::var_os("DPL_TEST_POSTGRES_BIN").unwrap_or_else(|| {
+        panic!("DPL_TEST_POSTGRES_BIN is not set: `cargo green` sets it to the depot's Postgres bin folder")
+    });
+    let root = std::env::temp_dir().join(format!("dpl-carried-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let home = root.join("backend");
+    let setup = Setup {
+        bin: std::path::PathBuf::from(bin),
+        dump: Some(root.join("library").join(carried::DUMP_FILE)),
+    };
+    let worker = Worker::start(Some(home.clone()), Some(setup.clone()), || {}).expect("starts");
+    let health = wait_for(&worker, Health::is_ready);
+    assert!(
+        health.is_ready(),
+        "from cold, DevPULSE's own Postgres is up: {health:?}"
+    );
+    let saved = worker
+        .run(|backend| {
+            let work = backend.taxonomy().boundaries()?;
+            backend.bots().save(
+                None,
+                &BotDraft {
+                    name: "Carried".into(),
+                    provider: "codex".into(),
+                    instructions: "Stay put.".into(),
+                    boundary: work[0].id.clone(),
+                    ..BotDraft::default()
+                },
+            )
+        })
+        .recv_timeout(Duration::from_secs(20))
+        .expect("answered")
+        .expect("saved");
+
+    let second =
+        Worker::start(Some(home.clone()), Some(setup.clone()), || {}).expect("a second window");
+    assert!(
+        wait_for(&second, Health::is_ready).is_ready(),
+        "the second window shares the server"
+    );
+    drop(second);
+
+    worker.shutdown(Duration::from_secs(60));
+    assert!(
+        setup.dump.as_ref().expect("dump").is_file(),
+        "the library's dump is written"
+    );
+    let (_, secret) = Address::load(&home).expect("the carried address is kept");
+    let data = carried::data_folder(&home, carried::major(&setup).expect("major"));
+    assert!(
+        !data.join("postmaster.pid").exists(),
+        "and the server stopped"
+    );
+
+    std::fs::remove_dir_all(&data).expect("the data folder removed");
+    let running = carried::ensure(&setup, &home, &secret).expect("made again");
+    assert!(
+        running.restored,
+        "a new data folder is filled from the dump"
+    );
+    let mut backend = Backend::open(&running.address, &secret).expect("opens");
+    let bots = backend.bots().bots().expect("read");
+    assert_eq!(
+        bots.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(),
+        [saved.id.as_str()]
+    );
+    drop(backend);
+    carried::stop(&setup, &home).expect("stopped");
+    let _ = std::fs::remove_dir_all(&root);
 }

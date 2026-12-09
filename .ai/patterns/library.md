@@ -72,7 +72,11 @@ state, never the reverse.
   `.userdata/.ai/`. The two are never mixed.
 - **Machine-local state:** outside the library, in the platform's state
   folder, `dpl_roots::machine::state_home()`: `chat/` (project bindings) and
-  `backend/` (the backend's `backend.json` and its secret).
+  `backend/` (`backend.json`, the secret, and DevPULSE's own Postgres:
+  `data/pg<major>-<os>-<arch>/` and `log/`).
+- **The records that travel with the library:** `.userdata/backend/portable.sql`,
+  written by the window that stops DevPULSE's Postgres, and restored into a
+  new data folder on another computer or a new Postgres major.
 - **Never in the library:** secrets and credentials.
 - **The approval and scoped-grant boundary.** Any AI operation that
   writes, moves or deletes in the operator's library (D1–D4) consumes the

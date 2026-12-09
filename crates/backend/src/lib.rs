@@ -9,6 +9,7 @@
 //!
 //! - [`address`]: where the backend is, read from the platform's state
 //!   folder, which the caller passes.
+//! - [`carried`]: DevPULSE's own Postgres, started and stopped by the app.
 //! - [`migrate`]: the schema's numbered history.
 //! - [`worker`]: the backend's own thread, so the app never waits on it.
 //! - [`scratch`]: a database of its own for one test or one drill.
@@ -17,6 +18,7 @@
 
 pub mod address;
 pub mod ai;
+pub mod carried;
 pub mod migrate;
 pub mod scratch;
 pub mod work;
@@ -172,6 +174,21 @@ impl Backend {
         }
     }
 
+    /// How many other DevPULSE connections this server has (other windows),
+    /// so a closing window does not stop it under them.
+    pub fn others_connected(&mut self) -> Result<i64, BackendError> {
+        self.client
+            .query_one(
+                "select count(*) from pg_stat_activity
+                 where application_name = 'devpulselabs' and pid <> pg_backend_pid()",
+                &[],
+            )
+            .map(|row| row.get(0))
+            .map_err(|error| BackendError::Query {
+                reason: plain(&error),
+            })
+    }
+
     /// Whether the connection still answers.
     pub fn ping(&mut self) -> Result<(), BackendError> {
         self.client
@@ -182,6 +199,41 @@ impl Backend {
                 reason: plain(&error),
             })
     }
+}
+
+/// Every table of DevPULSE's schemas with its row count, read without
+/// changing anything: how a one-time move proves both sides hold the same.
+pub fn table_counts(
+    address: &Address,
+    secret: &Secret,
+) -> Result<Vec<(String, i64)>, BackendError> {
+    let mut client = connect(address, secret)?;
+    let failed = |error: postgres::Error| BackendError::Query {
+        reason: plain(&error),
+    };
+    let tables: Vec<String> = client
+        .query(
+            "select table_schema || '.' || table_name from information_schema.tables
+             where table_schema in ('backend', 'work', 'ai', 'chat', 'knowledge', 'library', 'app')
+               and table_type = 'BASE TABLE'
+             order by 1",
+            &[],
+        )
+        .map_err(failed)?
+        .iter()
+        .map(|row| row.get(0))
+        .collect();
+    tables
+        .into_iter()
+        .map(|table| {
+            // The names come from the catalog query above, not from input.
+            let count: i64 = client
+                .query_one(&format!("select count(*) from {table}"), &[])
+                .map_err(failed)?
+                .get(0);
+            Ok((table, count))
+        })
+        .collect()
 }
 
 /// What a backend says about itself, read without changing it.

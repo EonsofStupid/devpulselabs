@@ -22,12 +22,15 @@ pub const SECRET_FILE: &str = "secret";
 /// reachable.
 const CONNECT_WAIT: Duration = Duration::from_secs(5);
 
-/// Who runs the server. Carried and service modes arrive in BE7.
+/// Who runs the server. Service mode arrives in BE7.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
-    /// Already running (here, a Docker container); the app is given its
-    /// address.
+    /// DevPULSE runs its own Postgres from the depot (BE-C, the default).
+    /// The port is the one it listens on now; `backend.json` keeps 0.
+    Carried,
+    /// Already running (a Docker container, a server on the network or the
+    /// web); the app is given its address and never starts or stops it.
     Installed,
 }
 
@@ -100,6 +103,19 @@ impl Address {
             port,
             database: database.to_owned(),
             user: user.to_owned(),
+        }
+    }
+
+    /// DevPULSE's own server, on this computer, at `port`.
+    pub fn carried(port: u16) -> Self {
+        Self {
+            mode: Mode::Carried,
+            ..Self::installed(
+                "127.0.0.1",
+                port,
+                crate::carried::DATABASE,
+                crate::carried::USER,
+            )
         }
     }
 

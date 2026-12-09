@@ -29,7 +29,7 @@ RUNNER_HOME=/ci/runner
 RUNNER_NAME=dpl-ci-linux
 RUNNER_LABEL=dpl-linux
 UNIT=/etc/systemd/system/forgejo-runner.service
-PG_MAJOR=18
+PG_MAJOR=19
 PG_SECRET=$RUNNER_HOME/postgres.secret
 
 URL=""
@@ -100,7 +100,7 @@ chown -R "$RUNNER_USER:$RUNNER_USER" /ci
 if ! dpkg -s "postgresql-$PG_MAJOR" >/dev/null 2>&1; then
   apt-get install -y -qq postgresql-common
   /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-  apt-get install -y -qq "postgresql-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector"
+  apt-get install -y -qq "postgresql-$PG_MAJOR"
 fi
 systemctl enable --now postgresql
 for _ in $(seq 1 30); do pg_isready -q -h 127.0.0.1 -p 5432 && break; sleep 1; done

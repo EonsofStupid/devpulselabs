@@ -13,7 +13,7 @@
 # because rustup installs per user. The build cache lives in C:\ci\cargo,
 # outside every checkout.
 #
-# Postgres 18.7 runs as the service dpl-ci-postgres for the backend tests
+# Postgres 19.0 runs as the service dpl-ci-postgres for the backend tests
 # (docs/plans/backend-postgres.md §3.8), on loopback only. Jobs reach it as
 # DPL_TEST_BACKEND, as the superuser dpl_ci, which makes the tests' scratch
 # databases. Its password is made once and kept in C:\ci\runner\postgres.secret.
@@ -33,7 +33,7 @@ $TaskName = 'dpl-forgejo-runner'
 $Git = 'C:\Program Files\Git\cmd\git.exe'
 $LibClang = 'C:\Program Files\LLVM\bin\libclang.dll'
 $Rustup = 'C:\Users\ci\.cargo\bin\rustup.exe'
-$PgZip = 'postgresql-18.7-1-windows-x64-binaries.zip'
+$PgZip = 'postgresql-19.0-1-windows-x64-binaries.zip'
 $PgRoot = 'C:\ci\pgsql'
 $PgData = 'C:\ci\pgdata'
 $PgService = 'dpl-ci-postgres'
@@ -49,8 +49,8 @@ $Pins = @{
     # Forgejo publishes no Windows runner: built from the runner's v13.3.0 tag
     # with its pinned Go 1.26.11 (GOOS=windows, CGO_ENABLED=0).
     'forgejo-runner.exe'      = '5653886ed1fffb6f7988dddb151d9720e0326719403bc647e6b033aa446b9978'
-    # The official Postgres for Windows (inventory row 66).
-    'postgresql-18.7-1-windows-x64-binaries.zip' = 'ead0bbc27fb678fa24dcf86b738981323042abd073c744103bf7f3aed23f9a33'
+    # The official Postgres for Windows, the build DevPULSE carries (inventory row 70).
+    'postgresql-19.0-1-windows-x64-binaries.zip' = 'bc397f1e58f018e364262074c2e9d960f6169e7436892dbe6e73313d1bb201ff'
 }
 
 function Stop-Verify([string]$Message) {
@@ -200,6 +200,7 @@ runner:
     CARGO_TARGET_DIR: 'C:\ci\cargo\devpulselabs'
     LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
     DPL_TEST_BACKEND: 'postgres://dpl_ci:$PgPassword@127.0.0.1:5432/postgres'
+    DPL_TEST_POSTGRES_BIN: '$PgRoot\bin'
 cache:
   enabled: false
 host:

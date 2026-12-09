@@ -185,16 +185,24 @@ The tool depot is staged beside it from
     set `CONTENT_ROOT` to a disposable absolute scratch content folder;
     clear or redirect `ASSETS_ROOT` and `USERDATA_ROOT` as well. No test
     should discover the operator's library implicitly.
-- Backend (`plans/backend-postgres.md`): `cargo xtask backend up` starts
-  DevPULSE's own Postgres (the `devpulselabs-pg` container, made if
-  missing) and writes its address beside its secret in the machine-local
-  state folder; `cargo xtask backend status` says whether it answers and
-  its schema number.
+- Backend (`plans/backend-postgres.md`): DevPULSE runs its own Postgres
+  19 (carried mode, §3.9), the depot tool `postgres` in
+  `dptools-deps/sources.local.toml`. The app starts it, shares it between
+  windows, starts it again if it stops, and stops it on exit after writing
+  the library's `portable.sql`. Its address, secret, data folder and log
+  are machine-local (`%LOCALAPPDATA%\DevPULSE\backend\`).
+  - `cargo xtask backend up` brings it up and leaves it running;
+    `backend down` stops it; `backend status` says whether it answers and
+    its schema number. `backend move-to-carried` was the one-time move off
+    an installed server (DevPULSE's schemas only, every table counted).
   - `cargo green` runs the backend tests on a real Postgres: a CI lane's
-    `DPL_TEST_BACKEND`, else this computer's backend. Each test makes its
-    own scratch database. No reachable Postgres fails the gate; the tests
-    never skip. A direct `cargo test` of `dpl-backend` needs
-    `DPL_TEST_BACKEND` (`postgres://user:password@host:port/database`).
+    `DPL_TEST_BACKEND`, else this computer's own, started for the run and
+    stopped after. The carried test also runs the depot's binaries
+    (`DPL_TEST_POSTGRES_BIN`, taken from the depot sources on this computer).
+    Each test makes its own scratch database. No reachable Postgres fails
+    the gate; the tests never skip. A direct `cargo test` of `dpl-backend`
+    needs `DPL_TEST_BACKEND` (`postgres://user:password@host:port/database`),
+    and on Windows `DPL_TEST_POSTGRES_BIN`.
   - A drill that must not touch the operator's records sets
     `DPL_BACKEND_HOME` to a scratch folder holding its own `backend.json`.
     `cargo xtask backend scratch <dir>` makes that folder and a scratch

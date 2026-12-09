@@ -44,6 +44,18 @@ target = "x86_64-pc-windows-msvc"
 source = "C:/private-tools/poppler-26.02.0"
 entrypoint = "Library/bin/pdftoppm.exe"
 
+# The app's own Postgres (plan backend-postgres BE-C) ships as a TREE: only
+# `bin`, `lib` and `share` from the official Windows binaries zip, pinned by
+# the zip's sha256 (external-reach inventory). The app starts it with
+# `bin/pg_ctl.exe`; an upgrade is a new version here and `update-tool-deps`.
+[[dependency]]
+id = "postgres"
+family = "backend"
+version = "19.0"
+target = "x86_64-pc-windows-msvc"
+source = "C:/private-tools/postgres/19.0/pgsql"
+entrypoint = "bin/pg_ctl.exe"
+
 [[dependency]]
 id = "codex"
 family = "provider"
