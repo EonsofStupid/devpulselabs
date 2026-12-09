@@ -226,10 +226,18 @@ build. Approved through the card unchanged (round
    - Every library that opens outside a seam is recorded and becomes the
      last. A failed write is said in the log and never stops the open. A
      seam never reads or writes the list.
-   - Locate… and "Use a library on this machine" still replace a program
-     folder's own `roots.toml`. A program folder without one is pointed
-     through the list, so no `roots.toml` appears beside an exe that never
-     had one.
+   - Locate… in a program folder that opened its library from the list
+     points the list at the folder it finds, so no `roots.toml` appears
+     beside an exe that never had one. Everywhere else Locate… replaces the
+     program folder's `roots.toml`, as before. The first-launch choices
+     (and "Use a library on this machine", which shows them) write
+     `roots.toml` as before; the library they open then goes on the list.
+   - A copy that opened its library from the list can't move it ("Move it
+     from the DevPULSE you set it up with"): a move rewrites the program
+     folder's `roots.toml`, and that copy has none.
+   - Every pilot profile without a seam sets a relative `LOCALAPPDATA`,
+     which DevPULSE refuses as a state folder, so a drill never writes
+     this computer's list.
 2. **Nothing hardcodes the library:**
    - `cargo xtask dev` passes no library. The app opens the registered one,
      like the release exe; a drill's `--content-root` still wins.
@@ -246,6 +254,11 @@ build. Approved through the card unchanged (round
    - the old tree is left untouched until the operator deletes it.
 5. **The layout is corrected** to the AI home ruled on 2026-12-06
    (`ai-folder.md`): `accounts\me\.userdata\.ai\`, not `.usr\.ai` (§4.3).
+
+**Not in M8:** `find_upward`, which finds the repo's `seeds/` by walking up
+from the exe (ADR-014 law 5). Removing it needs the seeds shipped beside the
+exe, a packaging change with its own plan; the patterns list it as
+unscheduled.
 
 **Known and left as it is:** the bring-in copies only `content`, `assets`
 and `.userdata`. The checkout's `common\` (regenerable) stays behind. The
@@ -371,6 +384,41 @@ place. M6's carry is the pattern: copy, verify, leave the source untouched.
     LS4a, LS3a, RL).
 - **Full `cargo green` on Windows:** 1,514 passed, 0 failed; contracts:
   28 compared with `origin/main`, every one only grew.
+
+**M8** (2026-12-08, `feat/m8-library-registered`):
+- **Unit:** `dpl-roots` 60 tests, 6 of them new:
+  - this computer's last library opens where no `roots.toml` says
+    otherwise; without a list the program asks, and a `roots.toml` wins
+    over the list;
+  - a seam never reads or writes the list;
+  - a listed library that is gone shows its name, and opens once back;
+  - an unreadable list is said and never overwritten;
+  - Locate… without a `roots.toml` points the list and makes no file, and
+    that copy refuses a move;
+  - the bring-in re-points a location to the same folder and only reads
+    the source.
+- **The page, headless:** Move it re-points a location (the location test
+  added to `move_it_brings_the_folders_in_and_opens`).
+- **xtask:** the dev run passes no library unless asked, and its line names
+  the registered library, or says the window will ask.
+- **Real exe, scratch only** (`target/m8-proof/`, a scratch `LOCALAPPDATA`):
+  - a portable copy whose `roots.toml` links a scratch library opened it
+    and put it on the scratch list;
+  - an unzipped copy with no `roots.toml` opened the same library
+    ("M8 drill library · on library") and wrote nothing beside itself;
+  - with the scratch drive's library moved away, the copy showed "Your
+    library 'M8 drill library' isn't connected", its last place, Locate…;
+    back, it opened;
+  - a run with a seam left the list byte for byte.
+- **The operator's move, dry run on THE checkout:** content 68 files
+  (156,601,738 bytes), assets 13 (3,785,775), .userdata 293 (15,441,043):
+  374 files, 175,828,556 bytes, into `D:\projects\devpulselabs\library`.
+- **The two locations** (`video`, `audio`) are recorded at
+  `D:\webwork\themeforest\{video,audio}`, which isn't on this computer
+  today, so they are waiting before any move. The bring-in keeps them
+  pointing there; they reconnect when the folders come back, or by
+  Locate… on each.
+- **Full `cargo green` on Windows:** 1,642 passed, 0 failed.
 
 ## Decisions for the operator
 

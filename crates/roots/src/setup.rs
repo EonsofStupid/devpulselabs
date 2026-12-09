@@ -1,6 +1,6 @@
 use crate::{
-    disk, handle, AccountId, Config, Layout, LibraryId, Marker, Mode, Publish, CONFIG_FILE,
-    MARKER_FILE, SCHEMA_VERSION,
+    disk, handle, registry, AccountId, Config, Layout, LibraryId, Marker, Mode, Publish,
+    CONFIG_FILE, MARKER_FILE, SCHEMA_VERSION,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::hash_map::RandomState;
@@ -213,6 +213,27 @@ pub(crate) fn stage(program: &Path, library: &Path, publish: Publish) -> Result<
         marker,
         publish,
     )
+}
+
+/// Point this computer's `list` at an existing identified library: Locate…
+/// for a program folder that has no `roots.toml` (M8), so none is made. The
+/// library is only read.
+pub(crate) fn point(list: &Path, program: &Path, library: &Path) -> Result<(), String> {
+    let library = disk::absolute(library, program)?;
+    let marker = disk::read_marker(&library)?;
+    let account = AccountId::default();
+    handle::validate_layout(&Layout::for_library(&library, &account), &account)?;
+    let config = Config {
+        v: SCHEMA_VERSION,
+        mode: Mode::Linked,
+        id: marker.id,
+        label: marker.label,
+        account,
+        last_path: Some(library.clone()),
+    };
+    registry::record(list, &config, &library)?;
+    disk::CONFIG_WRITES.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    Ok(())
 }
 
 /// Imported when the library is the program's own `library\`, else linked.

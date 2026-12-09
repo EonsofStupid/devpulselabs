@@ -125,7 +125,7 @@ closes.
 | `portable-storage.md` says `.aidata` and R303 says `.usr/.ai`; both give way to `.userdata/.ai` | unscheduled |
 | ADR-014 puts cache and temp in `.userdata`; the code uses `common/` | P3 (docs-one-truth) |
 | Shows in two shapes: `content/<show>/<ep>` and `content/shows/<show>/episodes` | unscheduled |
-| `find_upward` walks up from the exe (ADR-014 law 5) | M8 |
-| The legacy `content/` tree at the checkout; bringing in the library | M8 |
+| `find_upward` walks up from the exe to find `seeds/` (ADR-014 law 5); the seeds need a home beside the exe first, which M8's approved scope does not cover | unscheduled |
+| The legacy `content/` tree at the checkout; bringing in the library | M8: the operator's **Move it** |
 | The library index is a Turso file, not backend rows | BE4 |
 | The estate is Fjall, not the backend's `app.state` | BE6 |

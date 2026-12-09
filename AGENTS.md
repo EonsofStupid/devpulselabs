@@ -64,8 +64,11 @@ themselves.
 ## The one checkout
 
 This is THE checkout (`D:\projects\devpulselabs`), on `main` — operator
-ruling 2026-10-10. It holds the operator's library (`content/` at the repo
-root — operator data, see below), its `.userdata/`, and the staged depot. The
+ruling 2026-10-10. It holds the operator's library and the staged depot.
+The library is still the old layout (`content/`, `assets/` and `.userdata/`
+at the repo root; operator data, see below) until the operator taps **Move
+it**, which brings it into `library/` (M8, `plans/organize-code-and-data.md`
+§4.4). The
 clone at `D:\localdev\devpulselabs` is NOT used (empty library); never work
 in it, never delete it.
 
@@ -173,13 +176,22 @@ The tool depot is staged beside it from
 - Dev run: `cargo xtask dev [-- <app flags>]`.
   - It builds the debug app with `dpl-lottie-render` and `dpl-coach-overlay`,
     and stages the depot into `target\debug` on the first run.
-  - It launches the app detached on the operator's library and exits; the
-    log is `target\debug\dev-run.log`.
+  - It launches the app detached and exits; the log is
+    `target\debug\dev-run.log`.
+  - It names no library. The app opens the one this computer has registered
+    (the program folder's `roots.toml`, else this computer's
+    `libraries.json`; M8), like the release exe, and the line it prints
+    says which.
   - Proof and drill runs pass a scratch `--content-root`, which always wins.
+    A drill without a seam sets a relative `LOCALAPPDATA` (as the
+    `st2-portable` and `st3-portable` pilot profiles do), so it never
+    writes this computer's list of libraries or the backend's state.
 - Portable library: `cargo xtask stage-roots <program-dir> <existing-library>`
   writes `roots.toml` only when absent and the library has a valid
-  `library.json`. It does not migrate the legacy operator tree. First
-  launch without configuration asks where the library should live.
+  `library.json`. It does not migrate the legacy operator tree. A program
+  folder with no `roots.toml` opens this computer's last library
+  (`libraries.json` in the machine-local state folder, M8); only a computer
+  that has opened none asks where the library should live.
   - The workspace test phase of `cargo green` supplies private scratch roots
     under `target/gate-tests`. Direct consumer `cargo test` commands must
     set `CONTENT_ROOT` to a disposable absolute scratch content folder;

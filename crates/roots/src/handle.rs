@@ -1,8 +1,11 @@
-use crate::{discovery, disk, AccountId, Config, DrillRoots, Layout, Mode, State, CONFIG_FILE};
+use crate::{
+    discovery, disk, registry, AccountId, Config, DrillRoots, Layout, Mode, State, CONFIG_FILE,
+};
 use std::path::{Path, PathBuf};
 
 /// One library's current location. Resolving and refreshing only read;
-/// `remember` writes a linked library's new path back to `roots.toml`.
+/// `remember` writes a linked library's new path back to `roots.toml`, and
+/// `record` puts the open library on this computer's list.
 #[derive(Clone, Debug)]
 pub struct Roots {
     pub(crate) program: PathBuf,
@@ -14,10 +17,18 @@ pub struct Roots {
     recorded: Option<PathBuf>,
     /// What opening noticed without failing, for the app to log.
     pub(crate) notice: Option<String>,
+    /// This computer's list of libraries (`registry`), when it has one.
+    pub(crate) list: Option<PathBuf>,
+    /// The configuration came from that list, not from `roots.toml`.
+    pub(crate) listed: bool,
 }
 
 impl Roots {
-    pub fn open(program: &Path, drill: Option<DrillRoots>) -> Self {
+    /// Open the library `program` uses: a seam (`drill`) first, then the
+    /// program folder's `roots.toml`, then the last library on this
+    /// computer's `list`. Tests pass no list, so they never read or write
+    /// the real one.
+    pub fn open(program: &Path, drill: Option<DrillRoots>, list: Option<&Path>) -> Self {
         let mut roots = Self {
             program: program.to_path_buf(),
             config: None,
@@ -26,6 +37,8 @@ impl Roots {
             checked: vec![program.join(CONFIG_FILE)],
             recorded: None,
             notice: None,
+            list: list.map(Path::to_path_buf),
+            listed: false,
         };
         if !program.is_absolute() {
             roots.fail("The program directory must be absolute".into());
@@ -43,7 +56,10 @@ impl Roots {
             return roots;
         }
         match std::fs::symlink_metadata(program.join(CONFIG_FILE)) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return roots,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                roots.open_listed();
+                return roots;
+            }
             _ => {}
         }
         match disk::read_config(program) {
@@ -57,6 +73,24 @@ impl Roots {
         roots
     }
 
+    /// No `roots.toml`: this computer's last library, as linked, when the
+    /// list names one (M8). An unreadable list is said, never skipped.
+    fn open_listed(&mut self) {
+        let Some(list) = self.list.clone() else {
+            return;
+        };
+        match registry::last(&list) {
+            Ok(None) => {}
+            Ok(Some(config)) => {
+                self.listed = true;
+                self.recorded = config.last_path.clone();
+                self.config = Some(config);
+                let _ = self.refresh_with_candidates(&[]);
+            }
+            Err(error) => self.fail(error),
+        }
+    }
+
     pub(crate) fn failed(program: PathBuf, error: String) -> Self {
         Self {
             program,
@@ -66,6 +100,8 @@ impl Roots {
             checked: Vec::new(),
             recorded: None,
             notice: None,
+            list: None,
+            listed: false,
         }
     }
 
@@ -120,13 +156,15 @@ impl Roots {
 
     /// A linked library found somewhere new (another drive letter) keeps
     /// that path in `roots.toml`, so the next launch looks there first.
-    /// Returns true when the file was rewritten. An imported library and a
-    /// seam never write.
+    /// Returns true when the file was rewritten. An imported library, a
+    /// seam and a library opened from this computer's list never write it
+    /// (`record` keeps the list's path).
     pub fn remember(&mut self) -> Result<bool, String> {
         let Some(config) = self.config.as_ref() else {
             return Ok(false);
         };
         if self.drill
+            || self.listed
             || config.mode != Mode::Linked
             || !matches!(self.state, State::Connected(_))
             || config.last_path == self.recorded
@@ -136,6 +174,21 @@ impl Roots {
         disk::replace_config(&self.program, config)?;
         self.recorded = config.last_path.clone();
         Ok(true)
+    }
+
+    /// Put the open library on this computer's list and make it the last
+    /// (M8). A seam, a library that isn't open, or no list writes nothing.
+    /// Returns true when the list changed.
+    pub(crate) fn record(&self) -> Result<bool, String> {
+        let (Some(list), Some(config), State::Connected(layout)) =
+            (&self.list, &self.config, &self.state)
+        else {
+            return Ok(false);
+        };
+        if self.drill {
+            return Ok(false);
+        }
+        registry::record(list, config, &layout.library)
     }
 
     /// Check the remembered path first. Only a disconnected linked library

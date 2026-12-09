@@ -31,6 +31,10 @@ timeout_ms = 90000
 
 [profiles.st2-portable.environment]
 EGUIPILOTAI_ADAPTER_POLICY = "hardware-then-software"
+# M8: a run with no seam would put its scratch library on this computer's
+# list of libraries. A relative LOCALAPPDATA is refused as a state folder,
+# so this drill never reads or writes that list, or the backend's state.
+LOCALAPPDATA = "target/st2-proof/state"
 
 # ST3: like `st2-portable`, a scratch copy with its own `roots.toml`
 # (`target/st3-proof/portable/`), because a move is never allowed on a seam.
@@ -43,6 +47,8 @@ timeout_ms = 120000
 
 [profiles.st3-portable.environment]
 EGUIPILOTAI_ADAPTER_POLICY = "hardware-then-software"
+# As st2-portable: never this computer's list of libraries or backend state.
+LOCALAPPDATA = "target/st3-proof/state"
 
 # ST5a′: the devtools debug exe, given time for a drive to be pulled and
 # plugged back in while it runs (tests/eguipilotai/st5-live.toml).

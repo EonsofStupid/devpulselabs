@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-08
-active_lane: backend-postgres
+active_lane: organize-code-and-data
 dirty: false
 ---
 
@@ -13,32 +13,35 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-08)
 
-**BE-C of the backbone, on branch `feat/bec-carried-postgres`**
-([`plans/backend-postgres.md`](plans/backend-postgres.md) §3.9, amended and
-approved through the card 2026-12-08). Asked 2026-12-08: running DevPULSE
-makes sure Postgres runs behind it, so the app always runs on it.
-- **DevPULSE runs its own Postgres 19.0,** pinned in the tool depot (the
-  depot tool `postgres`) and upgraded like every other tool. With no setup,
-  the app makes its data folder and secret on this computer and starts the
-  server on `127.0.0.1` only. No Docker.
-- **It stays up:** a stopped Postgres is started again within seconds. A
-  second window shares the same server. The window that started it writes
-  the library's `portable.sql` and stops it on exit. A new data folder (a
-  new computer, or a new Postgres major) is filled from that dump.
-- **The records moved off the Docker container** once, every table counted:
-  2 activation records, the taxonomy, no bots yet. The `devpulselabs-pg`
-  container is no longer used; removing it is the operator's call.
-- **Proven on the real exe,** with all four drills: from cold, killed,
-  second window, exit; and a restore on a fresh folder.
+**M8, the library registered once, on branch `feat/m8-library-registered`**
+([`plans/organize-code-and-data.md`](plans/organize-code-and-data.md) §4.4,
+approved through the card 2026-12-08). Asked 2026-12-08: the library must
+never be a question; it grows by linking, nothing about it is hardcoded,
+and extending it needs no new build.
+- **This computer remembers its libraries** (`libraries.json` in its state
+  folder). Any DevPULSE whose folder has no `roots.toml` (the release exe,
+  a dev run, an unzipped copy) opens the last one without asking. If its
+  drive is away, the window names it and reconnects when it is back.
+- **Nothing hardcodes it:** the dev run, the drive MCP and Cursor's MCP
+  config no longer point at the checkout's `content\` and `.userdata\`.
+- **The bring-in re-points locations,** so linked folders keep working
+  after the move.
+- **Proven on scratch copies of the real exe:** a portable copy, an
+  unzipped copy, the drive away and back, and a seam that leaves the list
+  alone. The dry run of the operator's move lists 374 files (175.8 MB).
+- **Waiting on the operator's tap:** the library at the checkout is still
+  the old layout, so the first window after M8 lands shows **Bring in my
+  existing library…**; **Move it** brings it into
+  `D:\projects\devpulselabs\library` and registers it.
+- **The two linked folders** (`video`, `audio`) point at
+  `D:\webwork\themeforest\…`, which isn't on this computer today; they
+  were waiting before M8 and reconnect when the folders come back, or by
+  Locate….
 
-**Next: M8, your library registered once** (asked 2026-12-08: "why is this
-even a question still"). Today nothing records where the library lives:
-there is no `roots.toml`, and the library at the checkout is still the old
-layout with no `library.json`. The dev run names it each launch and the
-release exe walks up to it, so a window started any other way asks.
-Locations (ST5) already join drives and shares in place and reconnect them;
-M8 brings the old tree into the final layout, dry run first, and registers
-it, so no window asks again.
+**BE-C landed** (#355): DevPULSE runs its own Postgres 19.0, pinned in the
+tool depot. It starts with the app, comes back if it stops, is shared
+between windows, and writes the library's `portable.sql` when the last
+window closes. The release exe's depot has it.
 
 **BE2 landed** (#353): saved bots in New chat, the work taxonomy, and the AI
 stores off Turso. **BE1** (#351, #352): the one backend adapter.
@@ -290,16 +293,17 @@ commit as the audit table.
   default permission mode.
 - **Forgejo:** delete the tokens `devpulselabs-push` and
   `devpulselabs-setup-2026-12-03`, and cancel run 1.
-- **Postgres on the forge runners** (BE1): re-run both runner bootstraps on
-  platinum, as `docs/runbook/ci-runners.md` says. Until then the forge
-  lanes fail the backend tests with "no Postgres for the backend tests".
-  Auto mode refused my run of them.
+- **Postgres 19 on the forge runners** (BE1, BE-C): re-run both runner
+  bootstraps on platinum, as `docs/runbook/ci-runners.md` says. Until then
+  the forge lanes fail the backend tests. Auto mode refused my run of them.
+- **The old `devpulselabs-pg` Docker container** is no longer used;
+  remove it when you like.
 
 **Decisions:**
 1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own card with the exact text.
-2. **Dependabot #340** (16 cargo updates) is open against the
+2. **Dependabot #354** (20 cargo updates) is open against the
    one-PR-at-a-time rule.
 3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
@@ -315,9 +319,9 @@ commit as the audit table.
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
-| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. Next M3–M5, then M8. |
+| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. M8 amended 2026-12-08 (§4.4) and on its branch; then the operator's Move it; M3–M5 later. |
 | Moments, R314 | Not written. |
-| [Backbone (Postgres)](plans/backend-postgres.md), R312 | One adapter, bots, Dragonfly; amended 2026-12-08 (§3.9, the app runs its own Postgres 19). BE1 and BE2 landed; BE-C on its branch; then M8, then BE3. |
+| [Backbone (Postgres)](plans/backend-postgres.md), R312 | One adapter, bots, Dragonfly; amended 2026-12-08 (§3.9, the app runs its own Postgres 19). BE1, BE2 and BE-C (#355) landed; BE3 next. |
 | [Internal build](plans/internal-build.md), R312, R313 | IB1, then code context. No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
@@ -326,22 +330,26 @@ commit as the audit table.
 
 **Owed on the operator's own setup:**
 - a two-screen Run after (b) lands, on Windows and on the GB10;
-- the library move (**Bring in my existing library…**, then **Move it**);
+- the library move, once M8 lands: open the release exe, tap **Bring in
+  my existing library…**, check the list (374 files, 175.8 MB, into
+  `D:\projects\devpulselabs\library`), then **Move it**;
 - Codex's four click checks (CW1).
 
 ## Next, in order
 
-1. **BE-C lands;** the release exe's depot gets Postgres 19.
-2. **M8:** the library registered once and brought into its final layout,
-   so no window asks where it is.
-3. **The forge runners get their Postgres 19** when the operator runs the
+1. **M8 lands,** then the operator's **Move it**; then the done-when checks
+   on the real library (the release exe and a dev run open it with no
+   question).
+2. **The forge runners get their Postgres 19** when the operator runs the
    two bootstraps (`docs/runbook/ci-runners.md`); their early failures
    (16 s and 35 s) also need their logs read.
-4. **D1's live allow,** when the operator is at the app (one minute).
-5. **BE3:** chats on the backend, live through Dragonfly.
+3. **D1's live allow,** when the operator is at the app (one minute).
+4. **BE3:** chats on the backend, live through Dragonfly.
 5. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
    **BE5 to BE7**, then **A5**.
 6. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.
+7. **The seeds beside the exe:** `find_upward` still finds the repo's
+   `seeds/` by walking up from the exe; it needs its own plan.
 
 ## Hazards outside this repo
 

@@ -40,7 +40,7 @@ fn no_config_means_choice_and_creates_nothing() {
     // Parent and current-directory content are deliberately present decoys.
     fs::create_dir(root.join("content")).unwrap();
     let exe = program(&root, "program");
-    let roots = Roots::open(&exe, None);
+    let roots = Roots::open(&exe, None, None);
     assert_eq!(roots.state(), &State::Unconfigured);
     assert!(roots.layout().is_err());
     assert_eq!(fs::read_dir(&exe).unwrap().count(), 0);
@@ -61,7 +61,7 @@ fn imported_round_trip_has_the_final_layout() {
     assert_eq!(layout.content, root.join("library/accounts/me/content"));
     assert_eq!(layout.temp, root.join("library/common/temp"));
     assert_eq!(layout.ai, root.join("library/accounts/me/.userdata/.ai"));
-    let mut roots = Roots::open(&root, None);
+    let mut roots = Roots::open(&root, None, None);
     assert_eq!(roots.layout().unwrap(), layout);
     assert_eq!(roots.ensure_rings().unwrap(), layout);
     assert_eq!(roots.ensure_rings().unwrap(), layout);
@@ -84,7 +84,7 @@ fn imported_config_moves_with_its_program() {
     )
     .unwrap();
     assert_eq!(
-        Roots::open(&second, None).layout().unwrap().library,
+        Roots::open(&second, None, None).layout().unwrap().library,
         second.join("library")
     );
 }
@@ -98,7 +98,7 @@ fn staging_is_read_only_for_library_and_never_clobbers_config() {
     let before = fs::read(layout.library.join(MARKER_FILE)).unwrap();
     stage_roots(&target, &layout.library).unwrap();
     let config = fs::read(target.join(CONFIG_FILE)).unwrap();
-    assert_eq!(Roots::open(&target, None).layout().unwrap(), layout);
+    assert_eq!(Roots::open(&target, None, None).layout().unwrap(), layout);
     assert_eq!(disk::read_config(&target).unwrap().mode, Mode::Linked);
     assert!(stage_roots(&target, &layout.library).is_err());
     assert_eq!(fs::read(target.join(CONFIG_FILE)).unwrap(), config);
@@ -138,7 +138,7 @@ fn unavailable_linked_library_never_creates_a_replacement() {
         },
     )
     .unwrap();
-    let mut roots = Roots::open(&exe, None);
+    let mut roots = Roots::open(&exe, None, None);
     assert!(matches!(roots.state(), State::Disconnected { .. }));
     assert!(roots.ensure_rings().is_err());
     assert!(!missing.exists());
@@ -158,7 +158,7 @@ fn wrong_identity_at_remembered_path_is_refused() {
         serde_json::to_vec(&marker).unwrap(),
     )
     .unwrap();
-    let roots = Roots::open(&exe, None);
+    let roots = Roots::open(&exe, None, None);
     assert!(roots.layout().unwrap_err().contains("different library"));
 }
 
@@ -166,7 +166,7 @@ fn wrong_identity_at_remembered_path_is_refused() {
 fn marker_loss_transitions_handle_to_disconnected_before_creation() {
     let base = scratch();
     let layout = imported(&base);
-    let mut roots = Roots::open(&base, None);
+    let mut roots = Roots::open(&base, None, None);
     fs::write(layout.library.join(MARKER_FILE), b"invalid marker").unwrap();
     assert!(roots.ensure_rings().is_err());
     assert!(matches!(roots.state(), State::Disconnected { .. }));
@@ -200,7 +200,7 @@ fn exact_candidates_find_a_different_drive_and_reject_duplicate_identities() {
         },
     )
     .unwrap();
-    let mut roots = Roots::open(&exe, None);
+    let mut roots = Roots::open(&exe, None, None);
     let paths = candidates_on_roots(&a.join("library"), &a, std::slice::from_ref(&b));
     assert_eq!(
         roots.refresh_with_candidates(&paths).unwrap().library,
@@ -222,7 +222,7 @@ fn duplicate_candidate_paths_do_not_create_false_ambiguity() {
     let source = program(&base, "source");
     let layout = imported(&source);
     stage_roots(&exe, &layout.library).unwrap();
-    let mut roots = Roots::open(&exe, None);
+    let mut roots = Roots::open(&exe, None, None);
     assert!(roots
         .refresh_with_candidates(&[layout.library.clone(), layout.library.clone()])
         .is_ok());
@@ -236,7 +236,7 @@ fn corrupt_and_future_config_never_create_data() {
     ] {
         let base = scratch();
         fs::write(base.join(CONFIG_FILE), text).unwrap();
-        let roots = Roots::open(&base, None);
+        let roots = Roots::open(&base, None, None);
         assert!(matches!(roots.state(), State::Disconnected { .. }));
         assert_eq!(fs::read_dir(&base).unwrap().count(), 1);
     }
@@ -253,7 +253,7 @@ fn future_marker_and_traversal_account_are_rejected() {
         serde_json::to_vec(&marker).unwrap(),
     )
     .unwrap();
-    assert!(Roots::open(&base, None)
+    assert!(Roots::open(&base, None, None)
         .layout()
         .unwrap_err()
         .contains("schema 2"));
@@ -279,7 +279,7 @@ fn cli_overrides_env_and_does_not_touch_config() {
     )
     .unwrap()
     .unwrap();
-    let roots = Roots::open(&base, Some(overrides));
+    let roots = Roots::open(&base, Some(overrides), None);
     let layout = roots.layout().unwrap();
     assert_eq!(layout.content, base.join("scratch/content"));
     assert_eq!(layout.assets, base.join("scratch/work"));
@@ -329,7 +329,7 @@ fn asset_resolution_uses_the_selected_library_and_program_only() {
     fs::write(layout.assets.join("working.mp4"), b"working").unwrap();
     fs::write(exe.join("shipped.mp4"), b"shipped").unwrap();
     fs::write(base.join("parent-only.mp4"), b"wrong").unwrap();
-    let roots = Roots::open(&exe, None);
+    let roots = Roots::open(&exe, None, None);
     assert_eq!(
         roots.locate_asset("inbox/clip.mp4"),
         Some(layout.content.join("inbox/clip.mp4"))
@@ -366,7 +366,7 @@ fn relative_config_path_is_executable_relative() {
     )
     .unwrap();
     assert_eq!(
-        Roots::open(&exe, None).layout().unwrap().library,
+        Roots::open(&exe, None, None).layout().unwrap().library,
         layout.library
     );
 }
@@ -378,7 +378,7 @@ fn a_missing_account_does_not_become_an_empty_library() {
     let mut config = disk::read_config(&base).unwrap();
     config.account = AccountId::parse("missing").unwrap();
     fs::write(base.join(CONFIG_FILE), toml::to_string(&config).unwrap()).unwrap();
-    let mut roots = Roots::open(&base, None);
+    let mut roots = Roots::open(&base, None, None);
     assert!(roots.ensure_rings().is_err());
     assert!(!layout.library.join("accounts/missing").exists());
 }
@@ -394,7 +394,7 @@ fn symlinked_account_state_is_refused() {
     let mut config = disk::read_config(&base).unwrap();
     config.account = AccountId::parse("alias").unwrap();
     fs::write(base.join(CONFIG_FILE), toml::to_string(&config).unwrap()).unwrap();
-    assert!(Roots::open(&base, None).layout().is_err());
+    assert!(Roots::open(&base, None, None).layout().is_err());
     assert_eq!(fs::read_dir(outside).unwrap().count(), 0);
 }
 
@@ -591,7 +591,7 @@ fn bringing_in_copies_exactly_publishes_last_and_leaves_the_source() {
     let marker = read_marker(&library).unwrap();
     let config = disk::read_config(&exe).unwrap();
     assert_eq!((config.mode, config.id), (Mode::Linked, marker.id));
-    let roots = Roots::open(&exe, None);
+    let roots = Roots::open(&exe, None, None);
     assert_eq!(
         roots.layout().unwrap().content,
         library.join("accounts/me/content")
@@ -699,7 +699,7 @@ fn a_linked_library_found_on_another_drive_is_remembered() {
     let moved = imported(&program(&base, "drive-b")).library;
     let gone = base.join("drive-a/library");
     linked_to(&exe, &moved, &gone);
-    let mut roots = Roots::open(&exe, None);
+    let mut roots = Roots::open(&exe, None, None);
     assert!(matches!(roots.state(), State::Disconnected { .. }));
     assert_eq!(
         roots.remember(),
@@ -717,7 +717,10 @@ fn a_linked_library_found_on_another_drive_is_remembered() {
         Some(moved.clone())
     );
     assert!(!exe.join("roots.toml.new").exists());
-    assert_eq!(Roots::open(&exe, None).layout().unwrap().library, moved);
+    assert_eq!(
+        Roots::open(&exe, None, None).layout().unwrap().library,
+        moved
+    );
 }
 
 #[test]
@@ -725,13 +728,13 @@ fn an_imported_library_and_a_seam_never_rewrite_roots_toml() {
     let base = scratch();
     let layout = imported(&base);
     let before = fs::read(base.join(CONFIG_FILE)).unwrap();
-    assert_eq!(Roots::open(&base, None).remember(), Ok(false));
+    assert_eq!(Roots::open(&base, None, None).remember(), Ok(false));
     let seam = DrillRoots {
         content: layout.content.clone(),
         assets: None,
         userdata: None,
     };
-    assert_eq!(Roots::open(&base, Some(seam)).remember(), Ok(false));
+    assert_eq!(Roots::open(&base, Some(seam), None).remember(), Ok(false));
     assert_eq!(fs::read(base.join(CONFIG_FILE)).unwrap(), before);
 }
 
@@ -818,7 +821,7 @@ fn another_library_replaces_roots_toml_only_when_asked() {
         (config.mode, config.label.as_str()),
         (Mode::Imported, "Here")
     );
-    assert_eq!(Roots::open(&exe, None).layout().unwrap(), layout);
+    assert_eq!(Roots::open(&exe, None, None).layout().unwrap(), layout);
     assert!(
         read_marker(&drive).is_ok(),
         "the drive's library is untouched"
@@ -841,20 +844,20 @@ fn a_reconnect_installs_only_a_probe_no_choice_has_overtaken() {
     linked_to(&exe, &drive, &drive);
     let away = base.join("away");
     fs::rename(&drive, &away).unwrap();
-    *global().write().unwrap() = Some(Roots::open(&exe, None));
+    *global().write().unwrap() = Some(Roots::open(&exe, None, None));
     assert!(!needs_setup() && try_layout().is_err(), "unplugged");
     // Plugged back in, but the screen wrote roots.toml while it probed.
     fs::rename(&away, &drive).unwrap();
     let raced = reconnect_with(|| {
         disk::CONFIG_WRITES.fetch_add(1, Ordering::AcqRel);
-        Roots::open(&exe, None)
+        Roots::open(&exe, None, None)
     });
     assert_eq!(raced, None);
     assert!(try_layout().is_err(), "the raced probe was not installed");
     // Tests running alongside write configurations of their own, which the
     // guard counts too; a quiet moment comes within a few tries.
     let layout = (0..100)
-        .find_map(|_| reconnect_with(|| Roots::open(&exe, None)))
+        .find_map(|_| reconnect_with(|| Roots::open(&exe, None, None)))
         .unwrap();
     assert_eq!(layout.library, drive);
     assert_eq!(try_layout().unwrap(), layout);
@@ -876,7 +879,7 @@ fn an_unplugged_library_refuses_writes_and_comes_back_on_a_new_letter() {
     *global().write().unwrap() = None;
     let before = generation();
     (0..100)
-        .find_map(|_| reconnect_with(|| Roots::open(&exe, None)))
+        .find_map(|_| reconnect_with(|| Roots::open(&exe, None, None)))
         .unwrap();
     assert!(generation() > before);
     let note = first.join("accounts/me/content/note.json");
@@ -896,7 +899,7 @@ fn an_unplugged_library_refuses_writes_and_comes_back_on_a_new_letter() {
     // Another library takes its place: still refused, nothing opens there.
     let stranger = imported(&program(&base, "stranger")).library;
     fs::rename(&stranger, &first).unwrap();
-    assert_eq!(reconnect_with(|| Roots::open(&exe, None)), None);
+    assert_eq!(reconnect_with(|| Roots::open(&exe, None, None)), None);
     assert!(writable(&note).is_err());
     fs::rename(&first, &stranger).unwrap();
 
@@ -906,7 +909,7 @@ fn an_unplugged_library_refuses_writes_and_comes_back_on_a_new_letter() {
     let back = (0..100)
         .find_map(|_| {
             reconnect_with(|| {
-                let mut roots = Roots::open(&exe, None);
+                let mut roots = Roots::open(&exe, None, None);
                 let _ = roots.refresh_with_candidates(std::slice::from_ref(&second));
                 roots
             })
@@ -1349,7 +1352,7 @@ fn the_library_moves_exactly_keeps_its_id_and_retires_the_old_copy() {
     });
     assert!(old.join("common/temp/half-render.tmp").is_file());
     assert_eq!(
-        Roots::open(&exe, None).layout().unwrap().library,
+        Roots::open(&exe, None, None).layout().unwrap().library,
         to,
         "the next launch opens the moved library"
     );
@@ -1562,7 +1565,7 @@ fn the_r303_home_is_carried_into_userdata_ai_and_left_untouched() {
     fs::write(layout.userdata.join("chat/accounts.db"), b"older").unwrap();
     let before = snapshot(&r303);
 
-    let mut roots = Roots::open(&root, None);
+    let mut roots = Roots::open(&root, None, None);
     roots.ensure_rings().unwrap();
     assert_eq!(layout.ai, layout.userdata.join(".ai"));
     assert_eq!(
@@ -1602,7 +1605,7 @@ fn ai_data_from_before_r303_is_carried_when_no_newer_home_has_it() {
     fs::write(old.join("library/rooms/mine.json"), b"{}").unwrap();
     let before = snapshot(&old);
 
-    let mut roots = Roots::open(&root, None);
+    let mut roots = Roots::open(&root, None, None);
     roots.ensure_rings().unwrap();
     let new = layout.ai.join("chat");
     assert_eq!(fs::read(new.join("accounts.db")).unwrap(), b"accounts");
@@ -1620,9 +1623,182 @@ fn a_library_without_old_ai_data_just_gets_the_folder() {
     // The reserved folder an older build made: empty, so it goes.
     let reserved = layout.userdata.parent().unwrap().join(".aidata");
     fs::create_dir_all(&reserved).unwrap();
-    let mut roots = Roots::open(&root, None);
+    let mut roots = Roots::open(&root, None, None);
     roots.ensure_rings().unwrap();
     assert!(layout.ai.is_dir());
     assert!(!layout.ai.join("chat").exists());
     assert!(!reserved.exists());
+}
+
+/// M8: this computer's list of libraries, in a scratch state folder.
+fn machine_list(base: &Path) -> PathBuf {
+    base.join("state").join(registry::FILE)
+}
+
+#[test]
+fn this_computers_last_library_opens_where_no_roots_toml_says_otherwise() {
+    let base = scratch();
+    let list = machine_list(&base);
+    let first = program(&base, "first");
+    let layout = imported(&first);
+    let opened = Roots::open(&first, None, Some(&list));
+    assert_eq!(opened.layout().unwrap(), layout);
+    assert_eq!(opened.record(), Ok(true), "the first open goes on the list");
+    assert_eq!(
+        opened.record(),
+        Ok(false),
+        "an unchanged list is not rewritten"
+    );
+
+    // Another program folder with no roots.toml opens it, as linked.
+    let elsewhere = program(&base, "elsewhere");
+    let mut listed = Roots::open(&elsewhere, None, Some(&list));
+    assert_eq!(listed.layout().unwrap(), layout);
+    assert!(listed.listed);
+    assert_eq!(listed.config().unwrap().mode, Mode::Linked);
+    assert_eq!(listed.remember(), Ok(false));
+    assert_eq!(
+        fs::read_dir(&elsewhere).unwrap().count(),
+        0,
+        "no roots.toml"
+    );
+
+    // Without a list it asks, as before.
+    assert_eq!(
+        Roots::open(&elsewhere, None, None).state(),
+        &State::Unconfigured
+    );
+
+    // A program folder's own roots.toml wins over the list.
+    let own = program(&base, "own");
+    let own_layout = imported(&own);
+    assert_eq!(
+        Roots::open(&own, None, Some(&list)).layout().unwrap(),
+        own_layout
+    );
+}
+
+#[test]
+fn a_seam_never_reads_or_writes_this_computers_list() {
+    let base = scratch();
+    let list = machine_list(&base);
+    let first = program(&base, "first");
+    let layout = imported(&first);
+    Roots::open(&first, None, Some(&list)).record().unwrap();
+    let before = fs::read(&list).unwrap();
+    let scratch_library = imported(&program(&base, "scratch"));
+    let seam = DrillRoots {
+        content: scratch_library.content.clone(),
+        assets: None,
+        userdata: None,
+    };
+    let elsewhere = program(&base, "elsewhere");
+    let drilled = Roots::open(&elsewhere, Some(seam), Some(&list));
+    assert_eq!(drilled.layout().unwrap().content, scratch_library.content);
+    assert_eq!(drilled.record(), Ok(false));
+    assert_eq!(fs::read(&list).unwrap(), before);
+    assert_ne!(drilled.layout().unwrap().library, layout.library);
+}
+
+#[test]
+fn a_listed_library_that_is_gone_is_named_and_found_again() {
+    let base = scratch();
+    let list = machine_list(&base);
+    let first = program(&base, "first");
+    let layout = imported(&first);
+    Roots::open(&first, None, Some(&list)).record().unwrap();
+    let away = base.join("away");
+    fs::rename(&layout.library, &away).unwrap();
+    let elsewhere = program(&base, "elsewhere");
+    let mut roots = Roots::open(&elsewhere, None, Some(&list));
+    match roots.state() {
+        State::Disconnected { reason } => assert!(reason.contains("My library"), "{reason}"),
+        other => panic!("expected disconnected, got {other:?}"),
+    }
+    fs::rename(&away, &layout.library).unwrap();
+    assert_eq!(roots.refresh().unwrap(), layout);
+}
+
+#[test]
+fn an_unreadable_list_is_said_never_skipped() {
+    let base = scratch();
+    let list = machine_list(&base);
+    fs::create_dir_all(list.parent().unwrap()).unwrap();
+    fs::write(&list, b"{not json").unwrap();
+    let elsewhere = program(&base, "elsewhere");
+    match Roots::open(&elsewhere, None, Some(&list)).state() {
+        State::Disconnected { reason } => {
+            assert!(reason.contains("list of libraries"), "{reason}")
+        }
+        other => panic!("expected disconnected, got {other:?}"),
+    }
+    assert_eq!(fs::read(&list).unwrap(), b"{not json", "never overwritten");
+}
+
+/// Locate… in a program folder that opened its library from the list points
+/// the list, never by making a roots.toml; and such a copy never moves it.
+#[test]
+fn locate_without_roots_toml_points_this_computers_list() {
+    let _turn = GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let base = scratch();
+    let list = machine_list(&base);
+    let first = program(&base, "first");
+    let ours = imported(&first);
+    Roots::open(&first, None, Some(&list)).record().unwrap();
+    let elsewhere = program(&base, "elsewhere");
+    *global().write().unwrap() = Some(Roots::open(&elsewhere, None, Some(&list)));
+    assert_eq!(
+        locate(&elsewhere, &ours.library),
+        Ok(Located::Same(ours.library.clone()))
+    );
+    assert!(plan_switch(&base.join("moved"))
+        .unwrap_err()
+        .contains("this computer's list"));
+
+    let theirs = imported(&program(&base, "theirs"));
+    link_to(&elsewhere, &theirs.library).unwrap();
+    assert_eq!(
+        fs::read_dir(&elsewhere).unwrap().count(),
+        0,
+        "no roots.toml"
+    );
+    assert_eq!(
+        Roots::open(&elsewhere, None, Some(&list)).layout().unwrap(),
+        theirs
+    );
+    *global().write().unwrap() = None;
+}
+
+#[test]
+fn bringing_in_re_points_locations_to_the_same_folders() {
+    let base = scratch();
+    let source = legacy(&base, "source");
+    let near = program(&base, "near");
+    let record = serde_json::json!({
+        "v": 1,
+        "locations": [{ "id": "loc-near", "label": "near", "path": "../near", "sample": [] }]
+    });
+    fs::write(
+        source.join(".userdata/locations.json"),
+        serde_json::to_string_pretty(&record).unwrap(),
+    )
+    .unwrap();
+    let before = snapshot(&source);
+    let library = base.join("deeper/library");
+    let layout = migrate::move_in(
+        &program(&base, "program"),
+        &source,
+        &library,
+        "My library",
+        &MoveProgress::default(),
+        Publish::New,
+    )
+    .unwrap();
+    let raw = fs::read_to_string(layout.userdata.join("locations.json")).unwrap();
+    let moved: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    let path = PathBuf::from(moved["locations"][0]["path"].as_str().unwrap());
+    assert_eq!(disk::absolute(&path, &library).unwrap(), near);
+    assert_eq!(snapshot(&source), before, "the source is only read");
 }

@@ -1,9 +1,10 @@
 //! Today's folders move into a library once (ST1b, R291). The plan only
-//! reads. The move copies, checks every file byte for byte, publishes the
-//! library's identity last, and only ever reads the source.
+//! reads. The move copies, checks every file byte for byte, re-points the
+//! copy's locations (M8), publishes the library's identity last, and only
+//! ever reads the source.
 
 use crate::copy::{copy_file, destination_free, inside, same_bytes, undo, walk, MoveProgress};
-use crate::{disk, handle, setup, AccountId, Layout, Publish};
+use crate::{disk, handle, locations, setup, AccountId, Layout, Publish};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -189,6 +190,9 @@ fn copy_and_publish(
             ));
         }
     }
+    // A location is recorded relative to its library: resolved against the
+    // old tree, recorded against the new library, in the copy only.
+    locations::rebase(&layout.userdata, &plan.source, &plan.library)?;
     let marker = setup::publish_identity(&plan.library, label)?;
     handle::validate_layout(&layout, &AccountId::default())?;
     let mode = setup::mode_for(program, &plan.library);

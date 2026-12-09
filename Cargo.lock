@@ -2345,6 +2345,7 @@ dependencies = [
 name = "dpl-dev-drive"
 version = "0.1.0"
 dependencies = [
+ "dpl-roots",
  "egui-pilot-ai-protocol",
  "serde_json",
  "ureq",

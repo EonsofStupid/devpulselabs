@@ -99,8 +99,9 @@ named first and the others are marked **P2**: they merge into it during
 ## Chat and AI
 
 [Move and organize](plans/organize-code-and-data.md) (R311) is the one work
-queue for putting every component on one folder pattern and every stored
-byte under the library's `.userdata` and `.usr/.ai`.
+queue for putting every component on one folder pattern, every stored
+byte under the library's `.userdata` (its AI home `.userdata/.ai`), and
+the library registered once on this computer (M8).
 
 [The backbone](plans/backend-postgres.md) (R312, re-planned 2026-12-06) is
 the plan for Postgres as the one backend behind one adapter, saved bots in

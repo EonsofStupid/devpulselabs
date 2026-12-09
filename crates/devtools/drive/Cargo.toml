@@ -11,6 +11,9 @@ name = "dpl-dev-drive"
 path = "src/main.rs"
 
 [dependencies]
+# Which library a DevPULSE built at the checkout opens (M8): the seam token
+# is in its `.userdata`.
+dpl-roots.workspace = true
 # The pilot protocol's own types check each action before it is sent.
 egui-pilot-ai-protocol.workspace = true
 serde_json.workspace = true

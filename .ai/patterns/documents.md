@@ -51,5 +51,5 @@ document side of `crates/workflows` (`dpl-workflows`).
 | `$id` as `urn:devpulselabs:…` (bible, brainstorm, storyboard, workflow) | unscheduled |
 | Schemas checked only in tests, not when a document loads | unscheduled |
 | Two episode reserved lists (`lib.rs:1471` vs `episode.rs:405`) | unscheduled |
-| `find_upward` walks up from the exe and the working folder (ADR-014 law 5) | M8 |
+| `find_upward` walks up from the exe and the working folder to find `seeds/` (ADR-014 law 5); the seeds need a home beside the exe first | unscheduled |
 | Code headers cite deleted plans (`lessons-ls3`, `linked-looks-lk1`, `-lk2`) | unscheduled |
