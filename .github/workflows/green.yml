@@ -64,14 +64,15 @@ jobs:
           key: green-windows-2025
           cache-all-crates: "true"
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The backend tests' Postgres (plan backend-postgres §3.8). Hosted
+      # The backend tests' Postgres (plan backend-postgres §3.8, §3.9). Hosted
       # Windows cannot run Linux containers, so this is the official Postgres
-      # 18.7 for Windows (inventory row 66), checked by its sha256, cached,
-      # and started on loopback for this job only.
+      # 19.0 for Windows, the build DevPULSE carries (inventory row 70),
+      # checked by its sha256, cached, and started on loopback for this job
+      # only. Its bin folder also serves the carried-mode test.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\dpl-ci\pgsql
-          key: postgres-18.7-1-windows-x64
+          key: postgres-19.0-1-windows-x64
       - name: start Postgres for the backend tests
         shell: pwsh
         run: |
@@ -80,9 +81,9 @@ jobs:
           if (-not (Test-Path "$root\pgsql\bin\pg_ctl.exe")) {
             New-Item -ItemType Directory -Force $root | Out-Null
             $zip = "$root\postgres.zip"
-            Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/postgresql-18.7-1-windows-x64-binaries.zip" -OutFile $zip
+            Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/postgresql-19.0-1-windows-x64-binaries.zip" -OutFile $zip
             $sha = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-            if ($sha -ne "ead0bbc27fb678fa24dcf86b738981323042abd073c744103bf7f3aed23f9a33") { throw "the Postgres zip's sha256 is $sha" }
+            if ($sha -ne "bc397f1e58f018e364262074c2e9d960f6169e7436892dbe6e73313d1bb201ff") { throw "the Postgres zip's sha256 is $sha" }
             tar -xf $zip -C $root pgsql/bin pgsql/lib pgsql/share
             if ($LASTEXITCODE -ne 0) { throw "the Postgres zip did not unpack" }
             Remove-Item $zip
@@ -93,6 +94,7 @@ jobs:
           & "$root\pgsql\bin\pg_ctl.exe" start -w -D $data -l (Join-Path $env:RUNNER_TEMP "postgres.log") -o "-h 127.0.0.1 -p 5433"
           if ($LASTEXITCODE -ne 0) { throw "Postgres did not start" }
           "DPL_TEST_BACKEND=postgres://dpl_ci@127.0.0.1:5433/postgres" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "DPL_TEST_POSTGRES_BIN=$root\pgsql\bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: cargo green (the xtask gate)
         run: cargo green
       # Upload on main only after the complete gate passes (policy from #310).
@@ -111,12 +113,13 @@ jobs:
   green-linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    # The backend tests' Postgres (plan backend-postgres §3.8): pgvector's
-    # Postgres 18, pinned by its index digest (amd64 and arm64), for this job
-    # only. `cargo green` makes a scratch database on it for each test.
+    # The backend tests' Postgres (plan backend-postgres §3.8): the official
+    # Postgres 19, the major DevPULSE runs (§3.9), pinned by its index digest
+    # (amd64 and arm64), for this job only. `cargo green` makes a scratch
+    # database on it for each test.
     services:
       postgres:
-        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: dpl_ci
           POSTGRES_PASSWORD: dpl_ci
@@ -163,12 +166,13 @@ jobs:
   green-linux-arm:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
-    # The backend tests' Postgres (plan backend-postgres §3.8): pgvector's
-    # Postgres 18, pinned by its index digest (amd64 and arm64), for this job
-    # only. `cargo green` makes a scratch database on it for each test.
+    # The backend tests' Postgres (plan backend-postgres §3.8): the official
+    # Postgres 19, the major DevPULSE runs (§3.9), pinned by its index digest
+    # (amd64 and arm64), for this job only. `cargo green` makes a scratch
+    # database on it for each test.
     services:
       postgres:
-        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_USER: dpl_ci
           POSTGRES_PASSWORD: dpl_ci

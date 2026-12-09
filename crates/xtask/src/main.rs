@@ -158,13 +158,17 @@ fn bundled_lld() -> Result<Option<PathBuf>, String> {
     Ok(Some(linker))
 }
 
-fn run_workspace_tests(backend: &str) -> Result<(), String> {
+fn run_workspace_tests(backend: &backend::ForTests) -> Result<(), String> {
     let mut command = Command::new("cargo");
     command.args(["test", "--workspace"]);
     // The backend tests make scratch databases on this server (plan
     // `backend-postgres` §3.8). The address holds a password: it goes to the
-    // child's environment, never to the screen.
-    command.env("DPL_TEST_BACKEND", backend);
+    // child's environment, never to the screen. The carried tests run the
+    // depot's own Postgres (§3.9).
+    command.env("DPL_TEST_BACKEND", &backend.url);
+    if let Some(bin) = &backend.postgres_bin {
+        command.env("DPL_TEST_POSTGRES_BIN", bin);
+    }
     command.env("CARGO_PROFILE_TEST_DEBUG", "0");
     // ST1 removes ambient repo discovery. Tests of default stores/UI need
     // an explicit private library, never an inherited operator location.
@@ -306,7 +310,9 @@ fn green() -> Result<(), String> {
         ],
     )?;
     let backend = backend::for_tests()?;
-    run_workspace_tests(&backend)?;
+    let tested = run_workspace_tests(&backend);
+    backend.done();
+    tested?;
 
     let exe = release_exe();
     let before = exe_mtime(&exe);
@@ -1159,6 +1165,7 @@ fn dependency_id(id: &str) -> Option<dpl_tools_deps::DependencyId> {
         "ffmpeg" => Some(dpl_tools_deps::FFMPEG),
         "chromium" => Some(dpl_tools_deps::CHROMIUM),
         "pdftoppm" => Some(dpl_tools_deps::PDFTOPPM),
+        "postgres" => Some(dpl_tools_deps::POSTGRES),
         _ => None,
     }
 }
@@ -1554,6 +1561,7 @@ fn structure_audit() -> Result<(), String> {
                 "dpl-ai-accounts",
                 "dpl-ai-core",
                 "dpl-ai-profiles",
+                "dpl-proc",
                 "dpl-workflows",
                 "postgres",
                 "serde",

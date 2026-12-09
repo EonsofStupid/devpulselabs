@@ -25,6 +25,10 @@ pub const CHROMIUM: DependencyId = DependencyId::new("chromium", DependencyFamil
 /// Poppler's page rasterizer (W11 PDF slides; T3 carousel) — staged as a
 /// TREE (the exe needs its sibling DLLs), entrypoint `Library/bin/pdftoppm.exe`.
 pub const PDFTOPPM: DependencyId = DependencyId::new("pdftoppm", DependencyFamily::Media);
+/// The app's own Postgres (plan `backend-postgres` BE-C): staged as a TREE
+/// (`bin`, `lib`, `share`), entrypoint `bin/pg_ctl.exe`; its siblings
+/// `postgres`, `initdb`, `pg_dump` and `pg_isready` sit beside it.
+pub const POSTGRES: DependencyId = DependencyId::new("postgres", DependencyFamily::Backend);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DependencyId {
@@ -58,6 +62,8 @@ pub enum DependencyFamily {
     Provider,
     Browser,
     Media,
+    /// The app's own backend server (BE-C).
+    Backend,
 }
 
 impl DependencyFamily {
@@ -66,6 +72,7 @@ impl DependencyFamily {
             Self::Provider => "providers",
             Self::Browser => "browsers",
             Self::Media => "media",
+            Self::Backend => "backend",
         }
     }
 }

@@ -2062,6 +2062,7 @@ dependencies = [
  "dpl-ai-accounts",
  "dpl-ai-core",
  "dpl-ai-profiles",
+ "dpl-proc",
  "dpl-workflows",
  "postgres",
  "serde",

@@ -2374,6 +2374,10 @@ impl eframe::App for App {
         if let Some(tap) = self.ledger.take() {
             tap.flush_and_join();
         }
+        // Last: everything above may still write to the backend.
+        if let Some(backend) = self.backend.take() {
+            backend.shutdown();
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

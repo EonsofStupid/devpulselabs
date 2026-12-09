@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-06
+updated: 2026-12-08
 active_lane: backend-postgres
 dirty: false
 ---
@@ -11,30 +11,37 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-06)
+## Now (2026-12-08)
 
-**BE2 of the backbone, on branch `feat/be2-bots`**
-([`plans/backend-postgres.md`](plans/backend-postgres.md)). Chat has saved
-bots:
-- **New chat** asks three things: who will help (the everyday assistant,
-  one of your bots, or + New bot), which AI, and the task.
-- **A bot** is a name, the AI it runs on, its instructions, its kind of work
-  and tasks. It starts from one of the 11 example roles or from nothing,
-  and is kept until deleted.
-- **The kinds of work** are data: Development (Planning, Research,
-  Brainstorming, Code, Review, Testing) and Content (Writing, Image, Video,
-  Slides, Audio). A task can be added from the bot card.
-- **Everything lives in Postgres** through the one adapter: bots, the
-  taxonomy, provider profiles, and the activation ledger. Turso is gone
-  from `crates/ai/`; the operator's two activation records moved and were
-  checked, and the old files were left as they were.
-- **Proven on the real exe** on a scratch database: a bot made from Skeptic
-  was saved, and found again after a relaunch.
+**BE-C of the backbone, on branch `feat/bec-carried-postgres`**
+([`plans/backend-postgres.md`](plans/backend-postgres.md) §3.9, amended and
+approved through the card 2026-12-08). Asked 2026-12-08: running DevPULSE
+makes sure Postgres runs behind it, so the app always runs on it.
+- **DevPULSE runs its own Postgres 19.0,** pinned in the tool depot (the
+  depot tool `postgres`) and upgraded like every other tool. With no setup,
+  the app makes its data folder and secret on this computer and starts the
+  server on `127.0.0.1` only. No Docker.
+- **It stays up:** a stopped Postgres is started again within seconds. A
+  second window shares the same server. The window that started it writes
+  the library's `portable.sql` and stops it on exit. A new data folder (a
+  new computer, or a new Postgres major) is filled from that dump.
+- **The records moved off the Docker container** once, every table counted:
+  2 activation records, the taxonomy, no bots yet. The `devpulselabs-pg`
+  container is no longer used; removing it is the operator's call.
+- **Proven on the real exe,** with all four drills: from cold, killed,
+  second window, exit; and a restore on a fresh folder.
 
-**BE1 landed** (#351, fixed in #352): `dpl-backend`, DevPULSE's own
-Postgres (`devpulselabs-pg`), the status bar's Backend cell, and the gate's
-backend phase. The forge runners still need their Postgres (Waiting on the
-operator).
+**Next: M8, your library registered once** (asked 2026-12-08: "why is this
+even a question still"). Today nothing records where the library lives:
+there is no `roots.toml`, and the library at the checkout is still the old
+layout with no `library.json`. The dev run names it each launch and the
+release exe walks up to it, so a window started any other way asks.
+Locations (ST5) already join drives and shares in place and reconnect them;
+M8 brings the old tree into the final layout, dry run first, and registers
+it, so no window asks again.
+
+**BE2 landed** (#353): saved bots in New chat, the work taxonomy, and the AI
+stores off Turso. **BE1** (#351, #352): the one backend adapter.
 
 **D1 landed** (#350):
 - Claude Code (and Cursor) can see and act on the running app through
@@ -310,7 +317,7 @@ commit as the audit table.
 | (d) Tests | Draft standard in `449bd60`; results held. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. Next M3–M5, then M8. |
 | Moments, R314 | Not written. |
-| [Backbone (Postgres)](plans/backend-postgres.md), R312 | Re-planned and approved 2026-12-06: one adapter, bots, Dragonfly. BE1 landed (#351, #352); BE2 (bots) on its branch; BE3 next. |
+| [Backbone (Postgres)](plans/backend-postgres.md), R312 | One adapter, bots, Dragonfly; amended 2026-12-08 (§3.9, the app runs its own Postgres 19). BE1 and BE2 landed; BE-C on its branch; then M8, then BE3. |
 | [Internal build](plans/internal-build.md), R312, R313 | IB1, then code context. No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
@@ -324,12 +331,14 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **BE2 lands,** and the AI store move runs once more after the exe is
-   rebuilt.
-2. **The forge runners get their Postgres** when the operator runs the two
-   bootstraps (`docs/runbook/ci-runners.md`).
-3. **D1's live allow,** when the operator is at the app (one minute).
-4. **BE3:** chats on the backend, live through Dragonfly.
+1. **BE-C lands;** the release exe's depot gets Postgres 19.
+2. **M8:** the library registered once and brought into its final layout,
+   so no window asks where it is.
+3. **The forge runners get their Postgres 19** when the operator runs the
+   two bootstraps (`docs/runbook/ci-runners.md`); their early failures
+   (16 s and 35 s) also need their logs read.
+4. **D1's live allow,** when the operator is at the app (one minute).
+5. **BE3:** chats on the backend, live through Dragonfly.
 5. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
    **BE5 to BE7**, then **A5**.
 6. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.

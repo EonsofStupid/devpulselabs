@@ -193,13 +193,14 @@ its bootstrap. Both scripts are idempotent, so on a runner that already
 exists, re-running them adds Postgres and keeps everything else. On
 platinum:
 - **Linux:** push `forge-runner-bootstrap.sh` in again and run it with the
-  same `--url` (no token: the runner is registered). It installs Postgres 18
+  same `--url` (no token: the runner is registered). It installs Postgres 19
   from the Postgres project's apt repository, makes the role `dpl_ci`, and
   writes `DPL_TEST_BACKEND` into the runner's `config.yml`.
-- **Windows:** copy `postgresql-18.7-1-windows-x64-binaries.zip` (inventory
-  row 66; pinned in the script) and `forge-windows-bootstrap.ps1` to
+- **Windows:** copy `postgresql-19.0-1-windows-x64-binaries.zip` (inventory
+  row 70; pinned in the script) and `forge-windows-bootstrap.ps1` to
   `C:\ci\installers`. Then run the script with `-Url` and `-PasswordFile`. It
-  makes the service `dpl-ci-postgres` and writes `DPL_TEST_BACKEND`.
+  makes the service `dpl-ci-postgres` and writes `DPL_TEST_BACKEND` and
+  `DPL_TEST_POSTGRES_BIN` (the carried-mode test runs those binaries).
 - **Check both** with `--verify-only` and `-VerifyOnly`. They name Postgres
   in their last line.
 

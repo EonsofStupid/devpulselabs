@@ -247,11 +247,99 @@ crates/app/src/backend.rs            opens the backend, the status bar, routes o
 - **The bot card:** kittest tests, an EguiPilotAI drill on a scratch
   library, and captures at 1440×900 and 1100×700.
 
+### 3.9 BE-C: DevPULSE runs its own Postgres (amended 2026-12-08)
+
+Approved through the approval card with the operator's edit (round
+`question-1796771571835-55380`). As approved:
+
+Asked 2026-12-08: when DevPULSE runs, it makes sure Postgres is running
+behind the scenes, so the app always runs on it, as a true hybrid, local or
+web app. Today it only connects to the Docker container; with Docker Desktop
+closed, the app runs without its backend. "Carried" mode (R312) was last in
+the order (BE7). It moves first.
+
+#### What the app does
+
+- **On launch, before anything needs the backend:**
+  1. **Carried, the default.** The app starts Postgres 19.0 and properly be a module pulled from our pinned postgres and setup so we can easily maintain and upgarde as all of our dependencies should for this fast moving space
+ from its tool
+     depot, staged beside the exe like ffmpeg and checked by its hash. It
+     runs on a free port on 127.0.0.1 only. On the first launch it makes
+     the data folder with a generated password.
+  2. **Already running** (another DevPULSE window, or one left from a
+     crash): the app reads `postmaster.pid`, connects to that server and
+     does not start a second.
+  3. **Installed** (an address you give it: the Docker container, or a
+     Postgres on your network or the web) stays. The app connects and never
+     starts or stops it. This is the hybrid and web case, on the same
+     adapter.
+- **While it runs:** if Postgres stops, the app starts it again and the
+  status bar says so. The bar shows "Backend: starting", then "ready".
+- **On exit:** the window that started Postgres writes `portable.sql` (a
+  `pg_dump`) into the library, so your records travel with it. Then it stops
+  Postgres, unless another window is still using it.
+- **If the start fails,** the card gives the reason, with Try again and
+  "Open the backend log".
+
+#### Where things live
+
+```text
+%LOCALAPPDATA%\DevPULSE\backend\        machine-local, never in the library
+  backend.json                          mode: carried (or installed + address)
+  secret                                the generated password
+  data\pg18-windows-x64\                the live data folder for this OS and chip
+  log\                                  Postgres's own log
+<library>\accounts\<account>\.userdata\backend\portable.sql
+                                        the records, dumped on each clean exit;
+                                        restored when the library opens on a
+                                        computer that has no data folder yet
+```
+
+#### Moving off the Docker container
+
+The records move once: dumped from the container, restored into the app's own
+Postgres, counts and contents checked. The container is left as it is until
+you remove it (or keep it as an installed backend).
+
+#### Platforms
+
+- **Windows x64 first,** from the official 18.7 zip already in the depot
+  (inventory row 66): only `bin`, `lib` and `share` are staged.
+- **Linux, ARM (the GB10) and macOS** need a binary source chosen and signed
+  off. Until then they use installed mode.
+- **Vectors (pgvector)** need a Windows build. They arrive with BE5, where
+  they are first used.
+
+#### Done when (the real exe)
+
+- From cold, with no Postgres running: launch, and the bar shows "Backend:
+  ready".
+- Kill Postgres while the app runs: it is started again.
+- A second window shares the same server.
+- Exit: Postgres stops, and `portable.sql` is written.
+- Relaunch: the same bots are there.
+- Open the library with the data folder removed: the records come back from
+  `portable.sql`.
+
+#### The new order
+
+D1 and BE0 to BE2 landed. Then:
+- **BE-C**, this amendment;
+- BE3 (chats, live through Dragonfly);
+- D2, BE4, A4, D3, D4, BE5, BE6;
+- BE7 (service mode, and the Linux, ARM and macOS binaries).
+
+**Read as built:** the edit pins **Postgres 19.0** as a depot module,
+maintained and upgraded like every other depot tool (`sources.local.toml`,
+`stage-tool-deps`, `update-tool-deps`). A new major version gets its own data
+folder (`pg<major>-…`), filled from the library's `portable.sql`.
+
 ## 4. Milestones (one PR each)
 
 | | Milestone | Done when |
 |---|---|---|
 | **BE0** | Proof on this machine | Done 2026-12-06 (§8) |
+| **BE-C** | DevPULSE runs its own Postgres 19.0 from the depot (§3.9); the records move off the Docker container once | The real exe: from cold it starts Postgres; a killed Postgres is started again; a second window shares it; exit stops it and writes `portable.sql`; a missing data folder is filled from it |
 | **BE1** | The adapter: `dpl-backend`, the address, migrations, the worker, the status bar, `cargo xtask backend up` and `status`, the gate phase on every lane | On the real exe, the status bar shows "Backend: ready". Stopping the container shows "not reachable", and Retry recovers. The gate is green on all lanes against a real Postgres |
 | **BE2** | Bots and the taxonomy; AI accounts and profiles move off Turso | Make one bot from an example and one custom, each with a provider, instructions and tasks. Restart, and both are there. Delete one, and it is gone. A chat starts from a bot. No `turso` in `crates/ai/` |
 | **BE3** | Chats on the backend, live through Dragonfly | A running chat streams into a second window and into an MCP client. With Dragonfly stopped, chats still save |
@@ -260,9 +348,9 @@ crates/app/src/backend.rs            opens the backend, the status bar, routes o
 | **BE6** | The estate on `app.state`; Fjall removed | Editor state survives a restart; no `fjall` in `Cargo.lock` |
 | **BE7** | Carried and service modes; Linux, ARM and macOS | Each mode starts, answers and survives a reboot |
 
-**Proposed order:** D1 (finishing now), BE1, BE2, BE3, then D2 (the chat's AIs
-develop the app through our MCP servers), BE4, A4 (dev stats), D3, D4,
-BE5, BE6, BE7.
+**Order (amended 2026-12-08):** D1, BE0, BE1 and BE2 landed. Then BE-C
+(§3.9), BE3, D2, BE4, A4 (dev stats), D3, D4, BE5, BE6, and BE7 (service
+mode, and the Linux, ARM and macOS binaries).
 
 ## 5. Rules kept
 
@@ -397,3 +485,37 @@ BE5, BE6, BE7.
   - **Not drilled live:** a permission-mode change reaching Postgres from
     the running app (no sign-in flow ran); the ledger and backend tests
     cover it.
+- 2026-12-08, BE-C, on `feat/bec-carried-postgres` (§3.9):
+  - **The pin:** Postgres 19.0 for Windows (68,546,993 bytes, sha256
+    `bc397f1e…01ff`), the depot tool `postgres` (family `backend`,
+    entrypoint `bin/pg_ctl.exe`), staged by `update-tool-deps` with its
+    1,608 files checked. An unpack by pattern had dropped `share`'s
+    subfolders (initdb failed on `timezonesets`); the tree is now taken by
+    exact prefixes and counted against the zip.
+  - **Found on the way:** `pg_ctl start` must run without pipes (the server
+    it leaves running inherits them, so reading them never ends), and with
+    plain absolute paths (the depot canonicalizes to `\\?\D:\…`, which the
+    shell pg_ctl uses cannot follow). Both fixed, with tests.
+  - **The move off the Docker container:** DevPULSE's schemas only (its
+    database also held the unused `vector` extension from BE0's proof, which
+    the Windows build lacks). Restored in one transaction; every table's
+    rows matched: 2 activation records, 3 migrations, 2 boundaries, 11
+    tasks, no bots or profiles yet. `backend.json` now names carried mode.
+  - **The real exe (dev run, the operator's library):**
+    - from cold, "starting" then "ready" on 127.0.0.1:57400, schema 3, with
+      no Docker;
+    - Postgres killed at 23:56:48Z; the app found it gone and had it back,
+      ready, at 23:57:02Z;
+    - a second window shared the same server and, closed, left it running;
+    - closing the window that started it wrote `portable.sql` into the
+      library (all 8 tables) and stopped Postgres;
+    - on a fresh backend folder and a scratch library holding that dump,
+      the app made a new data folder and restored it: 2 activation records,
+      11 tasks, 3 migrations.
+  - **Tests:** the carried test runs the depot's real Postgres 19 (start
+    from cold, share, dump, stop, restore); CI and the forge move to
+    Postgres 19 (the hosted Linux lanes on `postgres:19`, Windows on the
+    19.0 zip) and hand the carried test its binaries
+    (`DPL_TEST_POSTGRES_BIN`).
+  - **Seen, not yet changed:** a window that reuses a running server shows
+    "starting" for a moment before "ready".

@@ -18,11 +18,33 @@ fn home() -> Option<PathBuf> {
         .map(|home| home.join(dpl_backend::address::FOLDER))
 }
 
+/// DevPULSE's own Postgres from the tool depot, and where the library keeps
+/// its dump (plan `backend-postgres` §3.9). `None` when the depot has no
+/// Postgres: then only an installed backend can be used.
+fn carried() -> Option<dpl_backend::carried::Setup> {
+    let tool = match dpl_tools_deps::resolve_current(dpl_tools_deps::POSTGRES) {
+        Ok(tool) => tool,
+        Err(error) => {
+            tracing::warn!(%error, "the tool depot has no Postgres; only an installed backend can be used");
+            return None;
+        }
+    };
+    let bin = tool.path().parent()?.to_path_buf();
+    let dump = dpl_roots::try_layout().ok().map(|layout| {
+        layout
+            .userdata
+            .join(dpl_backend::address::FOLDER)
+            .join(dpl_backend::carried::DUMP_FILE)
+    });
+    Some(dpl_backend::carried::Setup { bin, dump })
+}
+
 /// What the status bar shows for a health.
 fn light(health: &Health) -> BackendLight {
     let state = match health {
         Health::Ready { .. } => BackendState::Ready,
         Health::Connecting => BackendState::Connecting,
+        Health::Starting => BackendState::Starting,
         Health::Unreachable { .. } => BackendState::NotReachable,
         Health::NotSetUp { .. } => BackendState::NotSetUp,
     };
@@ -42,7 +64,7 @@ impl BackendCell {
     /// Starts the worker; it wakes the window each time the health changes.
     pub(crate) fn start(ctx: &egui::Context) -> Option<Self> {
         let wake = ctx.clone();
-        match Worker::start(home(), move || wake.request_repaint()) {
+        match Worker::start(home(), carried(), move || wake.request_repaint()) {
             Ok(worker) => Some(Self {
                 worker,
                 shown: None,
@@ -52,6 +74,12 @@ impl BackendCell {
                 None
             }
         }
+    }
+
+    /// The app is closing: a Postgres this window started is dumped to the
+    /// library and stopped, unless another window still uses it.
+    pub(crate) fn shutdown(&self) {
+        self.worker.shutdown(std::time::Duration::from_secs(30));
     }
 
     /// The worker, for the chat's saved bots.

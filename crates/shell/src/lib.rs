@@ -373,7 +373,10 @@ impl Shell {
                     if light.state != BackendState::Ready {
                         ui.add_space(cl::space::S2);
                         let button = ui.add_enabled(
-                            light.state != BackendState::Connecting,
+                            !matches!(
+                                light.state,
+                                BackendState::Connecting | BackendState::Starting
+                            ),
                             egui::Button::new("Try again").min_size(egui::vec2(0.0, tap)),
                         );
                         ui.pilot_track(
@@ -928,6 +931,8 @@ pub struct BackendLight {
 pub enum BackendState {
     Ready,
     Connecting,
+    /// DevPULSE is starting its own Postgres.
+    Starting,
     NotReachable,
     NotSetUp,
 }
@@ -938,6 +943,7 @@ impl BackendState {
         match self {
             Self::Ready => "ready",
             Self::Connecting => "connecting",
+            Self::Starting => "starting",
             Self::NotReachable => "not reachable",
             Self::NotSetUp => "not set up",
         }
@@ -947,7 +953,7 @@ impl BackendState {
     pub fn tone(self) -> Option<Tone> {
         match self {
             Self::Ready => Some(Tone::Lime),
-            Self::Connecting => None,
+            Self::Connecting | Self::Starting => None,
             Self::NotReachable => Some(Tone::Coral),
             Self::NotSetUp => Some(Tone::Amber),
         }
