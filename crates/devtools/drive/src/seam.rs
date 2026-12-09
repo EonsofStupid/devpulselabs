@@ -36,14 +36,21 @@ fn repo_root() -> Result<PathBuf, String> {
         .ok_or_else(|| format!("no `.ai/` at or above {}", start.display()))
 }
 
-/// Where the token file is: `DPL_SEAM_FILE`, else the dev run's library at
-/// the checkout (`cargo xtask dev` opens `<checkout>/content`, so its
-/// `.userdata` sits at the checkout).
+/// Where the token file is: `DPL_SEAM_FILE`, else in the library a
+/// DevPULSE built at the checkout opens (its `roots.toml`, else this
+/// computer's last library; M8), as the dev run and the release exe do.
 pub(crate) fn token_file() -> Result<PathBuf, String> {
     if let Some(path) = std::env::var_os("DPL_SEAM_FILE") {
         return Ok(PathBuf::from(path));
     }
-    Ok(repo_root()?.join(".userdata").join("seam.json"))
+    let checkout = repo_root()?;
+    let layout = dpl_roots::library_for(&checkout).map_err(|error| {
+        format!(
+            "DevPULSE built at {} has no library to open yet ({error})",
+            checkout.display()
+        )
+    })?;
+    Ok(layout.userdata.join("seam.json"))
 }
 
 pub(crate) fn parse(text: &str) -> Result<Seam, String> {

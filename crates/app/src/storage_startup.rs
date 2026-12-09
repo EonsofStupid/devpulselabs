@@ -1266,7 +1266,7 @@ mod tests {
     }
 
     fn library_of(program: &Path) -> PathBuf {
-        dpl_roots::Roots::open(program, None)
+        dpl_roots::Roots::open(program, None, None)
             .layout()
             .unwrap()
             .library
@@ -1274,10 +1274,15 @@ mod tests {
 
     /// The page the way the operator meets it: the plan is shown, Move it
     /// copies the folders into the program's library, writes `roots.toml`
-    /// and opens; the folders it came from are unchanged.
+    /// and opens; the folders it came from are unchanged, and a location
+    /// still names the same folder (M8).
     #[test]
     fn move_it_brings_the_folders_in_and_opens() {
         let program = scratch();
+        fs::create_dir_all(program.join("near")).unwrap();
+        let locations =
+            br#"{"v":1,"locations":[{"id":"loc-near","label":"near","path":"near","sample":[]}]}"#;
+        fs::write(program.join(".userdata/locations.json"), locations).unwrap();
         let mut bring = bring(&program);
         bring.check();
         let mut startup = page(&program, true, None);
@@ -1310,6 +1315,21 @@ mod tests {
         assert_eq!(
             fs::read(program.join(".userdata/index.db")).unwrap(),
             b"index"
+        );
+        let moved: serde_json::Value = serde_json::from_slice(
+            &fs::read(library.join("accounts/me/.userdata/locations.json")).unwrap(),
+        )
+        .unwrap();
+        let path = moved["locations"][0]["path"].as_str().unwrap();
+        assert_eq!(
+            fs::canonicalize(library.join(path)).unwrap(),
+            fs::canonicalize(program.join("near")).unwrap(),
+            "the location names the same folder from the new library"
+        );
+        assert_eq!(
+            fs::read(program.join(".userdata/locations.json")).unwrap(),
+            locations,
+            "the old tree's record is only read"
         );
     }
 

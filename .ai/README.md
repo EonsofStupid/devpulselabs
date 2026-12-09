@@ -99,7 +99,9 @@ developer-only crate that the gate keeps out of the release build.
 A coding AI can see and act on the operator's running DevPULSE. The
 program is `dpl-dev-drive` (`crates/devtools/drive`), developer-only like
 the card. It reaches the app through its agent seam, using the port and
-token the app writes at each launch to `.userdata/seam.json`.
+token the app writes at each launch to `seam.json` in its library's
+`.userdata`. The drive finds that library as the app does: the checkout's
+`roots.toml`, else this computer's list of libraries (M8).
 
 | Tool | What it does | Card |
 |---|---|---|

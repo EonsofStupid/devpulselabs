@@ -1003,13 +1003,11 @@ fn stage_tool_dependencies(arguments: &[String]) -> Result<(), String> {
 /// at once, because another project's `xtask run-dev` reaper runs
 /// `taskkill /F /T` on every `xtask.exe`: an app held as a live child of this
 /// one would die with it.
+///
+/// It names no library (M8): the app opens the one this computer has
+/// registered, like the release exe. A drill's `--content-root` still wins.
 fn dev(arguments: &[String]) -> Result<(), String> {
-    let library = workspace_root().join("content");
-    let app_args = dev_app_args(
-        arguments,
-        &library,
-        std::env::var_os("CONTENT_ROOT").is_some(),
-    );
+    let app_args = dev_app_args(arguments);
     run(
         "dev build",
         &[
@@ -1056,50 +1054,56 @@ fn dev(arguments: &[String]) -> Result<(), String> {
     let child = command
         .spawn()
         .map_err(|error| format!("dev: could not start {}: {error}", exe.display()))?;
+    // The library the debug exe opens, read the way the app reads it.
+    let program = dpl_roots::project_of_build(&debug).unwrap_or(debug);
+    let registered = dpl_roots::library_for(&program).map(|layout| layout.library);
     println!(
         "dev run: pid {} · log {} · {}",
         child.id(),
         log_path.display(),
-        dev_library_note(&app_args)
+        dev_library_note(
+            &app_args,
+            std::env::var_os("CONTENT_ROOT").is_some(),
+            &registered
+        )
     );
     Ok(())
 }
 
-/// The app's arguments for a dev run: whatever followed `--`, plus the
-/// operator's library as an EXPLICIT `--content-root` unless the caller (or
-/// `CONTENT_ROOT`) already names one, so a drill's scratch root always wins.
-fn dev_app_args(arguments: &[String], library: &Path, env_names_root: bool) -> Vec<String> {
-    let mut args: Vec<String> = arguments
+/// The app's arguments for a dev run: whatever followed `--`, as given.
+fn dev_app_args(arguments: &[String]) -> Vec<String> {
+    arguments
         .iter()
         .skip_while(|a| a.as_str() == "--")
         .cloned()
-        .collect();
-    let named = args
-        .iter()
-        .any(|a| a == "--content-root" || a.starts_with("--content-root="));
-    if !named && !env_names_root {
-        args.splice(
-            0..0,
-            ["--content-root".to_owned(), library.display().to_string()],
-        );
-    }
-    args
+        .collect()
 }
 
-/// Plain words for which library the dev run opened.
-fn dev_library_note(app_args: &[String]) -> String {
+/// Plain words for which library the dev run opens: a drill's scratch root
+/// when one is named, else the library this computer has registered.
+fn dev_library_note(
+    app_args: &[String],
+    env_names_root: bool,
+    registered: &Result<PathBuf, String>,
+) -> String {
     let mut iter = app_args.iter();
     while let Some(arg) = iter.next() {
         if arg == "--content-root" {
             if let Some(path) = iter.next() {
-                return format!("library {path}");
+                return format!("scratch library {path}");
             }
         }
         if let Some(path) = arg.strip_prefix("--content-root=") {
-            return format!("library {path}");
+            return format!("scratch library {path}");
         }
     }
-    "library from CONTENT_ROOT".to_owned()
+    if env_names_root {
+        return "scratch library from CONTENT_ROOT".to_owned();
+    }
+    match registered {
+        Ok(library) => format!("library {}", library.display()),
+        Err(reason) => format!("no library open yet: the window asks ({reason})"),
+    }
 }
 
 /// The repo root: xtask lives at `crates/xtask`.
@@ -2777,53 +2781,53 @@ mod source_entry_tests {
 #[cfg(test)]
 mod dev_tests {
     use super::{dev_app_args, dev_library_note};
-    use std::path::Path;
+    use std::path::PathBuf;
 
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_owned()).collect()
     }
 
     #[test]
-    fn a_bare_dev_run_opens_the_operators_library_explicitly() {
-        let args = dev_app_args(&[], Path::new("D:/lib/content"), false);
-        assert_eq!(args, strings(&["--content-root", "D:/lib/content"]));
-        assert_eq!(dev_library_note(&args), "library D:/lib/content");
+    fn a_bare_dev_run_names_no_library_and_opens_the_registered_one() {
+        let args = dev_app_args(&[]);
+        assert!(args.is_empty(), "no --content-root is added");
+        let registered = Ok(PathBuf::from("D:/lib/library"));
+        assert_eq!(
+            dev_library_note(&args, false, &registered),
+            format!("library {}", PathBuf::from("D:/lib/library").display())
+        );
+        let none = Err("Choose where to keep your library".to_owned());
+        assert_eq!(
+            dev_library_note(&args, false, &none),
+            "no library open yet: the window asks (Choose where to keep your library)"
+        );
     }
 
     #[test]
-    fn flags_after_the_separator_pass_through_and_keep_the_library() {
-        let args = dev_app_args(
-            &strings(&["--", "--window", "1600x900"]),
-            Path::new("D:/lib/content"),
-            false,
-        );
-        assert_eq!(
-            args,
-            strings(&["--content-root", "D:/lib/content", "--window", "1600x900"])
-        );
+    fn flags_after_the_separator_pass_through_as_given() {
+        let args = dev_app_args(&strings(&["--", "--window", "1600x900"]));
+        assert_eq!(args, strings(&["--window", "1600x900"]));
     }
 
     #[test]
     fn a_drill_scratch_root_always_wins() {
-        let named = dev_app_args(
-            &strings(&["--", "--content-root", "S:/scratch"]),
-            Path::new("D:/lib/content"),
-            false,
-        );
+        let registered = Ok(PathBuf::from("D:/lib/library"));
+        let named = dev_app_args(&strings(&["--", "--content-root", "S:/scratch"]));
         assert_eq!(named, strings(&["--content-root", "S:/scratch"]));
-        let joined = dev_app_args(
-            &strings(&["--content-root=S:/scratch"]),
-            Path::new("D:/lib/content"),
-            false,
+        assert_eq!(
+            dev_library_note(&named, false, &registered),
+            "scratch library S:/scratch"
         );
-        assert_eq!(dev_library_note(&joined), "library S:/scratch");
-        let from_env = dev_app_args(
-            &strings(&["--", "--ledger"]),
-            Path::new("D:/lib/content"),
-            true,
+        let joined = dev_app_args(&strings(&["--content-root=S:/scratch"]));
+        assert_eq!(
+            dev_library_note(&joined, false, &registered),
+            "scratch library S:/scratch"
         );
-        assert_eq!(from_env, strings(&["--ledger"]));
-        assert_eq!(dev_library_note(&from_env), "library from CONTENT_ROOT");
+        let from_env = dev_app_args(&strings(&["--", "--ledger"]));
+        assert_eq!(
+            dev_library_note(&from_env, true, &registered),
+            "scratch library from CONTENT_ROOT"
+        );
     }
 }
 

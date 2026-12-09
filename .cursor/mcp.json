@@ -32,7 +32,7 @@
         "cursor"
       ],
       "env": {
-        "DPL_SEAM_FILE": "${workspaceFolder}/.userdata/seam.json"
+        "CURSOR_PROJECT_DIR": "${workspaceFolder}"
       }
     }
   }

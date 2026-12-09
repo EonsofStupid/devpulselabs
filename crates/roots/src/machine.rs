@@ -1,7 +1,8 @@
 //! The machine-local state folder: what belongs to this computer and never
 //! travels with the library (the library pattern: "Machine-local state:
-//! outside the library, in the platform's state folder"). Project bindings
-//! (`chat/`) and the backend's address and secret (`backend/`) live here.
+//! outside the library, in the platform's state folder"). This computer's
+//! list of libraries (`libraries.json`), project bindings (`chat/`) and the
+//! backend's address, secret and own Postgres (`backend/`) live here.
 //!
 //! - Windows: `%LOCALAPPDATA%\DevPULSE`
 //! - Linux: `$XDG_STATE_HOME/devpulse`, else `~/.local/state/devpulse`

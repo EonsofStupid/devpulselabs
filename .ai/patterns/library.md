@@ -30,6 +30,8 @@ state, never the reverse.
 
 ```text
 <program>/roots.toml               where the library lives
+<state>/libraries.json             this computer's libraries; the last
+                                   opens where no roots.toml says otherwise
 <library>/library.json             its identity (refused when newer)
 <library>/common/{cache,temp}      shared, disposable
 <library>/accounts/<account>/
@@ -71,8 +73,9 @@ state, never the reverse.
 - **The coding AIs' data:** strictly the repo's `.ai/`, never the app's
   `.userdata/.ai/`. The two are never mixed.
 - **Machine-local state:** outside the library, in the platform's state
-  folder, `dpl_roots::machine::state_home()`: `chat/` (project bindings) and
-  `backend/` (`backend.json`, the secret, and DevPULSE's own Postgres:
+  folder, `dpl_roots::machine::state_home()`: `libraries.json` (the
+  libraries this computer opened, and which was last), `chat/` (project
+  bindings) and `backend/` (`backend.json`, the secret, and DevPULSE's own Postgres:
   `data/pg<major>-<os>-<arch>/` and `log/`).
 - **The records that travel with the library:** `.userdata/backend/portable.sql`,
   written by the window that stops DevPULSE's Postgres, and restored into a
@@ -122,7 +125,7 @@ closes.
 | `portable-storage.md` says `.aidata` and R303 says `.usr/.ai`; both give way to `.userdata/.ai` | unscheduled |
 | ADR-014 puts cache and temp in `.userdata`; the code uses `common/` | P3 (docs-one-truth) |
 | Shows in two shapes: `content/<show>/<ep>` and `content/shows/<show>/episodes` | unscheduled |
-| `find_upward` walks up from the exe (ADR-014 law 5) | M8 |
-| The legacy `content/` tree at the checkout; bringing in the library | M8 |
+| `find_upward` walks up from the exe to find `seeds/` (ADR-014 law 5); the seeds need a home beside the exe first, which M8's approved scope does not cover | unscheduled |
+| The legacy `content/` tree at the checkout; bringing in the library | M8: the operator's **Move it** |
 | The library index is a Turso file, not backend rows | BE4 |
 | The estate is Fjall, not the backend's `app.state` | BE6 |

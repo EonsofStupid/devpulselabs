@@ -2,7 +2,9 @@
 //!
 //! Discovery is read-only. Only explicit setup creates identity/configuration.
 //! ST1 supplies snapshots and marker checks; ST2a watches for a library that
-//! isn't connected and remembers where it reappears; ST2b owns live IO.
+//! isn't connected and remembers where it reappears; ST2b owns live IO. M8
+//! adds this computer's list of libraries (`registry`), read after
+//! `roots.toml`.
 
 mod ai_carry;
 mod copy;
@@ -14,6 +16,7 @@ mod locations;
 pub mod machine;
 mod migrate;
 mod model;
+mod registry;
 mod setup;
 mod switch;
 pub mod turn;
@@ -158,7 +161,7 @@ fn process_roots() -> Roots {
     );
     match overrides {
         Ok(overrides) => {
-            let mut roots = Roots::open(&program, overrides);
+            let mut roots = Roots::open(&program, overrides, machine_list().as_deref());
             if matches!(roots.state(), State::Disconnected { .. }) {
                 let _ = roots.refresh();
             }
@@ -166,6 +169,22 @@ fn process_roots() -> Roots {
         }
         Err(error) => Roots::failed(program, error),
     }
+}
+
+/// This computer's list of libraries, in its state folder (M8). `None`
+/// when the computer has no state folder; the program then asks as before.
+fn machine_list() -> Option<PathBuf> {
+    machine::state_home()
+        .ok()
+        .map(|home| home.join(registry::FILE))
+}
+
+/// The library a DevPULSE whose program folder is `program` opens: its
+/// `roots.toml`, else this computer's last library. Read only, never
+/// installed; for developer tools that look for what the running app wrote
+/// (the drive's seam token, the dev run's note).
+pub fn library_for(program: &Path) -> Result<Layout, String> {
+    Roots::open(program, None, machine_list().as_deref()).layout()
 }
 
 /// Install a fresh handle before any stores open. Repeating this is intended
@@ -177,6 +196,7 @@ pub fn initialize() -> Result<Layout, String> {
         .write()
         .map_err(|_| "Library root state could not be locked")?;
     remember(&mut roots);
+    record(&mut roots);
     guard::opened(&roots);
     *installed = Some(roots);
     result
@@ -186,10 +206,34 @@ pub fn initialize() -> Result<Layout, String> {
 /// to write that never stops the library opening; it is said instead.
 fn remember(roots: &mut Roots) {
     if let Err(error) = roots.remember() {
-        roots.notice = Some(format!(
-            "Your library was found in a new place, but roots.toml couldn't be updated ({error}). It will be looked for again next time."
-        ));
+        say(
+            roots,
+            format!(
+                "Your library was found in a new place, but roots.toml couldn't be updated ({error}). It will be looked for again next time."
+            ),
+        );
     }
+}
+
+/// The open library goes on this computer's list and becomes the last
+/// (M8). Failing to write it never stops the library opening.
+fn record(roots: &mut Roots) {
+    if let Err(error) = roots.record() {
+        say(
+            roots,
+            format!(
+                "Your library opened, but this computer's list of libraries couldn't be updated ({error}). Another copy of DevPULSE may ask where it is."
+            ),
+        );
+    }
+}
+
+/// Add to what opening noticed, keeping what was already said.
+fn say(roots: &mut Roots, words: String) {
+    roots.notice = Some(match roots.notice.take() {
+        Some(earlier) => format!("{earlier} {words}"),
+        None => words,
+    });
 }
 
 /// What the last `initialize` noticed without failing, for the app to log.
@@ -225,6 +269,7 @@ fn reconnect_with(probe: impl FnOnce() -> Roots) -> Option<Layout> {
         return None;
     }
     remember(&mut roots);
+    record(&mut roots);
     guard::opened(&roots);
     *installed = Some(roots);
     Some(layout)
@@ -486,20 +531,41 @@ pub fn locate(program: &Path, folder: &Path) -> Result<Located, String> {
     let marker = read_marker(&library)?;
     let account = AccountId::default();
     handle::validate_layout(&Layout::for_library(&library, &account), &account)?;
-    Ok(match disk::read_config(program) {
-        Ok(config) if config.id == marker.id => Located::Same(library),
-        _ => Located::Other {
+    let current = installed(|roots| {
+        (roots.program == program)
+            .then(|| roots.config().map(|config| config.id.clone()))
+            .flatten()
+    })
+    .or_else(|| disk::read_config(program).ok().map(|config| config.id));
+    Ok(if current.as_ref() == Some(&marker.id) {
+        Located::Same(library)
+    } else {
+        Located::Other {
             library,
             label: marker.label,
-        },
+        }
     })
 }
 
-/// Point `program` at the library in `folder` (Locate…): `roots.toml` is
-/// replaced whole and the folder is only read. The caller then opens it
-/// with `initialize`.
+/// Point `program` at the library in `folder` (Locate…). The folder is only
+/// read. A program folder that opened its library from this computer's list
+/// has the list pointed there (M8); any other has `roots.toml` replaced
+/// whole. The caller then opens it with `initialize`.
 pub fn link_to(program: &Path, folder: &Path) -> Result<(), String> {
-    setup::stage(program, folder, Publish::Replace)
+    let list = installed(|roots| {
+        (roots.program == program && roots.listed)
+            .then(|| roots.list.clone())
+            .flatten()
+    });
+    match list {
+        Some(list) => setup::point(&list, program, folder),
+        None => setup::stage(program, folder, Publish::Replace),
+    }
+}
+
+/// Read the installed handle, when there is one.
+fn installed<T>(read: impl FnOnce(&Roots) -> Option<T>) -> Option<T> {
+    global().read().ok()?.as_ref().and_then(read)
 }
 
 pub fn needs_setup() -> bool {
@@ -692,6 +758,10 @@ fn movable() -> Result<PathBuf, String> {
         Some(roots) if roots.is_drill() => {
             Err("This run uses a test library, so it can't be moved.".into())
         }
+        Some(roots) if roots.listed => Err(
+            "This copy of DevPULSE found your library on this computer's list, so it can't move it. Move it from the DevPULSE you set it up with."
+                .into(),
+        ),
         Some(roots) => Ok(roots.program.clone()),
         None => program_dir(),
     }
