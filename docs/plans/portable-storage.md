@@ -216,7 +216,19 @@ holds no operator data. Seeds stay embedded material (DQ7).
   There is no parent walk and no CWD lookup. `--content-root` /
   `CONTENT_ROOT` stay as the drill seams, and a seam is never written to
   `roots.toml`.
-- **First launch with no `roots.toml`:** a one-screen choice — "Keep my
+- **This computer's libraries (M8, `organize-code-and-data.md` §4.4,
+  approved 2026-12-08).** `libraries.json` in the machine-local state
+  folder lists every library this computer has opened (id, label, account,
+  last absolute path) and which was last.
+  - A program folder with no `roots.toml` opens the last one, as linked:
+    looked for on other drive letters, and named on the Disconnected page.
+  - Every library that opens outside a seam is recorded and becomes the
+    last. A seam never reads or writes the list.
+  - A program folder's own `roots.toml` always wins, so a portable copy
+    carries its choice with it. Locate… points a program folder without one
+    through the list, never by making one.
+- **First launch with no `roots.toml` and nothing on this computer's list:**
+  a one-screen choice — "Keep my
   library with the program" or "My library is on a drive or folder…". It
   is never chosen silently.
 - **Switching (ST3):**

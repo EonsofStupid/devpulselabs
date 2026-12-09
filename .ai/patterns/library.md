@@ -30,6 +30,8 @@ state, never the reverse.
 
 ```text
 <program>/roots.toml               where the library lives
+<state>/libraries.json             this computer's libraries; the last
+                                   opens where no roots.toml says otherwise
 <library>/library.json             its identity (refused when newer)
 <library>/common/{cache,temp}      shared, disposable
 <library>/accounts/<account>/
@@ -71,8 +73,9 @@ state, never the reverse.
 - **The coding AIs' data:** strictly the repo's `.ai/`, never the app's
   `.userdata/.ai/`. The two are never mixed.
 - **Machine-local state:** outside the library, in the platform's state
-  folder, `dpl_roots::machine::state_home()`: `chat/` (project bindings) and
-  `backend/` (`backend.json`, the secret, and DevPULSE's own Postgres:
+  folder, `dpl_roots::machine::state_home()`: `libraries.json` (the
+  libraries this computer opened, and which was last), `chat/` (project
+  bindings) and `backend/` (`backend.json`, the secret, and DevPULSE's own Postgres:
   `data/pg<major>-<os>-<arch>/` and `log/`).
 - **The records that travel with the library:** `.userdata/backend/portable.sql`,
   written by the window that stops DevPULSE's Postgres, and restored into a
