@@ -103,21 +103,21 @@ edition = "2021"
 publish = false
 
 [workspace.dependencies]
-egui = "0.36"
-eframe = { version = "0.36", features = ["wgpu"] }
-egui-wgpu = "0.36"
+egui = "0.38"
+eframe = { version = "0.37", features = ["wgpu"] }
+egui-wgpu = "0.37"
 # "file" installs the file:// loader (without it every Media::Image errors);
 # "webp" adds animated-webp support on top of the image crate's static decode.
-egui_extras = { version = "0.36", features = ["image", "file", "webp"] }
+egui_extras = { version = "0.38", features = ["image", "file", "webp"] }
 # Headless UI test harness (dev-only) Ã¢â‚¬â€ MUST track the egui minor version.
-egui_kittest = { version = "0.36", default-features = false }
+egui_kittest = { version = "0.38", default-features = false }
 # The document layer (dpl-doc): slide.json is serde data, end to end.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Schema-pin tests ONLY (dev-dep in dpl-workflows): validates the serde
 # shapes against schemas/*.schema.json so Rust and wire never drift.
 # default-features off: no reqwest — our $refs are all local.
-jsonschema = { version = "0.60", default-features = false }
+jsonschema = { version = "0.61", default-features = false }
 # ADR-011: the ONE outbound HTTPS client, used only by dpl-ai-imagine's
 # bounded worker against the compiled-in xAI Imagine endpoint.
 ureq = "3"
@@ -127,7 +127,7 @@ data-encoding = "2"
 fjall = "3.1.8"
 moka = { version = "0.12", features = ["sync"] }
 sha2 = "0.11"
-agent-client-protocol = "=5.0.0"
+agent-client-protocol = "=5.7.0"
 async-channel = "2"
 async-io = "2"
 async-process = "2"
@@ -161,7 +161,7 @@ postgres = { version = "0.19", features = ["with-uuid-1"] }
 uuid = { version = "1", features = ["v7"] }
 # Drive and folder identity on Windows (ST5c): dpl-volume, the one crate
 # that calls Win32 directly. Already in the lock through other crates.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",
