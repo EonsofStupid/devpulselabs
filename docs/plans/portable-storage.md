@@ -1652,6 +1652,13 @@ This follow-through changes no pixels and makes no fresh USB drill claim.
   since BE-C left the app's Postgres running. It now runs the app's exit
   path first; the 1100×700 shot left no Postgres behind.
 - **Gate:** the full `cargo green` on Windows passed: 1,651 tests passed, 0 failed, 6 ignored, with the structure audit, Clippy, the release build and smoke.
+- **`main`'s hosted run after the merge** (48686150018): Windows green.
+  Linux x86 and Linux ARM failed one test,
+  `trash_and_system_folders_are_never_taken`. It fed Windows paths
+  (`D:\$Recycle.Bin\…`), which Linux reads as a single folder name. Every
+  other ST5c test passed on both, including the inode probe and the
+  search. The follow-up fix tests `/` paths on every OS and `\` paths on
+  Windows only.
 
 ## Questions for the operator
 

@@ -13,7 +13,7 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-10)
 
-**ST5c, a location follows its folder, on its PR (branch `st5c-locations-follow`)**
+**ST5c landed (#358): a location follows its folder**
 ([`plans/portable-storage.md`](plans/portable-storage.md) §4h, approved
 2026-12-10). Asked 2026-12-08 and 2026-12-10: nothing about a linked folder
 is hardcoded; it follows its folder, and you can point it somewhere new in
@@ -39,6 +39,10 @@ the app.
     launch, and one moved into a bin stayed offline;
   - shots at 1280×800 and 1100×700;
   - the full `cargo green` on Windows passed: 1,651 tests passed, 0 failed, 6 ignored, with the structure audit, Clippy, the release build and smoke.
+- **`main`'s hosted run after #358:** Windows green; both Linux lanes failed
+  one test, which fed Windows `\` paths that Linux reads as one folder name.
+  Every other ST5c test passed on both. Its fix is on
+  `fix/st5c-linux-trash-test`.
 - **Also fixed:** a `--screenshot` run left the app's Postgres running when
   it exited; it now runs the app's exit path first.
 - **Your two linked folders,** `video` and `audio`, joined in ST5b while
@@ -341,7 +345,7 @@ commit as the audit table.
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
 | [Run on any screen](plans/run-on-any-screen.md), R314, R315 | RS1 and RS2 landed; (b) simplifies it. |
-| [Portable storage](plans/portable-storage.md) | ST1–ST3 and ST5 done; ST5c (a location follows its folder, §4h) on its PR (branch `st5c-locations-follow`). |
+| [Portable storage](plans/portable-storage.md) | ST1–ST3, ST5 and ST5c (#358, a location follows its folder, §4h) done. |
 
 **Owed on the operator's own setup:**
 - a two-screen Run after (b) lands, on Windows and on the GB10;
@@ -355,12 +359,19 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **ST5c lands;** then the operator's USB check and `video`/`audio`.
+1. **The Linux test fix lands** (`main`'s red Linux lanes after #358);
+   then the operator's USB check and `video`/`audio`.
 2. **The operator's Move it;** then M8's done-when checks on the real
    library (the release exe and a dev run open it with no question).
 3. **The forge runners get their Postgres 19** when the operator runs the
-   two bootstraps (`docs/runbook/ci-runners.md`); their early failures
-   (16 s and 35 s) also need their logs read.
+   two bootstraps (`docs/runbook/ci-runners.md`); auto mode refused my run
+   again on 2026-12-10. Read from the forge's stored logs: every run since
+   BE1 (run 24) stops in the gate's `backend` phase, Linux for want of
+   `DPL_TEST_BACKEND` and Windows of `DPL_TEST_POSTGRES_BIN`. Then a
+   `forge-ci.md` amendment for speed: in run 23, the last green one, the
+   Windows lane's release build took 9m12s of its 12 minutes (Linux 49s, this
+   laptop 1m46s, the same one crate). Defender's real-time scan, with no
+   process exclusions, is the suspect to test.
 4. **D1's live allow,** when the operator is at the app (one minute).
 5. **BE3:** chats on the backend, live through Dragonfly.
 6. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,

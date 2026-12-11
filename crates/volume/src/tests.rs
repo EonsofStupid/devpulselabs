@@ -44,11 +44,19 @@ fn the_whole_drive_is_read_from_the_mount_table_escapes_and_all() {
 
 #[test]
 fn trash_and_system_folders_are_never_taken() {
+    // `/` separates folders on every OS; `\` only on Windows.
     for path in [
-        r"D:\$Recycle.Bin\S-1-5-21\$R0ABC12\videos",
+        "/media/me/USB/$RECYCLE.BIN/S-1-5-21/$R0ABC12/videos",
         "/media/me/USB/.Trash-1000/files/videos",
         "/Volumes/USB/.Trashes/501/videos",
         "/home/me/.local/share/Trash/files/videos",
+        "/media/me/USB/System Volume Information/videos",
+    ] {
+        assert!(in_trash(Path::new(path)), "{path}");
+    }
+    #[cfg(windows)]
+    for path in [
+        r"D:\$Recycle.Bin\S-1-5-21\$R0ABC12\videos",
         r"E:\System Volume Information\videos",
     ] {
         assert!(in_trash(Path::new(path)), "{path}");
