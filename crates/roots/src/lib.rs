@@ -1,4 +1,5 @@
-//! Portable library root ownership; the dependency ceiling is serde, serde_json, toml.
+//! Portable library root ownership; the dependency ceiling is serde,
+//! serde_json, toml and dpl-volume (drive and folder identity, ST5c).
 //!
 //! Discovery is read-only. Only explicit setup creates identity/configuration.
 //! ST1 supplies snapshots and marker checks; ST2a watches for a library that
@@ -371,17 +372,38 @@ pub fn remove_location(id: &str) -> Result<(), String> {
     .remove(id)
 }
 
-/// Look at every location now: an offline one is looked for at the same
-/// place on the other drive letters or mounts, and what is seen becomes the
-/// last look. Returns how many came back somewhere new.
+/// Look at every location now: an offline one is looked for by its identity
+/// (ST5c) and at the same place on the other drive letters or mounts, and
+/// what is seen becomes the last look. Returns how many came back somewhere
+/// new. Quick enough to run before the first paint.
 pub fn refresh_locations() -> Result<usize, String> {
     let layout = location_store_paths()?;
     let store = locations::Store {
         library: &layout.library,
         userdata: &layout.userdata,
     };
-    let back = store.refresh_with(discovery::drive_candidates)?;
+    let back = store.refresh_with(discovery::drive_candidates, |identity| {
+        dpl_volume::find(&identity.folder_id())
+    })?;
     store.list()?;
+    Ok(back)
+}
+
+/// How many folders one search for an offline location may look at.
+const SEARCH_BUDGET: usize = 20_000;
+
+/// Search near where each offline location was (ST5c). Each location is
+/// searched from each start once per run; the watch thread calls this.
+fn search_locations() -> Result<usize, String> {
+    let layout = location_store_paths()?;
+    let store = locations::Store {
+        library: &layout.library,
+        userdata: &layout.userdata,
+    };
+    let back = store.search(SEARCH_BUDGET)?;
+    if back > 0 {
+        store.list()?;
+    }
     Ok(back)
 }
 
@@ -455,8 +477,9 @@ pub fn location_poster(reference: &str) -> Option<PathBuf> {
 
 /// Look at every location every two seconds on its own thread, for as long
 /// as the watch is kept (ST5a′, asked 2026-10-28): one unplugged, plugged
-/// back in, or turning up on another drive calls `changed`. Windows, Linux
-/// (any architecture) and macOS alike; see `discovery`.
+/// back in, turning up on another drive, or found moved on its drive (ST5c)
+/// calls `changed`. Windows, Linux (any architecture) and macOS alike; see
+/// `discovery` and `dpl_volume`.
 pub fn watch_locations(changed: impl Fn() + Send + 'static) -> Result<Watch, String> {
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = Arc::clone(&stop);
@@ -471,7 +494,7 @@ pub fn watch_locations(changed: impl Fn() + Send + 'static) -> Result<Watch, Str
             }
             let seen = locations::changes();
             // No library open (the first screen, a switch) is not a change.
-            if refresh_locations().is_ok()
+            if refresh_locations().and_then(|_| search_locations()).is_ok()
                 && locations::changes() != seen
                 && !stopped.load(Ordering::Acquire)
             {

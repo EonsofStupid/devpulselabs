@@ -989,7 +989,10 @@ fn a_location_joins_in_place_and_follows_its_files() {
 
     // Back elsewhere, with a file added since.
     fs::write(away.join("videos/new.mp4"), b"new").unwrap();
-    assert_eq!(store.refresh_with(|_| vec![away.join("videos")]), Ok(1));
+    assert_eq!(
+        store.refresh_with(|_| vec![away.join("videos")], |_| None),
+        Ok(1)
+    );
     assert_eq!(
         store.resolve(Path::new(&reference)),
         Some(away.join("videos/talks/one.mp4"))
@@ -1023,7 +1026,7 @@ fn a_different_folder_is_never_taken_for_a_location_without_asking() {
     let other_before = snapshot(&other);
     fs::rename(&videos, base.join("gone")).unwrap();
 
-    assert_eq!(store.refresh_with(|_| vec![other.clone()]), Ok(0));
+    assert_eq!(store.refresh_with(|_| vec![other.clone()], |_| None), Ok(0));
     assert_eq!(store.locate(&id, &other, false), Ok(false));
     assert_eq!(store.list().unwrap()[0].at, None, "nothing changed yet");
     assert_eq!(store.locate(&id, &other, true), Ok(true));
@@ -1086,11 +1089,204 @@ fn a_location_is_seen_going_coming_back_and_moving() {
     let other = base.join("other-drive");
     fs::rename(base.join("drive"), &other).unwrap();
     store.list().unwrap();
-    assert_eq!(store.refresh_with(|_| vec![other.join("videos")]), Ok(1));
+    assert_eq!(
+        store.refresh_with(|_| vec![other.join("videos")], |_| None),
+        Ok(1)
+    );
     assert_eq!(store.placed().unwrap()[0].at, Some(other.join("videos")));
     assert_eq!(
         store.resolve(Path::new(&reference)),
         Some(other.join("videos/intro.mp4"))
+    );
+}
+
+/// The same folder, however each side spells it (short names, case).
+fn same_folder(a: &Path, b: &Path) -> bool {
+    fs::canonicalize(a).unwrap() == fs::canonicalize(b).unwrap()
+}
+
+/// ST5c: a location found by its identity comes back where its folder went,
+/// and a folder in the Recycle Bin is never taken, though it keeps its
+/// identity there.
+#[test]
+fn a_location_comes_back_by_its_identity_but_never_from_the_bin() {
+    let _turn = GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *global().write().unwrap() = None;
+    let base = scratch();
+    let layout = imported(&program(&base, "program"));
+    let store = locations::Store {
+        library: &layout.library,
+        userdata: &layout.userdata,
+    };
+    let videos = program(&base, "drive/videos");
+    fs::write(videos.join("intro.mp4"), vec![1u8; 300]).unwrap();
+    let location = store.add(&videos, "").unwrap();
+    assert_eq!(
+        location
+            .identity
+            .as_ref()
+            .map(locations::Identity::folder_id),
+        dpl_volume::identify(&videos),
+        "the identity is taken when it is added"
+    );
+
+    let bin = program(&base, "drive/$Recycle.Bin/S-1/$R0ABC");
+    fs::rename(&videos, &bin).unwrap();
+    assert_eq!(
+        store.refresh_with(|_| Vec::new(), |_| Some(bin.clone())),
+        Ok(0)
+    );
+    assert_eq!(store.list().unwrap()[0].at, None);
+
+    let moved = program(&base, "drive/archive/videos-renamed");
+    fs::remove_dir(&moved).unwrap();
+    fs::rename(&bin, &moved).unwrap();
+    assert_eq!(
+        store.refresh_with(|_| Vec::new(), |_| Some(moved.clone())),
+        Ok(1)
+    );
+    assert_eq!(store.list().unwrap()[0].at, Some(moved.clone()));
+
+    // Windows opens it by its identity for real, wherever it went.
+    #[cfg(windows)]
+    {
+        let again = program(&base, "drive/elsewhere/deeper");
+        let again = again.join("videos-again");
+        fs::rename(&moved, &again).unwrap();
+        assert_eq!(
+            store.refresh_with(
+                |_| Vec::new(),
+                |identity| { dpl_volume::find(&identity.folder_id()) }
+            ),
+            Ok(1)
+        );
+        let at = store.list().unwrap()[0].at.clone().unwrap();
+        assert!(same_folder(&at, &again));
+    }
+}
+
+/// ST5c: a location renamed and moved on its drive while away is found by
+/// the search near where it was, by its files; the refresh before the first
+/// paint never searches.
+#[test]
+fn a_location_moved_on_its_drive_is_found_by_the_search() {
+    let _turn = GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *global().write().unwrap() = None;
+    let base = scratch();
+    let layout = imported(&program(&base, "program"));
+    let store = locations::Store {
+        library: &layout.library,
+        userdata: &layout.userdata,
+    };
+    let videos = program(&base, "drive/packs/videos");
+    fs::write(videos.join("intro.mp4"), vec![1u8; 300]).unwrap();
+    fs::write(videos.join("outro.mp4"), vec![2u8; 200]).unwrap();
+    store.add(&videos, "").unwrap();
+    // A copy in the bin, and the real folder moved and renamed.
+    let bin = program(&base, "drive/$Recycle.Bin/videos");
+    fs::write(bin.join("intro.mp4"), vec![1u8; 300]).unwrap();
+    fs::write(bin.join("outro.mp4"), vec![2u8; 200]).unwrap();
+    let moved = program(&base, "drive/archive/2026");
+    let moved = moved.join("videos-old");
+    fs::rename(&videos, &moved).unwrap();
+
+    assert_eq!(store.refresh_with(|_| Vec::new(), |_| None), Ok(0));
+    assert_eq!(store.list().unwrap()[0].at, None, "not searched yet");
+    assert_eq!(store.search(1_000), Ok(1));
+    let at = store.list().unwrap()[0].at.clone().unwrap();
+    assert!(same_folder(&at, &moved));
+}
+
+/// ST5c: Change folder… points a location anywhere the person says, but
+/// never at another location's folder or into the library, and the new
+/// folder's identity is kept.
+#[test]
+fn change_folder_takes_a_new_folder_but_not_another_location() {
+    let _turn = GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *global().write().unwrap() = None;
+    let base = scratch();
+    let layout = imported(&program(&base, "program"));
+    let store = locations::Store {
+        library: &layout.library,
+        userdata: &layout.userdata,
+    };
+    let videos = program(&base, "videos");
+    fs::write(videos.join("a.mp4"), b"a").unwrap();
+    let audio = program(&base, "audio");
+    fs::write(audio.join("a.wav"), b"a").unwrap();
+    let id = store.add(&videos, "").unwrap().id;
+    store.add(&audio, "").unwrap();
+
+    assert_eq!(
+        store.locate(&id, &audio, true),
+        Err("That folder is already the location 'audio'.".into())
+    );
+    assert!(store
+        .locate(&id, &layout.content, true)
+        .unwrap_err()
+        .contains("inside your library"));
+
+    let new = program(&base, "new-drive/videos");
+    fs::write(new.join("b.mp4"), b"b").unwrap();
+    assert_eq!(store.locate(&id, &new, false), Ok(false), "asks first");
+    assert_eq!(store.locate(&id, &new, true), Ok(true));
+    let placed = store.list().unwrap();
+    let changed = placed.iter().find(|p| p.location.id == id).unwrap();
+    assert_eq!(changed.at, Some(new.clone()));
+    assert_eq!(
+        changed
+            .location
+            .identity
+            .as_ref()
+            .map(locations::Identity::folder_id),
+        dpl_volume::identify(&new)
+    );
+}
+
+/// ST5c: a record written before identities learns its folder's the first
+/// time the folder is seen.
+#[test]
+fn an_older_record_learns_its_identity_when_its_folder_is_seen() {
+    let _turn = GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *global().write().unwrap() = None;
+    let base = scratch();
+    let layout = imported(&program(&base, "program"));
+    let videos = program(&base, "videos");
+    fs::write(videos.join("a.mp4"), b"a").unwrap();
+    let record = serde_json::json!({
+        "v": 1,
+        "locations": [{
+            "id": "loc-older",
+            "label": "videos",
+            "path": videos,
+            "sample": [["a.mp4", 1]]
+        }]
+    });
+    fs::write(
+        layout.userdata.join("locations.json"),
+        serde_json::to_string_pretty(&record).unwrap(),
+    )
+    .unwrap();
+    let store = locations::Store {
+        library: &layout.library,
+        userdata: &layout.userdata,
+    };
+    assert_eq!(store.load().unwrap()[0].identity, None);
+    assert_eq!(store.refresh_with(|_| Vec::new(), |_| None), Ok(0));
+    assert_eq!(
+        store.load().unwrap()[0]
+            .identity
+            .as_ref()
+            .map(locations::Identity::folder_id),
+        dpl_volume::identify(&videos)
     );
 }
 

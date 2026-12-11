@@ -790,11 +790,11 @@ fn open_library() {
         }
         Err(error) => tracing::warn!(%error, "the old pack and library lists couldn't move in"),
     }
-    // ST5: a location whose drive came back on another letter is found
-    // before anything paints it.
+    // ST5, ST5c: a location whose drive came back on another letter, or
+    // whose folder moved on its drive, is found before anything paints it.
     match dpl_roots::refresh_locations() {
         Ok(0) => {}
-        Ok(back) => tracing::info!(back, "locations found on another drive letter"),
+        Ok(back) => tracing::info!(back, "locations found where their folders are now"),
         Err(error) => tracing::warn!(%error, "locations could not be looked for"),
     }
     let (upgraded, failed) = dpl_doc::legacy::upgrade_content(&dpl_roots::content_root());
@@ -1960,10 +1960,10 @@ impl App {
             &mut self.frames,
             self.shot_frame,
         ) {
-            // process::exit skips Drop: flush durable events before leaving.
-            if let Some(tap) = self.ledger.take() {
-                tap.flush_and_join();
-            }
+            // process::exit skips Drop and eframe's own exit: run the exit
+            // path, so durable events are flushed and the app's Postgres is
+            // stopped (it was left running after every shot).
+            eframe::App::on_exit(self);
             std::process::exit(i32::from(!ok));
         }
     }
