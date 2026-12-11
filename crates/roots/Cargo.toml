@@ -6,6 +6,7 @@ publish.workspace = true
 description = "Portable library identity and root resolution"
 
 [dependencies]
+dpl-volume.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

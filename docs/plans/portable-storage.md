@@ -48,6 +48,13 @@ and across restarts, on Linux (ARM too), Windows and macOS. Landed (#304).
 - Q-ST5b-1, the pinned packs' files: "Put everything on the shelf";
 - Q-ST5b-2, import by reference: "The whole folder".
 
+**ST5c approved 2026-12-10** (§4h): a location follows its folder.
+- Q-ST5c-1, where the drive and folder identity calls live: "New crate
+  dpl-volume (Recommended)";
+- Q-ST5c-2, the two `themeforest` locations: the operator's answer was that
+  a linked folder must be re-pointable in the app, and follow by itself when
+  its USB drive comes back on another letter. Every row gets Change folder….
+
 **ST3 ruled 2026-10-31** (§4g):
 - Q-ST3-1, where "Move my library…" lives: "A Library cell in the status
   bar";
@@ -291,8 +298,12 @@ holds no operator data. Seeds stay embedded material (DQ7).
 - This is R83 as docs-one-truth §4.3 designed it. An existing folder joins
   the library in place: its path and its library-style marker are
   recorded, and it is indexed without copying.
-- A missing location shows **offline**, with Locate… / Remove. Remove only
-  removes the record.
+- A missing location shows **offline**. Every location, online or not, has
+  **Change folder…** and **Remove** (ST5c, §4h). Remove only removes the
+  record.
+- A location follows its folder (ST5c): by the drive's and the folder's
+  identity, at the same path on another letter, or by a search near where
+  it was.
 - Locations replace pinned pack sources and Browse libraries (two lists
   become one).
 
@@ -1113,6 +1124,113 @@ bar", Q-ST3-2 "Restart, copy, then open"):
 | `crates/xtask` | `stage-roots` (THE checkout's `roots.toml`), `move-library [--dry-run]`; the structure audit's `EGUI_FREE` and `CEILINGS` rows | ST1, ST4 |
 | docs | `architecture.md` (the new crate, same commit as the audit), ADR-014 amendment (the layout), requirements R287, status | each pass |
 
+### 4h. ST5c — a location follows its folder (approved 2026-12-10)
+
+**Why.** On 2026-12-08 the operator's two locations, `video` and `audio`,
+were offline: the old pin list named `D:\webwork\themeforest\…`, and no
+drive here holds it. The operator asked (2026-12-08, 2026-12-10) for nothing
+hardcoded: a linked folder follows when it moves or its USB drive comes back
+on another letter or name, and the person can point it somewhere new in the
+app.
+
+**Ground truth (read 2026-12-10 on `main` `55ff762`).**
+- A location is a record in `.userdata/locations.json`: id, label, last path
+  (relative to the library on the library's drive), a sample of file names
+  and sizes, and `waiting`. Slides name `locations/<id>/…`, never a path.
+- An offline location is looked for only at the same path on the other drive
+  letters or mounts (`discovery::drive_candidates`): every two seconds on
+  the watch thread (`watch_locations`), and once before the first paint
+  (`crates/app/src/main.rs`, `refresh_locations`). A folder that was moved
+  or renamed is never found.
+- Locate… shows only on an offline row of Composer's LOCATIONS
+  (`crates/composer/src/lib.rs`); an online location can't be re-pointed.
+  Browse opens at the home folder, not near the folder. The offline tooltip
+  promises it "comes back by itself, on any drive letter".
+- The two `themeforest` records joined in ST5b (from
+  `content/elements/sources.json`, 2026-07-25) while their folders were
+  gone: `sample: []`. The app never saw them.
+- `architecture.md` §2 keeps volume FFI out of `dpl-roots`; the workspace
+  denies `unsafe`; `windows-sys` 0.61.2 is already in the lock through other
+  crates. Rust's own file-ID accessors on Windows are unstable.
+
+**Design.**
+1. **`dpl-volume`** (`crates/volume`, new): drive and folder identity,
+   read-only; nothing is written anywhere (Q-ST5-1).
+   - `identify(folder)`: on Windows the drive's volume serial and the
+     folder's 128-bit file ID (`GetFileInformationByHandleEx`, `FileIdInfo`);
+     on Linux the filesystem UUID (`/dev/disk/by-uuid`) and the inode.
+     Elsewhere, none.
+   - `find(identity)`: on Windows, opens the folder by its ID on whichever
+     drive has that serial now (`FindFirstVolumeW`, `OpenFileById`,
+     `GetFinalPathNameByHandleW`). Instant; follows a rename or a move on
+     that drive, under any letter or name. Elsewhere, none.
+   - `mount_of(volume)`: where that drive is now.
+   - `Probe`: whether a folder is the identified one (file ID on Windows;
+     device and inode on Linux).
+   - `search(start, budget, test)`: nearest first — the start folder, then
+     the rest of its parent, up to the drive's root. It never follows a
+     link, skips `$` folders, `System Volume Information`, trash folders and
+     `lost+found`, and stops after `budget` folders.
+   - The only `unsafe` is the Windows calls, under the crate's own lint
+     override (a named exception, `architecture.md` §3).
+2. **The record** gains an optional `identity` (volume, file). It is taken
+   when a location is added, adopted, located, re-pointed or indexed, and
+   the first time an older record's folder is seen. No migration.
+3. **Finding an offline location**, in order. A candidate in a trash folder
+   is refused, and every candidate must hold at least half of the files the
+   location is known by (as today; a record with no sample takes a folder
+   found by identity or at its old path).
+   1. By identity (`find`).
+   2. The same path on the other drive letters or mounts (today's).
+   3. On the watch thread only, never before the first paint: a search near
+      where it was, from the nearest folder of its last path that exists and
+      from the same place on its drive's current mount, matching by identity
+      or by its files. Each location and start is searched once per run, at
+      most 20,000 folders.
+   Found, the record is re-pointed and the status line says it turned up
+   (`location_news`, as today).
+4. **Change folder…** on every location row, online or offline, in place of
+   the offline-only Locate…. Browse opens at the folder, or the nearest one
+   that still exists, and "This is '<name>'" re-points it, checked by its
+   files as today. Its id and its slides stay. A folder inside the library,
+   holding it, or already another location is refused.
+5. **The offline tooltip** says what now happens: plug its drive in, on any
+   letter, and it comes back by itself even if its folder moved on that
+   drive; or tap Change folder….
+
+**Not in ST5c.** Exact identity on macOS (it gets 3.2 and 3.3). A folder
+copied to another drive under another path is found only when it sits near
+where it was; otherwise Change folder…. A record that joined unseen (the two
+`themeforest` ones) comes back only at its old path or by Change folder….
+
+**Wiring.** `architecture.md` §1 (engine list), §2 (ceilings: `dpl-roots`
+gains `dpl-volume`; `dpl-volume` is `windows-sys` only), §3 (the named
+exception); the `structure` audit (`CEILINGS`, `EGUI_FREE`, `SYS_ALLOWED`,
+`LINTS_OVERRIDE_ALLOWED`); workspace members and dependencies;
+`external-reach-inventory.md` row 72 (`windows-sys`).
+
+**Tests.**
+- `dpl-volume`: a folder renamed and moved on the same drive is found by
+  `find` (Windows) and by `search` with its `Probe` (every OS); a deleted
+  folder is not; the mount table is read with its escapes.
+- `dpl-roots`: a moved location comes back by identity and by the search;
+  a trash folder is refused; the identity is recorded on add, Change folder
+  and first sight; the refresh before the first paint never searches;
+  Change folder refuses another location's folder and the library's own.
+- Composer has no headless harness; the LOCATIONS shot (Proof) shows
+  Change folder… on every row.
+
+**Proof.** A scratch real-exe drill under `target/st5c-proof`: add a location
+(`--add-location`), quit, rename and move its folder on the same drive,
+relaunch, and it is online at the new path; a `subst` letter for a second
+location, the letter removed, and it is found on its real drive by identity.
+LOCATIONS shot at 1280x800 with Change folder… on online and offline rows.
+
+**Done when** the tests, the drill and the shot pass, the gate is green, the
+PR is merged and the release exe is rebuilt. Then the operator plugs a USB
+drive holding a linked folder in on another letter, and gives `video` and
+`audio` Change folder… or Remove.
+
 ### 5b. Reach outside the repo — for sign-off (`external-reach-inventory.md`)
 
 | What | Why | Proposed |
@@ -1479,6 +1597,61 @@ This follow-through changes no pixels and makes no fresh USB drill claim.
 - **Timing note:** the app starts in 1–12 s, depending on how warm the
   build is. `st5b-move` therefore mounts S: 20 s after the lists move in
   and waits 20 s for it.
+
+**ST5c, 2026-12-10** (branch `st5c-locations-follow`):
+- **Unit:**
+  - `dpl-volume`, 4 tests:
+    - on Windows, an NTFS folder renamed and moved under another parent is
+      opened by its identity where it went, its probe knows it, and its
+      drive is found under its letter; deleted, it is gone;
+    - on Linux, a folder renamed and moved is known by its inode and found
+      by the search;
+    - the mount table gives the whole drive, not a bind of one folder, with
+      its escapes;
+    - trash and system folders are never taken;
+    - the search looks nearest first, stops at its budget, never enters the
+      bin, and never follows a link.
+  - `dpl-roots`, 64 tests, 4 new:
+    - a location comes back by its identity, but never from a folder in the
+      bin;
+    - one renamed and moved on its drive is found by the search, by its
+      files, after the refresh before the first paint found nothing;
+    - Change folder takes a new folder (asking first when its files differ)
+      and keeps its identity, but refuses another location's folder and the
+      library's own;
+    - an older record learns its identity when its folder is seen.
+  - Composer, 1 new: Change folder… opens Browse beside an online folder,
+    at the nearest folder still there for an offline one, and at home when
+    the drive is gone.
+- **Other OSes:** `cargo clippy --all-targets -D warnings` for `dpl-volume`
+  and `dpl-roots` is clean for `aarch64-unknown-linux-gnu` and
+  `aarch64-apple-darwin`. Composer can't be cross-checked here
+  (`wayland-sys` needs the Linux toolchain); the hosted Linux lanes check
+  it.
+- **Real exe, scratch only** (`target/st5c-proof/`, the debug exe with a
+  scratch `--content-root`, `subst` in the foreground):
+  - `--add-location` linked `videos` (on D:), `clips` (on `S:`) and `gone`
+    (on `T:`). Each record kept its drive's serial and its folder's file ID.
+  - While the app was closed:
+    - `videos` was renamed and moved to `drive\archive\2026\videos-renamed`;
+    - `S:` and `T:` were removed;
+    - `gone` was moved into a `$Recycle.Bin` folder.
+  - The next launch logged "locations found where their folders are now
+    back=2". The record followed `videos` to its new folder and `clips` to
+    `drive2\clips` on its real drive; `gone` stayed at `T:\gone`, offline.
+  - Shots `target/st5c-proof/locations-1280x800.png` and
+    `locations-1100x700.png`: `videos` and `clips` online, `gone` offline,
+    each row with Change folder… and Remove. At 1100×700 the list scrolls.
+  - `subst` lists nothing after the runs.
+- **Not driven on screen:** the tap from Change folder… into Browse.
+  EguiPilotAI can't see the Browse window (status, known broken 3). The
+  chip it lands on is ST5a's "This is '<name>'", unchanged, and the start
+  folder is the tested `change_folder_start`.
+- **Found while proving, and fixed:** a `--screenshot` run exited with
+  `process::exit` and skipped the backend's shutdown, so every proof shot
+  since BE-C left the app's Postgres running. It now runs the app's exit
+  path first; the 1100×700 shot left no Postgres behind.
+- **Gate:** the full `cargo green` on Windows passed: 1,651 tests passed, 0 failed, 6 ignored, with the structure audit, Clippy, the release build and smoke.
 
 ## Questions for the operator
 

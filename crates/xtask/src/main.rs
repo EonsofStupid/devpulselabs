@@ -1534,8 +1534,8 @@ fn git_show(base: &str, rel: &str) -> Result<String, String> {
 /// The STRUCTURE audit — the layer law of `docs/design/architecture.md`,
 /// enforced as fitness functions (amending a table there means amending
 /// the matching table HERE in the same commit). Graph shape only: exact
-/// dep ceilings, the egui-free census, no lateral hub deps, the one FFI
-/// leaf, manifest hygiene, orphan crate folders, the harness-flag census,
+/// dep ceilings, the egui-free census, no lateral hub deps, the FFI
+/// crates, manifest hygiene, orphan crate folders, the harness-flag census,
 /// and the devtools boundary. Cheap: two `cargo metadata` runs + text scans.
 fn structure_audit() -> Result<(), String> {
     println!("── structure audit ───────────────────────────");
@@ -1551,7 +1551,8 @@ fn structure_audit() -> Result<(), String> {
         ),
         ("dpl-doc", &["dpl-coldlight", "serde", "serde_json"]),
         ("dpl-tools-deps", &["serde", "serde_json", "sha2"]),
-        ("dpl-roots", &["serde", "serde_json", "toml"]),
+        ("dpl-roots", &["dpl-volume", "serde", "serde_json", "toml"]),
+        ("dpl-volume", &["windows-sys"]),
         ("dpl-chat-projects", &["serde", "serde_json"]),
         ("dpl-ai-core", &["serde", "serde_json"]),
         ("dpl-landing", &["serde", "serde_json"]),
@@ -1590,6 +1591,7 @@ fn structure_audit() -> Result<(), String> {
         "dpl-ledger",
         "dpl-tools-deps",
         "dpl-roots",
+        "dpl-volume",
         "dpl-backend",
         "dpl-engine-capture",
         "dpl-engine-media",
@@ -1629,8 +1631,10 @@ fn structure_audit() -> Result<(), String> {
     // a `crates/chat/*` crate. The one named exception carries the leased
     // candidate profile into every owned Codex child.
     const AI_CHAT_ALLOWED: &[(&str, &str)] = &[("dpl-ai-codex", "dpl-chat-projects")];
-    // The ONE FFI leaf (ADR-009): `-sys` links live here and nowhere else.
-    const SYS_ALLOWED: &[&str] = &["dpl-lottie-render"];
+    // The FFI crates (architecture.md §3): `-sys` links live here and
+    // nowhere else — the spawned C++ leaf (ADR-009) and the read-only
+    // drive and folder identity calls (ST5c).
+    const SYS_ALLOWED: &[&str] = &["dpl-lottie-render", "dpl-volume"];
     // Orphan crate folders outside the workspace, named and tolerated
     // (architecture.md §3); anything NEW fails.
     const ORPHAN_ALLOWED: &[&str] = &[
@@ -1747,9 +1751,9 @@ fn structure_audit() -> Result<(), String> {
     }
 
     // Manifest hygiene: workspace lints + never-publish, every member.
-    // The FFI leaf carries a RATIFIED per-crate lint override (unsafe is
+    // The FFI crates carry a RATIFIED per-crate lint override (unsafe is
     // quarantined there — architecture.md §3); everyone else inherits.
-    const LINTS_OVERRIDE_ALLOWED: &[&str] = &["dpl-lottie-render"];
+    const LINTS_OVERRIDE_ALLOWED: &[&str] = &["dpl-lottie-render", "dpl-volume"];
     for package in packages {
         let name = package["name"].as_str().unwrap_or_default();
         let Some(manifest) = package["manifest_path"].as_str() else {

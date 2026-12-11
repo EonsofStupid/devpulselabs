@@ -3,7 +3,7 @@ name = "dpl-lottie-render"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "The ThorVG subprocess render helper (ADR-009) — the ONE FFI leaf. The app SPAWNS this binary (like ffmpeg/aerender), never links it, so all C++ FFI and `unsafe` stay quarantined here. Renders Lottie/Bodymovin frames to RGBA: `frame` (one-shot PNG), `export` (PNG sequence for ffmpeg), `serve` (persistent stdin-time → stdout-RGBA scrub stream)."
+description = "The ThorVG subprocess render helper (ADR-009) — the C++ FFI leaf. The app SPAWNS this binary (like ffmpeg/aerender), never links it, so all C++ FFI and `unsafe` stay quarantined here. Renders Lottie/Bodymovin frames to RGBA: `frame` (one-shot PNG), `export` (PNG sequence for ffmpeg), `serve` (persistent stdin-time → stdout-RGBA scrub stream)."
 
 [[bin]]
 name = "dpl-lottie-render"

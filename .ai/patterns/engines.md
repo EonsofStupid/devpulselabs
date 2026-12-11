@@ -9,7 +9,7 @@ ADR-013 (the browser driver).
 - **Process and depot infrastructure:** `crates/proc` (`dpl-proc`, quiet
   spawning), `crates/tools-deps` (`dpl-tools-deps`, the verified depot).
 - **Lottie and FFI:** `crates/lottie` (the façade), `crates/lottie-render`
-  (the one FFI leaf).
+  (the spawned C++ FFI leaf).
 - **Supporting domain crates:** `crates/guide`, `crates/intent`,
   `crates/ledger`, `crates/svg`.
 

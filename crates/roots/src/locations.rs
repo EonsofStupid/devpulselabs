@@ -31,6 +31,11 @@ pub struct Location {
     /// Where it was last seen: relative to the library when it is on the
     /// library's own drive (so it follows that drive's letter), else absolute.
     pub path: PathBuf,
+    /// Which drive and which folder on it, as the OS knows them (ST5c): it
+    /// follows a rename or a move on that drive, under any letter or name.
+    /// `None` until the folder is first seen, and where the OS keeps none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<Identity>,
     /// Some of its files and their sizes when it was added or located, to
     /// recognise it on another drive letter without writing anything into it.
     pub sample: Vec<(String, u64)>,
@@ -44,6 +49,30 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
+/// A location's drive and folder (`dpl_volume::FolderId`), as the record
+/// keeps them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Identity {
+    pub volume: String,
+    pub file: String,
+}
+
+impl Identity {
+    fn of(folder: &Path) -> Option<Self> {
+        dpl_volume::identify(folder).map(|id| Self {
+            volume: id.volume,
+            file: id.file,
+        })
+    }
+
+    pub fn folder_id(&self) -> dpl_volume::FolderId {
+        dpl_volume::FolderId {
+            volume: self.volume.clone(),
+            file: self.file.clone(),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Record {
     v: u32,
@@ -55,6 +84,9 @@ struct Record {
 pub struct Placed {
     pub location: Location,
     pub at: Option<PathBuf>,
+    /// Where its record points as a full path: its folder while online,
+    /// where it was last seen while offline.
+    pub last: PathBuf,
 }
 
 /// One library's locations: the library folder (for relative paths) and the
@@ -74,6 +106,10 @@ static PLACED: RwLock<Option<(PathBuf, Vec<Placed>)>> = RwLock::new(None);
 
 /// Counts every look that found a location gone, back, or somewhere new.
 static CHANGES: AtomicU64 = AtomicU64::new(0);
+
+/// Each offline location and the folder its search started from (ST5c):
+/// searched once per run, so a slow drive isn't walked every two seconds.
+static SEARCHED: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
 
 /// One edit of the record at a time: the watch's thread and a tap can both
 /// change it.
@@ -174,6 +210,17 @@ impl Store<'_> {
         Ok(location)
     }
 
+    /// A location's folder is never inside the library, nor one holding it.
+    fn beside_library(&self, folder: &Path) -> Result<(), String> {
+        if copy::inside(folder, self.library) {
+            return Err("That folder is already inside your library.".into());
+        }
+        if copy::inside(self.library, folder) {
+            return Err("Your library is inside that folder; choose a folder beside it.".into());
+        }
+        Ok(())
+    }
+
     /// A new, waiting record for `folder`: never one inside the library,
     /// nor one holding it.
     fn record(
@@ -182,12 +229,7 @@ impl Store<'_> {
         label: &str,
         sample: Vec<(String, u64)>,
     ) -> Result<Location, String> {
-        if copy::inside(folder, self.library) {
-            return Err("That folder is already inside your library.".into());
-        }
-        if copy::inside(self.library, folder) {
-            return Err("Your library is inside that folder; choose a folder beside it.".into());
-        }
+        self.beside_library(folder)?;
         let label = match label.trim() {
             "" => folder
                 .file_name()
@@ -200,6 +242,7 @@ impl Store<'_> {
             id: new_id(),
             label,
             path: self.stored(folder),
+            identity: Identity::of(folder),
             sample,
             waiting: true,
         })
@@ -295,10 +338,13 @@ impl Store<'_> {
             .find(|l| l.id == id)
             .ok_or("That location is no longer in your library.")?;
         location.waiting = false;
-        if location.sample.is_empty() {
-            let full = self.full(location);
-            if full.is_dir() {
+        let full = self.full(location);
+        if full.is_dir() {
+            if location.sample.is_empty() {
                 location.sample = sample(&full);
+            }
+            if location.identity.is_none() {
+                location.identity = Identity::of(&full);
             }
         }
         self.save(&locations)
@@ -334,9 +380,9 @@ impl Store<'_> {
         locations
             .into_iter()
             .map(|location| {
-                let full = self.full(&location);
-                let at = full.is_dir().then_some(full);
-                Placed { location, at }
+                let last = self.full(&location);
+                let at = last.is_dir().then(|| last.clone());
+                Placed { location, at, last }
             })
             .collect()
     }
@@ -369,51 +415,160 @@ impl Store<'_> {
         self.with_placed(<[Placed]>::to_vec)
     }
 
-    /// Look for each offline location in `elsewhere(its last path)` — the
-    /// same place on other drives — and keep the first that holds the files
-    /// it is known by. Returns how many came back.
-    pub fn refresh_with(&self, elsewhere: impl Fn(&Path) -> Vec<PathBuf>) -> Result<usize, String> {
+    /// Look for each offline location by its identity (`find`, ST5c), then
+    /// in `elsewhere(its last path)` — the same place on other drives — and
+    /// keep the first that holds the files it is known by. An online one
+    /// with no identity yet learns it. Returns how many came back.
+    pub fn refresh_with(
+        &self,
+        elsewhere: impl Fn(&Path) -> Vec<PathBuf>,
+        find: impl Fn(&Identity) -> Option<PathBuf>,
+    ) -> Result<usize, String> {
         // Look without holding the record: a drive can be slow to answer.
-        let moved: Vec<(String, PathBuf)> = self
-            .load()?
-            .iter()
-            .filter(|location| !self.full(location).is_dir())
-            .filter_map(|location| {
-                elsewhere(&self.full(location))
-                    .into_iter()
-                    .find(|candidate| candidate.is_dir() && matches(candidate, &location.sample))
-                    .map(|place| (location.id.clone(), place))
-            })
-            .collect();
+        let mut moved = Vec::new();
+        let mut learned = Vec::new();
+        for location in self.load()? {
+            let full = self.full(&location);
+            if full.is_dir() {
+                if location.identity.is_none() {
+                    if let Some(identity) = Identity::of(&full) {
+                        learned.push((location.id, identity));
+                    }
+                }
+                continue;
+            }
+            let place = location
+                .identity
+                .as_ref()
+                .and_then(&find)
+                .into_iter()
+                .chain(elsewhere(&full))
+                .find(|candidate| takes(candidate, &location.sample));
+            if let Some(place) = place {
+                moved.push((location.id, place));
+            }
+        }
+        if moved.is_empty() && learned.is_empty() {
+            return Ok(0);
+        }
+        let _edit = EDIT.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut locations = self.load()?;
+        let found = self.repoint(&mut locations, moved);
+        for (id, identity) in learned {
+            if let Some(location) = locations.iter_mut().find(|l| l.id == id) {
+                location.identity = Some(identity);
+            }
+        }
+        match self.save(&locations) {
+            Ok(()) => Ok(found),
+            // Learning an identity can wait for a library that takes writes.
+            Err(_) if found == 0 => Ok(0),
+            Err(why) => Err(why),
+        }
+    }
+
+    /// Look near where each offline location was for its folder (ST5c):
+    /// from the nearest folder of its last path that is still there, and
+    /// from the top of its drive wherever that drive is now, by its identity
+    /// and by its files. Each location is searched from each start once per
+    /// run, at most `budget` folders; only the watch thread calls this, so
+    /// the first paint never waits on it. Returns how many came back.
+    pub fn search(&self, budget: usize) -> Result<usize, String> {
+        let mut moved = Vec::new();
+        for location in self.load()? {
+            let full = self.full(&location);
+            if full.is_dir() || (location.identity.is_none() && location.sample.is_empty()) {
+                continue;
+            }
+            let probe = location
+                .identity
+                .as_ref()
+                .map(|identity| dpl_volume::Probe::new(&identity.folder_id()));
+            let first = location.sample.first().map(|(rel, _)| rel.as_str());
+            let test = |dir: &Path| {
+                let maybe = probe.as_ref().is_some_and(|probe| probe.is(dir))
+                    || first.is_some_and(|rel| dir.join(rel).is_file());
+                maybe && takes(dir, &location.sample)
+            };
+            let mut starts: Vec<PathBuf> = full
+                .ancestors()
+                .find(|dir| dir.is_dir())
+                .map(Path::to_path_buf)
+                .into_iter()
+                .collect();
+            let drive = location
+                .identity
+                .as_ref()
+                .and_then(|identity| dpl_volume::mount_of(&identity.volume));
+            if let Some(drive) = drive {
+                if !starts.iter().any(|start| start.starts_with(&drive)) {
+                    starts.push(drive);
+                }
+            }
+            for start in starts {
+                {
+                    let mut searched = SEARCHED.lock().unwrap_or_else(PoisonError::into_inner);
+                    let key = (location.id.clone(), start.clone());
+                    if searched.contains(&key) {
+                        continue;
+                    }
+                    searched.push(key);
+                }
+                if let Some(place) = dpl_volume::search(&start, budget, &test) {
+                    moved.push((location.id.clone(), place));
+                    break;
+                }
+            }
+        }
         if moved.is_empty() {
             return Ok(0);
         }
         let _edit = EDIT.lock().unwrap_or_else(PoisonError::into_inner);
         let mut locations = self.load()?;
-        let mut found = 0;
-        for (id, place) in moved {
-            if let Some(location) = locations.iter_mut().find(|l| l.id == id) {
-                location.path = self.stored(&place);
-                found += 1;
-            }
-        }
+        let found = self.repoint(&mut locations, moved);
         if found > 0 {
             self.save(&locations)?;
         }
         Ok(found)
     }
 
-    /// Point a location at where it is now. A folder that doesn't hold the
+    /// Point each `(id, place)` of `moved` at its place, with the identity
+    /// it has there. Returns how many were still in the record.
+    fn repoint(&self, locations: &mut [Location], moved: Vec<(String, PathBuf)>) -> usize {
+        let mut found = 0;
+        for (id, place) in moved {
+            if let Some(location) = locations.iter_mut().find(|l| l.id == id) {
+                location.path = self.stored(&place);
+                location.identity = Identity::of(&place);
+                found += 1;
+            }
+        }
+        found
+    }
+
+    /// Point a location at another folder: where it is now, or wherever the
+    /// person says (Change folder…, ST5c). A folder that doesn't hold the
     /// files it is known by is accepted only when the person confirms
-    /// (`Ok(false)` asks); then its files are noted again.
+    /// (`Ok(false)` asks); then its files are noted again. Never a folder
+    /// inside the library, holding it, or already another location.
     pub fn locate(&self, id: &str, folder: &Path, confirmed: bool) -> Result<bool, String> {
         if !folder.is_absolute() || !folder.is_dir() {
             return Err("Paste the full path of the folder where it is now.".into());
         }
         let folder = disk::absolute(folder, folder)?;
         disk::no_symlinks(&folder)?;
+        self.beside_library(&folder)?;
         let _edit = EDIT.lock().unwrap_or_else(PoisonError::into_inner);
         let mut locations = self.load()?;
+        if let Some(other) = locations
+            .iter()
+            .find(|l| l.id != id && self.full(l) == folder)
+        {
+            return Err(format!(
+                "That folder is already the location '{}'.",
+                other.label
+            ));
+        }
         let location = locations
             .iter_mut()
             .find(|l| l.id == id)
@@ -423,6 +578,7 @@ impl Store<'_> {
             return Ok(false);
         }
         location.path = self.stored(&folder);
+        location.identity = Identity::of(&folder);
         if !known || location.sample.is_empty() {
             location.sample = sample(&folder);
         }
@@ -528,6 +684,13 @@ fn sample(folder: &Path) -> Vec<(String, u64)> {
     visit(folder, folder, 0, &mut out);
     out.truncate(SAMPLE);
     out
+}
+
+/// A folder found for a location is taken when it isn't in a trash or system
+/// folder (a deleted folder keeps its identity in the Recycle Bin) and holds
+/// the files the location is known by.
+fn takes(folder: &Path, sample: &[(String, u64)]) -> bool {
+    folder.is_dir() && !dpl_volume::in_trash(folder) && matches(folder, sample)
 }
 
 /// The folder still holds at least half of the files a location is known

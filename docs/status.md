@@ -1,6 +1,6 @@
 ---
-updated: 2026-12-08
-active_lane: organize-code-and-data
+updated: 2026-12-10
+active_lane: portable-storage
 dirty: false
 ---
 
@@ -11,32 +11,47 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-08)
+## Now (2026-12-10)
 
-**M8, the library registered once, on branch `feat/m8-library-registered`**
-([`plans/organize-code-and-data.md`](plans/organize-code-and-data.md) §4.4,
-approved through the card 2026-12-08). Asked 2026-12-08: the library must
-never be a question; it grows by linking, nothing about it is hardcoded,
-and extending it needs no new build.
-- **This computer remembers its libraries** (`libraries.json` in its state
-  folder). Any DevPULSE whose folder has no `roots.toml` (the release exe,
-  a dev run, an unzipped copy) opens the last one without asking. If its
-  drive is away, the window names it and reconnects when it is back.
-- **Nothing hardcodes it:** the dev run, the drive MCP and Cursor's MCP
-  config no longer point at the checkout's `content\` and `.userdata\`.
-- **The bring-in re-points locations,** so linked folders keep working
-  after the move.
-- **Proven on scratch copies of the real exe:** a portable copy, an
-  unzipped copy, the drive away and back, and a seam that leaves the list
-  alone. The dry run of the operator's move lists 374 files (175.8 MB).
-- **Waiting on the operator's tap:** the library at the checkout is still
-  the old layout, so the first window after M8 lands shows **Bring in my
-  existing library…**; **Move it** brings it into
-  `D:\projects\devpulselabs\library` and registers it.
-- **The two linked folders** (`video`, `audio`) point at
-  `D:\webwork\themeforest\…`, which isn't on this computer today; they
-  were waiting before M8 and reconnect when the folders come back, or by
-  Locate….
+**ST5c, a location follows its folder, on its PR (branch `st5c-locations-follow`)**
+([`plans/portable-storage.md`](plans/portable-storage.md) §4h, approved
+2026-12-10). Asked 2026-12-08 and 2026-12-10: nothing about a linked folder
+is hardcoded; it follows its folder, and you can point it somewhere new in
+the app.
+- **Each location knows which drive and which folder it is** (the new crate
+  `dpl-volume`): on Windows the drive's serial and the folder's file ID, on
+  Linux the filesystem's UUID and the folder's inode. Nothing is written
+  onto the drive.
+- **An offline location comes back by itself:**
+  - opened by its identity wherever it went on its drive, under any letter
+    or name (Windows);
+  - at the same path on another letter (as before);
+  - or found by a search near where it was, by its files. The search runs
+    only on the watch thread, never before the first paint.
+- **Change folder…** is on every location row, online or offline, in place
+  of the offline-only Locate…. It opens Browse beside the folder.
+- **A folder in the Recycle Bin is never taken back,** though it keeps its
+  identity there.
+- **Proven:**
+  - tests: `dpl-volume` 4, `dpl-roots` 64 (4 new), Composer 1 new;
+  - a scratch real-exe drill, where a folder renamed and moved while the app
+    was closed, and one on a removed `subst` letter, were both found at
+    launch, and one moved into a bin stayed offline;
+  - shots at 1280×800 and 1100×700;
+  - the full `cargo green` on Windows passed: 1,651 tests passed, 0 failed, 6 ignored, with the structure audit, Clippy, the release build and smoke.
+- **Also fixed:** a `--screenshot` run left the app's Postgres running when
+  it exited; it now runs the app's exit path first.
+- **Your two linked folders,** `video` and `audio`, joined in ST5b while
+  their folders were already gone, so nothing knows them. Tap **Change
+  folder…** on each (Composer → LOCATIONS) when you know where they are, or
+  **Remove**.
+
+**M8 landed** (#356): this computer remembers its libraries
+(`libraries.json`); a DevPULSE without a `roots.toml` opens the last one
+without asking; the bring-in re-points locations. **Waiting on your tap:**
+the library at the checkout is still the old layout, so the release exe
+shows **Bring in my existing library…**; **Move it** brings it into
+`D:\projects\devpulselabs\library` (374 files, 175.8 MB) and registers it.
 
 **BE-C landed** (#355): DevPULSE runs its own Postgres 19.0, pinned in the
 tool depot. It starts with the app, comes back if it stops, is shared
@@ -86,8 +101,8 @@ Linux ARM.
   landing (A2: 2026-12-04), with the tool depot staged beside it.
 - There is no published release; the nightly was deleted under R316.
 - No `roots.toml` sits at the project, and the project still holds the
-  legacy `content/` tree. So a first launch should offer to bring in the
-  existing library (M8, owed). Read from `crates/roots/src/lib.rs`; not run.
+  legacy `content/` tree, so the release exe offers to bring in the existing
+  library (shot 2026-12-08).
 - The dev run (R278) has not run since 2026-10-20: that is the last line
   of `target\debug\dev-run.log`.
 
@@ -303,8 +318,8 @@ commit as the audit table.
 1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own card with the exact text.
-2. **Dependabot #354** (20 cargo updates) is open against the
-   one-PR-at-a-time rule.
+2. **Dependabot #357** (21 cargo updates; it replaced #354) is open
+   against the one-PR-at-a-time rule.
 3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
    the edit needs approval.
@@ -319,36 +334,39 @@ commit as the audit table.
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
 | (d) Tests | Draft standard in `449bd60`; results held. |
-| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6 and M7 landed. M8 amended 2026-12-08 (§4.4) and on its branch; then the operator's Move it; M3–M5 later. |
+| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6, M7 and M8 (#356) landed; then the operator's Move it; M3–M5 later. |
 | Moments, R314 | Not written. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | One adapter, bots, Dragonfly; amended 2026-12-08 (§3.9, the app runs its own Postgres 19). BE1, BE2 and BE-C (#355) landed; BE3 next. |
 | [Internal build](plans/internal-build.md), R312, R313 | IB1, then code context. No code. |
 | [AH2: add any AI](plans/chat-ah2-any-ai.md), R305–R307 | Approved 2026-11-19. No code. |
 | [Recording for AI](plans/recording-for-ai.md), R294 | RA1a landed. RA1b onward open. |
 | [Run on any screen](plans/run-on-any-screen.md), R314, R315 | RS1 and RS2 landed; (b) simplifies it. |
-| [Portable storage](plans/portable-storage.md) | ST1–ST3 and ST5 done. |
+| [Portable storage](plans/portable-storage.md) | ST1–ST3 and ST5 done; ST5c (a location follows its folder, §4h) on its PR (branch `st5c-locations-follow`). |
 
 **Owed on the operator's own setup:**
 - a two-screen Run after (b) lands, on Windows and on the GB10;
-- the library move, once M8 lands: open the release exe, tap **Bring in
-  my existing library…**, check the list (374 files, 175.8 MB, into
+- the library move: open the release exe, tap **Bring in my existing
+  library…**, check the list (374 files, 175.8 MB, into
   `D:\projects\devpulselabs\library`), then **Move it**;
+- after ST5c: plug in a USB drive holding a linked folder on another letter
+  and see it come back by itself; give `video` and `audio` **Change
+  folder…** or **Remove**;
 - Codex's four click checks (CW1).
 
 ## Next, in order
 
-1. **M8 lands,** then the operator's **Move it**; then the done-when checks
-   on the real library (the release exe and a dev run open it with no
-   question).
-2. **The forge runners get their Postgres 19** when the operator runs the
+1. **ST5c lands;** then the operator's USB check and `video`/`audio`.
+2. **The operator's Move it;** then M8's done-when checks on the real
+   library (the release exe and a dev run open it with no question).
+3. **The forge runners get their Postgres 19** when the operator runs the
    two bootstraps (`docs/runbook/ci-runners.md`); their early failures
    (16 s and 35 s) also need their logs read.
-3. **D1's live allow,** when the operator is at the app (one minute).
-4. **BE3:** chats on the backend, live through Dragonfly.
-5. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
+4. **D1's live allow,** when the operator is at the app (one minute).
+5. **BE3:** chats on the backend, live through Dragonfly.
+6. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
    **BE5 to BE7**, then **A5**.
-6. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.
-7. **The seeds beside the exe:** `find_upward` still finds the repo's
+7. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.
+8. **The seeds beside the exe:** `find_upward` still finds the repo's
    `seeds/` by walking up from the exe; it needs its own plan.
 
 ## Hazards outside this repo

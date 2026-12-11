@@ -40,6 +40,7 @@ members = [
     "crates/backdrop",
     "crates/engine-capture",
     "crates/roots",
+    "crates/volume",
     "crates/engine-media",
     "crates/engine-steps",
     "crates/engine-ae",
@@ -158,6 +159,14 @@ postgres = { version = "0.19", features = ["with-uuid-1"] }
 # Record ids made by the app (BE2): UUIDv7, which sort by time on any
 # Postgres. Already in the lock through other crates.
 uuid = { version = "1", features = ["v7"] }
+# Drive and folder identity on Windows (ST5c): dpl-volume, the one crate
+# that calls Win32 directly. Already in the lock through other crates.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+] }
 # The agent seam (R1v): localhost HTTP over the fabric — axum is the
 # operator-ratified server; tokio-stream folds broadcast → SSE; tower is
 # dev-only endpoint testing (oneshot, no sockets).
@@ -214,6 +223,7 @@ dpl-backdrop = { path = "crates/backdrop" }
 dpl-svg = { path = "crates/svg" }
 dpl-engine-capture = { path = "crates/engine-capture" }
 dpl-roots = { path = "crates/roots" }
+dpl-volume = { path = "crates/volume" }
 dpl-engine-media = { path = "crates/engine-media" }
 dpl-engine-steps = { path = "crates/engine-steps" }
 dpl-engine-ae = { path = "crates/engine-ae" }

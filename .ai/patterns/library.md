@@ -9,6 +9,10 @@ one application ring, `.userdata/`, with the app's AI data in
 - **The library layer (egui-free):**
   - `crates/roots` (`dpl-roots`): the library, its rings and `Layout`. It is
     pure, with an exact dependency ceiling (architecture §2).
+  - `crates/volume` (`dpl-volume`): drive and folder identity, read-only
+    (ST5c). A location keeps its folder's identity, so it follows a
+    rename or a move on its drive under any letter; the only Win32
+    calls `dpl-roots` reaches (architecture §3).
   - `crates/index` (`dpl-index`), `crates/estate` (`dpl-estate`),
     `crates/ledger` (`dpl-ledger`): egui-free storage engines.
   - `crates/backend` (`dpl-backend`): the one backend adapter

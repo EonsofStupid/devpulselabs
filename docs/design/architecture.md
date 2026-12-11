@@ -14,7 +14,8 @@ authored data      tokens/*.json · dptools-deps/sources.*.toml
    ↓ build.rs / xtask (generated consts, staged depots — never hand-edited)
 DOCUMENT crates    dpl-doc · dpl-comp · dpl-workflows · dpl-grant (pure serde data;
                    schema_v + newer-refusal + crash-safe tmp/bak writes)
-ENGINE crates      dpl-proc · dpl-roots · dpl-engine-{capture,media,steps,ae,browser} ·
+ENGINE crates      dpl-proc · dpl-roots · dpl-volume ·
+                   dpl-engine-{capture,media,steps,ae,browser} ·
                    dpl-index · dpl-estate · dpl-backend · dpl-landing · dpl-tools-deps ·
                    dpl-lottie · dpl-guide · dpl-intent · dpl-ledger · dpl-svg
                    (IO + subprocess leaves per ADR-009; egui-free; dpl-proc,
@@ -96,7 +97,8 @@ brainstorm board document and emits its typed ops; the host owns all IO.
 | dpl-workflows | serde, serde_json, dpl-comp, dpl-doc | workflows are documents, not code paths (D3); wire contract `schemas/*.v1.schema.json`, pinned by test (dev-dep jsonschema — dev-deps sit outside this ceiling; see workflow-doctrine.md) |
 | dpl-doc | serde, serde_json, dpl-coldlight | slide truth + the ONE styling edge (below) |
 | dpl-tools-deps | serde, serde_json, sha2 | the depot resolver trusts nothing else |
-| dpl-roots | serde, serde_json, toml | portable library configuration, identity and layout; no capture, egui, volume FFI or process dependencies |
+| dpl-roots | serde, serde_json, toml, dpl-volume | portable library configuration, identity and layout; no capture, egui or process dependencies. Drive and folder identity comes only through dpl-volume (ST5c) |
+| dpl-volume | windows-sys (Windows only) | drive and folder identity, read-only (ST5c, `portable-storage.md` §4h): the one crate that asks Windows for a folder's file ID and opens a folder by it. Nothing is written; Linux reads `/dev/disk/by-uuid` and `/proc/self/mountinfo` with std alone |
 | dpl-chat-projects | serde, serde_json | project identities, archives and owned candidate profile links/leases; no egui, provider process, credential inspection or ambient workspace discovery |
 | dpl-ai-core | serde, serde_json | the provider vocabulary stays pure data: no IO, egui, engine, process or chat dependency; chat depends on it, never the reverse. `serde_json` parses the AI catalog it embeds (AH1a): the vendored ACP registry and DevPULSE's own entries, compiled in, never read from disk or the network |
 | dpl-landing | serde, serde_json | the landing policy is shared pure data |
@@ -123,10 +125,21 @@ the audit, same commit, with the reason.
 - **dpl-video / dpl-vector / dpl-backdrop are egui-linked**: they are
   SUPPORT crates (players, paint math), deliberately above the engine
   line.
-- **dpl-lottie-render lint override**: the ONE FFI leaf carries a
+- **dpl-lottie-render lint override**: the C++ FFI leaf carries a
   per-crate `[lints.rust] unsafe_code = "allow"` (the C API demands
-  `unsafe`; every other crate inherits the workspace deny) — allowlisted
-  in the audit's hygiene check.
+  `unsafe`; every other crate but dpl-volume inherits the workspace
+  deny) — allowlisted in the audit's hygiene check. The app spawns it,
+  never links it.
+- **dpl-volume lint override and `-sys` link** (ST5c, ruled 2026-12-10,
+  `portable-storage.md` §4h): a linked folder follows its folder by the
+  drive's serial and the folder's file ID, and reading or opening by
+  those on Windows takes Win32 calls (`windows-sys`). The crate carries
+  its own `unsafe_code = "allow"` with
+  `clippy::undocumented_unsafe_blocks` denied, so every block states why
+  it is sound. Unlike dpl-lottie-render it is linked, not spawned; its
+  calls only read (volume enumeration, `FILE_ID_INFO`, `OpenFileById`,
+  `GetFinalPathNameByHandleW`, `GetVolumePathNamesForVolumeNameW`).
+  Allowlisted in the audit's FFI and hygiene checks.
 - **The devtools owed list** (until A5 moves each into `crates/devtools/`;
   the audit's `OWED` in `crates/xtask/src/devtools.rs`): `egui-pilot-ai-runtime`,
   `-transport`, `-runner` and `-cli`, `dpl-chat-testkit`,

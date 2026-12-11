@@ -463,9 +463,9 @@ enum Act {
     BrowseAt(PathBuf),
     /// Forget a location (ST5): the record and its index rows, never a file.
     RemoveLocation(String),
-    /// Open Browse to point an offline location at where it is now (ST5):
-    /// its id and name.
-    LocateLocation(String, String),
+    /// Open Browse to point a location at another folder, online or offline
+    /// (Change folder…, ST5c): its id, its name, and where Browse opens.
+    LocateLocation(String, String, Option<PathBuf>),
     /// File the finished render into (show, episode) — the tag seam.
     Keep(String, String),
     /// The mock's ⑦ switch columns — each toggles real document state and
@@ -3333,10 +3333,13 @@ impl Composer {
                 };
                 self.locations = None;
             }
-            Some(Act::LocateLocation(id, label)) => {
-                let start = std::env::var_os("USERPROFILE")
-                    .or_else(|| std::env::var_os("HOME"))
-                    .map(PathBuf::from)
+            Some(Act::LocateLocation(id, label, start)) => {
+                let start = start
+                    .or_else(|| {
+                        std::env::var_os("USERPROFILE")
+                            .or_else(|| std::env::var_os("HOME"))
+                            .map(PathBuf::from)
+                    })
                     .unwrap_or_default();
                 self.open_browser(start);
                 if let Some(browser) = self.browsers.last() {
@@ -3876,7 +3879,9 @@ impl Composer {
                         if online {
                             "Open this location in its own window — its files stay where they are"
                         } else {
-                            "This location's drive isn't connected — plug it in and it comes back by itself, on any drive letter"
+                            "This location's folder isn't here. Plug its drive in and it comes back by \
+                             itself, on any drive letter, even if the folder moved on that drive — or \
+                             tap Change folder… to point it at where it is now"
                         },
                     );
                     ui.pilot_track(
@@ -3892,22 +3897,26 @@ impl Composer {
                         *act = Some(Act::BrowseAt(at.clone()));
                     }
                     ui.horizontal(|ui| {
-                        if !online {
-                            let locate = cl::tip(
-                                ui.small_button("Locate…"),
-                                "Point this location at where its folder is now",
-                            );
-                            ui.pilot_track(
-                                &locate,
-                                NodeMetadata::new(
-                                    PilotId::new("composer.project.locate").child(&PilotKey::new(id)),
-                                    Role::Button,
-                                    "Locate…",
-                                ),
-                            );
-                            if locate.clicked() {
-                                *act = Some(Act::LocateLocation(id.to_owned(), label.to_owned()));
-                            }
+                        let change = cl::tip(
+                            ui.small_button("Change folder…"),
+                            "Point this location at another folder — where it moved, or a new \
+                             drive. Its slides keep working; nothing in either folder is changed.",
+                        );
+                        ui.pilot_track(
+                            &change,
+                            NodeMetadata::new(
+                                PilotId::new("composer.project.change-folder")
+                                    .child(&PilotKey::new(id)),
+                                Role::Button,
+                                "Change folder…",
+                            ),
+                        );
+                        if change.clicked() {
+                            *act = Some(Act::LocateLocation(
+                                id.to_owned(),
+                                label.to_owned(),
+                                change_folder_start(p),
+                            ));
                         }
                         let remove = cl::tip(
                             ui.small_button("Remove"),
@@ -6661,6 +6670,20 @@ fn take_indexed() -> Vec<String> {
     )
 }
 
+/// Where Browse opens for Change folder… (ST5c): beside the folder while it
+/// is here, else the nearest folder of where it was that still exists, else
+/// nowhere in particular (the caller's home folder).
+fn change_folder_start(placed: &dpl_roots::Placed) -> Option<PathBuf> {
+    match &placed.at {
+        Some(at) => at.parent().map(Path::to_path_buf),
+        None => placed
+            .last
+            .ancestors()
+            .find(|dir| dir.is_dir())
+            .map(Path::to_path_buf),
+    }
+}
+
 /// What the last look changed, in plain words: the first location that went
 /// offline, came back, or turned up somewhere new (ST5a′).
 fn location_news(was: &[dpl_roots::Placed], now: &[dpl_roots::Placed]) -> Option<String> {
@@ -8317,6 +8340,59 @@ mod tests {
         let _ = std::fs::remove_dir_all(&edir);
     }
 
+    /// ST5c: Change folder… opens Browse beside an online folder, at the
+    /// nearest folder still there for an offline one, and at home when
+    /// nothing of where it was is left.
+    #[test]
+    fn change_folder_opens_browse_near_the_folder() {
+        let base = std::env::temp_dir().join(format!(
+            "dpl-composer-change-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let here = base.join("drive/packs/videos");
+        std::fs::create_dir_all(&here).unwrap();
+        let placed = |at: Option<PathBuf>, last: PathBuf| dpl_roots::Placed {
+            location: dpl_roots::Location {
+                id: "loc".into(),
+                label: "videos".into(),
+                path: last.clone(),
+                identity: None,
+                sample: Vec::new(),
+                waiting: false,
+            },
+            at,
+            last,
+        };
+        assert_eq!(
+            change_folder_start(&placed(Some(here.clone()), here.clone())),
+            Some(base.join("drive/packs"))
+        );
+        assert_eq!(
+            change_folder_start(&placed(None, base.join("drive/archive/2026/videos"))),
+            Some(base.join("drive"))
+        );
+        // A drive that isn't here leaves nothing to open on Windows; on Unix
+        // the nearest folder still there is the mount's parent, or `/`.
+        #[cfg(windows)]
+        {
+            let gone = PathBuf::from(r"\\?\Volume{00000000-0000-0000-0000-000000000000}\videos");
+            assert_eq!(change_folder_start(&placed(None, gone)), None);
+        }
+        #[cfg(unix)]
+        {
+            let gone = PathBuf::from("/nonexistent-dpl-drive/videos");
+            assert_eq!(
+                change_folder_start(&placed(None, gone)),
+                Some(PathBuf::from("/"))
+            );
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// ST5a′: the status line names what the watch saw, in plain words.
     #[test]
     fn location_news_names_what_changed() {
@@ -8325,10 +8401,12 @@ mod tests {
                 id: id.into(),
                 label: format!("{id} drive"),
                 path: PathBuf::from("videos"),
+                identity: None,
                 sample: Vec::new(),
                 waiting: false,
             },
             at: at.map(PathBuf::from),
+            last: PathBuf::from(at.unwrap_or("S:/videos")),
         };
         let online = [
             placed("a", Some("S:/videos")),

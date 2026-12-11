@@ -107,56 +107,19 @@ fn child_dirs(base: &Path) -> Vec<PathBuf> {
 
 /// The mount points under `BASES` in a kernel mount table
 /// (`/proc/self/mounts`): the second field of each line, with the kernel's
-/// `\040`-style escapes for spaces, tabs and backslashes decoded.
+/// `\040`-style escapes decoded (`dpl_volume::mount_path`).
 #[cfg(any(not(windows), test))]
 pub(crate) fn mounts_in(table: &str) -> Vec<PathBuf> {
     table
         .lines()
         .filter_map(|line| line.split_whitespace().nth(1))
-        .map(unescape)
+        .map(dpl_volume::mount_path)
         .filter(|mount| {
             BASES
                 .iter()
                 .any(|(base, _)| mount.starts_with(base) && mount != Path::new(base))
         })
         .collect()
-}
-
-#[cfg(any(not(windows), test))]
-fn unescape(field: &str) -> PathBuf {
-    let bytes = field.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let octal = bytes
-            .get(i + 1..i + 4)
-            .filter(|digits| bytes[i] == b'\\' && digits.iter().all(|d| (b'0'..=b'7').contains(d)))
-            .and_then(|digits| {
-                let value = digits
-                    .iter()
-                    .fold(0u32, |value, digit| value * 8 + u32::from(digit - b'0'));
-                u8::try_from(value).ok()
-            });
-        match octal {
-            Some(byte) => {
-                out.push(byte);
-                i += 4;
-            }
-            None => {
-                out.push(bytes[i]);
-                i += 1;
-            }
-        }
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStringExt;
-        std::ffi::OsString::from_vec(out).into()
-    }
-    #[cfg(not(unix))]
-    {
-        String::from_utf8_lossy(&out).into_owned().into()
-    }
 }
 
 /// The deepest of `mounts` that holds `path`.
