@@ -80,7 +80,10 @@ function Test-Provisioned {
     if (-not (Select-String -Quiet -SimpleMatch 'DPL_FORGE_GIT: http' "$RunnerHome\config.yml")) { Stop-Verify 'the runner gives jobs no DPL_FORGE_GIT' }
     $pg = Get-Service $PgService -ErrorAction SilentlyContinue
     if (-not $pg -or $pg.Status -ne 'Running') { Stop-Verify "the service $PgService is not running" }
-    if (-not (Select-String -Quiet -SimpleMatch 'DPL_TEST_BACKEND: postgres://dpl_ci:' "$RunnerHome\config.yml")) { Stop-Verify 'the runner gives jobs no DPL_TEST_BACKEND' }
+    # The configuration quotes each path and address (step 5).
+    if (-not (Select-String -Quiet -SimpleMatch "DPL_TEST_BACKEND: 'postgres://dpl_ci:" "$RunnerHome\config.yml")) { Stop-Verify 'the runner gives jobs no DPL_TEST_BACKEND' }
+    if (-not (Select-String -Quiet -SimpleMatch "DPL_TEST_POSTGRES_BIN: '$PgRoot\bin'" "$RunnerHome\config.yml")) { Stop-Verify 'the runner gives jobs no DPL_TEST_POSTGRES_BIN' }
+    if (-not (Test-Path "$PgRoot\bin\pg_ctl.exe")) { Stop-Verify 'the Postgres binaries are missing' }
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     if (-not $task) { Stop-Verify "the scheduled task $TaskName is missing" }
     if ($task.Principal.UserId -notmatch '(^|\\)ci$') { Stop-Verify "$TaskName does not run as ci" }
@@ -110,10 +113,15 @@ if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notm
 # 0b. PowerShell may run the runner's generated step scripts. Windows 11's
 #     default, Restricted, refuses every one of them (the estate's lesson,
 #     relearned 2026-12-03). RemoteSigned allows local scripts.
-# Run under -ExecutionPolicy Bypass, this reports that the session's own
-# policy outranks it. The machine's policy is set all the same, and the verify
-# step checks it.
-Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force -ErrorAction SilentlyContinue
+# Run under -ExecutionPolicy Bypass, this throws that the session's own policy
+# outranks it: a terminating error, which -ErrorAction cannot quiet (it
+# stopped the re-run of 2026-12-10). The machine's policy is set all the
+# same, and the verify step checks it.
+try {
+    Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force -ErrorAction Stop
+} catch [System.Security.SecurityException] {
+    Write-Output 'execution policy: the machine is RemoteSigned; this session runs under Bypass'
+}
 
 # 0c. The clock keeps itself right. Incus gives a Windows VM a hardware clock
 #     in the host's local time, so the VM's time zone matches the host's
