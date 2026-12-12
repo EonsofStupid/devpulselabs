@@ -335,7 +335,7 @@ commit as the audit table.
 1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own card with the exact text.
-2. **Dependabot #357** (21 cargo updates; it replaced #354) is open
+2. **Dependabot #359** (23 cargo updates; it replaced #357) is open
    against the one-PR-at-a-time rule.
 3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
