@@ -291,3 +291,43 @@ with its own plan, so product work comes first:
   `.github/workflows` (run 1). Its Linux job was stopped on the shared
   runner. That is why the hook forwards only commits that carry the forge
   workflow.
+- **2026-12-10/12: green again after four days red.**
+  - **Red from run 24 (BE1, 2026-12-06) through run 36.** Every run stopped
+    in `cargo green`'s `backend` phase: Linux had no `DPL_TEST_BACKEND` and
+    Windows no `DPL_TEST_POSTGRES_BIN`, because the runners never got
+    Postgres 19 (the bootstraps were owed).
+  - **Reading the logs.** Forgejo 17.0.2 has no job-log API, and its web
+    route needs a session, so the logs were read on the server (the runbook,
+    "Reading a job's log").
+  - **The bootstraps were re-run on 2026-12-10,** at the operator's word,
+    and three bugs in them were fixed:
+    - **Linux:** the Postgres password came from
+      `tr </dev/urandom | head -c 48`. Under `pipefail`, `tr`'s SIGPIPE
+      stopped the script without a word; it now reads 24 bytes with `od`.
+    - **Windows:** `Set-ExecutionPolicy` under `-ExecutionPolicy Bypass`
+      throws a terminating error, which `-ErrorAction` cannot quiet; it is
+      now caught by type.
+    - **Windows:** its verify looked for an unquoted `DPL_TEST_BACKEND`, but
+      step 5 writes it quoted, so it could never pass. It now matches what
+      is written, and also checks `DPL_TEST_POSTGRES_BIN` and the binaries.
+
+    Both runners now pass their own verify: Postgres 19.0 from the
+    Postgres apt repository in `dpl-ci-linux`, and the pinned zip as the
+    service `dpl-ci-postgres` in `dpl-ci-windows`.
+  - **Run 37:** Windows was green in 17m14s, its first full pass since
+    run 23. Linux failed an ST5c test that assumed every machine gives a
+    folder an identity. `dpl-ci-linux` is a container on ZFS with no
+    `/dev/disk/by-uuid`, so `dpl-volume` rightly gives none; the test now
+    names its identity in the record.
+  - **Run 38 was green on both lanes:** Linux in 3m54s, Windows in 13m10s.
+  - **Where the time goes,** from run 23, the last green run before BE1:
+    - Linux took 2m23s warm, with the tests about 73s and the release build
+      49s.
+    - Windows took 12 minutes warm, and its release build was 9m12s of
+      them. Only the app crate recompiles there, and this laptop builds it
+      in 1m46s.
+    - The VM sees 48 cores. Defender's real-time scan is on, with folder
+      exclusions only.
+    - The next step for speed is its own amendment: time that release step
+      with and without process exclusions for `cargo`, `rustc` and
+      `rust-lld`.

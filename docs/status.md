@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-10
+updated: 2026-12-12
 active_lane: portable-storage
 dirty: false
 ---
@@ -56,6 +56,22 @@ without asking; the bring-in re-points locations. **Waiting on your tap:**
 the library at the checkout is still the old layout, so the release exe
 shows **Bring in my existing library…**; **Move it** brings it into
 `D:\projects\devpulselabs\library` (374 files, 175.8 MB) and registers it.
+
+**The forge is green again** (run 38: Linux 3m54s, Windows 13m10s), on
+branch `fix/forge-runner-postgres`. It had been red since BE1 (run 24,
+2026-12-06), because its runners had no Postgres 19.
+- **Postgres 19 is on both runners:** the bootstraps were re-run on
+  platinum on 2026-12-10, at your word.
+- **Three bootstrap bugs were fixed:** a silent SIGPIPE exit on Linux, an
+  uncaught execution-policy error on Windows, and a Windows verify that
+  could never pass.
+- **One ST5c test assumed an identity** that a ZFS container doesn't have;
+  it now names its own.
+- **Details** are in [`plans/forge-ci.md`](plans/forge-ci.md) §8.
+
+**D: filled to 0 bytes on 2026-12-10.** With your yes, `cargo clean
+--profile dev` freed THE checkout's `target\debug` (219.6 GiB of build
+cache), and D: had 726 GB free after.
 
 **BE-C landed** (#355): DevPULSE runs its own Postgres 19.0, pinned in the
 tool depot. It starts with the app, comes back if it stops, is shared
@@ -312,9 +328,6 @@ commit as the audit table.
   default permission mode.
 - **Forgejo:** delete the tokens `devpulselabs-push` and
   `devpulselabs-setup-2026-12-03`, and cancel run 1.
-- **Postgres 19 on the forge runners** (BE1, BE-C): re-run both runner
-  bootstraps on platinum, as `docs/runbook/ci-runners.md` says. Until then
-  the forge lanes fail the backend tests. Auto mode refused my run of them.
 - **The old `devpulselabs-pg` Docker container** is no longer used;
   remove it when you like.
 
@@ -322,7 +335,7 @@ commit as the audit table.
 1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own card with the exact text.
-2. **Dependabot #357** (21 cargo updates; it replaced #354) is open
+2. **Dependabot #359** (23 cargo updates; it replaced #357) is open
    against the one-PR-at-a-time rule.
 3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
@@ -363,15 +376,13 @@ commit as the audit table.
    then the operator's USB check and `video`/`audio`.
 2. **The operator's Move it;** then M8's done-when checks on the real
    library (the release exe and a dev run open it with no question).
-3. **The forge runners get their Postgres 19** when the operator runs the
-   two bootstraps (`docs/runbook/ci-runners.md`); auto mode refused my run
-   again on 2026-12-10. Read from the forge's stored logs: every run since
-   BE1 (run 24) stops in the gate's `backend` phase, Linux for want of
-   `DPL_TEST_BACKEND` and Windows of `DPL_TEST_POSTGRES_BIN`. Then a
-   `forge-ci.md` amendment for speed: in run 23, the last green one, the
-   Windows lane's release build took 9m12s of its 12 minutes (Linux 49s, this
-   laptop 1m46s, the same one crate). Defender's real-time scan, with no
-   process exclusions, is the suspect to test.
+3. **The forge's speed,** a `forge-ci.md` amendment for approval. In
+   run 23 the Windows lane's release build took 9m12s of its 12 warm
+   minutes (Linux 49s, this laptop 1m46s, for the same one crate). The
+   suspect to test is Defender's real-time scan, which has no process
+   exclusions. The amendment also covers the keep-up timer and
+   `forge-status` crashing on a commit the forge never ran (`null`
+   statuses).
 4. **D1's live allow,** when the operator is at the app (one minute).
 5. **BE3:** chats on the backend, live through Dragonfly.
 6. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,

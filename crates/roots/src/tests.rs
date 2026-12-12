@@ -1107,7 +1107,9 @@ fn same_folder(a: &Path, b: &Path) -> bool {
 
 /// ST5c: a location found by its identity comes back where its folder went,
 /// and a folder in the Recycle Bin is never taken, though it keeps its
-/// identity there.
+/// identity there. The record names an identity whatever this machine keeps
+/// (a container on ZFS keeps none: the forge's Linux runner), and the finder
+/// stands in for the OS.
 #[test]
 fn a_location_comes_back_by_its_identity_but_never_from_the_bin() {
     let _turn = GLOBAL
@@ -1116,21 +1118,28 @@ fn a_location_comes_back_by_its_identity_but_never_from_the_bin() {
     *global().write().unwrap() = None;
     let base = scratch();
     let layout = imported(&program(&base, "program"));
+    let videos = program(&base, "drive/videos");
+    fs::write(videos.join("intro.mp4"), vec![1u8; 300]).unwrap();
+    let record = serde_json::json!({
+        "v": 1,
+        "locations": [{
+            "id": "loc-known",
+            "label": "videos",
+            "path": videos,
+            "identity": { "volume": "test-volume", "file": "test-folder" },
+            "sample": [["intro.mp4", 300]]
+        }]
+    });
+    fs::write(
+        layout.userdata.join("locations.json"),
+        serde_json::to_string_pretty(&record).unwrap(),
+    )
+    .unwrap();
     let store = locations::Store {
         library: &layout.library,
         userdata: &layout.userdata,
     };
-    let videos = program(&base, "drive/videos");
-    fs::write(videos.join("intro.mp4"), vec![1u8; 300]).unwrap();
-    let location = store.add(&videos, "").unwrap();
-    assert_eq!(
-        location
-            .identity
-            .as_ref()
-            .map(locations::Identity::folder_id),
-        dpl_volume::identify(&videos),
-        "the identity is taken when it is added"
-    );
+    assert!(store.load().unwrap()[0].identity.is_some());
 
     let bin = program(&base, "drive/$Recycle.Bin/S-1/$R0ABC");
     fs::rename(&videos, &bin).unwrap();
@@ -1148,23 +1157,46 @@ fn a_location_comes_back_by_its_identity_but_never_from_the_bin() {
         Ok(1)
     );
     assert_eq!(store.list().unwrap()[0].at, Some(moved.clone()));
+}
 
-    // Windows opens it by its identity for real, wherever it went.
-    #[cfg(windows)]
-    {
-        let again = program(&base, "drive/elsewhere/deeper");
-        let again = again.join("videos-again");
-        fs::rename(&moved, &again).unwrap();
-        assert_eq!(
-            store.refresh_with(
-                |_| Vec::new(),
-                |identity| { dpl_volume::find(&identity.folder_id()) }
-            ),
-            Ok(1)
-        );
-        let at = store.list().unwrap()[0].at.clone().unwrap();
-        assert!(same_folder(&at, &again));
-    }
+/// ST5c, Windows: an NTFS folder's real identity is taken when it is added,
+/// and the folder is opened by it wherever it went on its drive.
+#[cfg(windows)]
+#[test]
+fn windows_opens_a_moved_location_by_its_real_identity() {
+    let _turn = GLOBAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *global().write().unwrap() = None;
+    let base = scratch();
+    let layout = imported(&program(&base, "program"));
+    let store = locations::Store {
+        library: &layout.library,
+        userdata: &layout.userdata,
+    };
+    let videos = program(&base, "drive/videos");
+    fs::write(videos.join("intro.mp4"), vec![1u8; 300]).unwrap();
+    let location = store.add(&videos, "").unwrap();
+    assert!(location.identity.is_some(), "an NTFS folder has one");
+    assert_eq!(
+        location
+            .identity
+            .as_ref()
+            .map(locations::Identity::folder_id),
+        dpl_volume::identify(&videos)
+    );
+    let again = program(&base, "drive/elsewhere/deeper");
+    let again = again.join("videos-again");
+    fs::rename(&videos, &again).unwrap();
+    assert_eq!(
+        store.refresh_with(
+            |_| Vec::new(),
+            |identity| dpl_volume::find(&identity.folder_id())
+        ),
+        Ok(1)
+    );
+    let at = store.list().unwrap()[0].at.clone().unwrap();
+    assert!(same_folder(&at, &again));
 }
 
 /// ST5c: a location renamed and moved on its drive while away is found by

@@ -12,7 +12,7 @@
 # in host mode, with the label `dpl-linux`. The build cache lives outside
 # every checkout, in /ci/cargo, so a run rebuilds only what changed.
 #
-# Postgres 18 runs in the container for the backend tests
+# Postgres 19 runs in the container for the backend tests
 # (docs/plans/backend-postgres.md §3.8), on loopback only. Jobs reach it as
 # DPL_TEST_BACKEND, as the role dpl_ci, which may create the scratch
 # databases the tests make. Its password is made once and kept in
@@ -105,7 +105,10 @@ fi
 systemctl enable --now postgresql
 for _ in $(seq 1 30); do pg_isready -q -h 127.0.0.1 -p 5432 && break; sleep 1; done
 if [ ! -s "$PG_SECRET" ]; then
-  (umask 077 && tr -dc 'a-f0-9' </dev/urandom | head -c 48 > "$PG_SECRET")
+  # 24 random bytes as 48 hex digits. `od` reads exactly what it needs: the
+  # old `tr </dev/urandom | head` died of SIGPIPE under pipefail and stopped
+  # the script without a word (2026-12-10).
+  (umask 077 && od -An -tx1 -N24 /dev/urandom | tr -d ' \n' > "$PG_SECRET")
 fi
 chmod 600 "$PG_SECRET"
 PG_PASSWORD=$(cat "$PG_SECRET")
