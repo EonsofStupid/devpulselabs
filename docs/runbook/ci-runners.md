@@ -119,6 +119,15 @@ platinum and is installed only with the operator's approval:
 - **To stop an instance on purpose,** hold it first:
   `sudo touch /etc/dpl-ci/hold/<instance>`.
 
+**Reading a job's log.** Forgejo 17 has no API for job logs, and its web
+route needs a signed-in session. On platinum, a job's log is at
+`/data/gitea/actions_log/hades/devpulselabs/<xx>/<task id>.log.zst` inside
+the Forgejo container, where `<xx>` is the task id modulo 256 in two
+lowercase hex digits. The task ids come from the API, `GET
+/api/v1/repos/hades/devpulselabs/actions/tasks`, which the token in the
+credential store may read:
+`incus exec forge-ci -- docker exec forge-forgejo-1 cat <path> < /dev/null | zstd -dc`.
+
 **The cache** is `/ci/cargo/devpulselabs`, outside every checkout:
 - the workflow wipes it, so that run builds cold, past 50 GB or under 15 GB
   free;
