@@ -61,6 +61,19 @@ recorded.
 - **Hermetic scratch:** every test uses a private scratch folder, removed
   on exit, and never the operator's library.
 
+## Proving behaviour
+
+- Exercise the public entry point the caller uses. Assert an outcome the caller can
+  observe, such as a saved draft reopening with its original text. For a regression,
+  show the check failing on the defect and passing on the fix when reproducible.
+- Start each UI drill with its own scratch library and provider state. Run it
+  independently. If it fails, name the first failed step and expected outcome,
+  and keep the trace so the next run can reproduce it.
+- Prove Postgres persistence against a real server with a scratch database per
+  test. For subscription resume, use a real provider session, reopen the project,
+  and verify that the next turn continues that session. Authored fixtures cover
+  UI behaviour with controlled provider responses.
+
 ## Tests of the gate
 
 - **Audit tables** are tested inline against synthetic input
@@ -80,7 +93,8 @@ existing debt stays in the ledger below until each item closes.
 | The scripts lane does not exist yet: structural checks run inside the compiled `structure` phase, and the pre-push hook runs fmt and clippy | unscheduled (its home is named when the lane is planned) |
 | 83 scenarios sit flat in one folder; the authoring doc specifies `<domain>/<behavior>.toml` | unscheduled |
 | Scenario names mix domains (`chat-`) with pass ids (`st2-`, `rs-`) | unscheduled |
-| `cargo green` runs no UI scenario; only 5 are pinned by tests | (d) |
+| Running EguiPilotAI scenarios in the gate | planned in (d). Run the real-executable drills separately today. |
+| Automated mutation testing | proposed nightly forge job in [the forge plan](../../docs/plans/forge-ci.md). |
 | Fixtures are split across three places (`tests/fixtures`, `crates/*/tests/fixtures`, `interop/fixtures`) | unscheduled |
 | The 7 crate-level `tests/` folders are not yet audited against the exe-drill or corpus rule | unscheduled |
 | `ORPHAN_ALLOWED` still names two crates that are now workspace members | unscheduled |

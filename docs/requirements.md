@@ -2702,3 +2702,29 @@ Note: this answers the first open decision of
 come next, M2 to M5. Variants already live where R285 and R287 put them: a
 slide's own `variant` (`dpl.slide/3`) and a lesson's choice for one use
 (`dpl.lesson/1`). The library holds only the component.
+
+### R318 · 2026-12-13 · Reusable visual assets and teaching workflows
+
+> Not hardcoded at source, properly able to connect to folders, libraries once running, properly able to have after effects properly utilized and extended and made available to the AI with our workbench/video editor.
+
+> Getting them transparent background, optimized webp, avif, as examples of all taxonomy that needs to be properly supported.
+
+> We want to have this engine and UI built so we can then save and add new video providers whether custom, or higgsfield, runway, and any of the others out there there should be a common pattern and our MCP should just need to have variants to support the differences that they all do that are just via their sytax.
+
+> We then want to be able to have it so we have pipelines/workflows via UI that will ensure the files, folders, naming all stay consistent and aligned with our patterns and naming schemes.
+
+> see no it should just be an asset that we can animate, either with our editor or devpulselabs should be able to sidecar/have awareness for aftereffects, photoshop, premier, and also allow it so our MCP gives AI the optimized path and tools that allow us to truly develop advance visuals whether interactive components that create a dynamic visual modal that we can interact and have tooltips and drill down or just a click to then advance
+
+### R319 · 2026-12-13 · One room and a native session for each participant
+
+> we want this so i can truly start teaching different technologies and have the tools to make that engaging and there is no reason by now I should not be moving towards a truely working chat where we can have claude clyffy and chatgpt/codex all chat in the same space/session together and still have their own respected session files for their subscription provider.
+
+> We are suppose to have a true unified seam that then has variants to support the various providers.
+
+### R320 · 2026-12-13 · Project AI records, templates and code organization
+
+> If this is not made clear it needs to be properly understood that we are in pre-release and under .ai we are suppose to have our chats properly saved with the project and gti ignored.
+
+> Agents.MD and any expected named file whether architecture.md, system.md readme.md these are suppose to be concise and warplink that are properly grouped and organized under .ai and allows us to then properly organize ADRs, dev plan implementations, under .ai we also want the examples of the multiple choice so we can start expanding off that and then copying and authoring them properly as templates tand have the minimal requirements and naming and patterns to help set us/them users for true success while still maximizing AI and its capabilities and not being overly rigid/restrictive by focusing more on just ensuring that best practices, and the ideal minimal input/parameters are providing the foundation that set you up for success with 10x engineer foresight.
+
+> Clear adatpers/ports patterns and naming that ensure you are not reward hacking but also ensuring the code itself is hypermodular colocated and plugnplay structure grouped by taxonomy and boring predictable folder patterns.

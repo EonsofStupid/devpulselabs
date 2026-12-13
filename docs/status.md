@@ -1,6 +1,6 @@
 ---
-updated: 2026-12-12
-active_lane: portable-storage
+updated: 2026-12-13
+active_lane: chat
 dirty: false
 ---
 
@@ -11,7 +11,13 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-10)
+## Now (2026-12-13)
+
+**Chat reconciliation.** All 206 working-tree entries in the retired checkout were compared with `709deff1` and its history. Of these, 145 match the same path on main, 22 match another path, 28 match earlier revisions, and 10 are absent on both sides. `CLAUDE.md` consists entirely of the two recorded conflict stages. All 18 chat-related entries match current files byte for byte. #332 already integrated the useful draft changes. The retired checkout remains available for inspection.
+
+**Native chat drills at `b635da11`.** In separate scratch libraries, General tabs and composer, Brainstorm, Content, provider catalog, and provider rows passed on the first run. Assist and Imagine each lost the test connection before reaching its feature checks on two runs, then passed all 10 and 14 steps on the third. The cause of those disconnects is open. The Grok device-authorization drill failed on all three runs at `chat.primary/chat.provider.authorization-code/grok`. Its fixture selected Grok in the runtime while the window showed General. These runs used authored responses. A live subscription turn and restart/resume still need qualification.
+
+**T1.** The approved [gate pattern](../.ai/patterns/gate.md) now describes how to prove an observable outcome, preserve a failed drill, test real Postgres persistence, and qualify native subscription resume. The original draft is available at `449bd60`. R318–R320 record the visual asset, shared-room and project organization requirements.
 
 **ST5c landed (#358): a location follows its folder**
 ([`plans/portable-storage.md`](plans/portable-storage.md) §4h, approved
@@ -41,8 +47,7 @@ the app.
   - the full `cargo green` on Windows passed: 1,651 tests passed, 0 failed, 6 ignored, with the structure audit, Clippy, the release build and smoke.
 - **`main`'s hosted run after #358:** Windows green; both Linux lanes failed
   one test, which fed Windows `\` paths that Linux reads as one folder name.
-  Every other ST5c test passed on both. Its fix is on
-  `fix/st5c-linux-trash-test`.
+  Every other ST5c test passed on both. #360 fixed the path fixture.
 - **Also fixed:** a `--screenshot` run left the app's Postgres running when
   it exited; it now runs the app's exit path first.
 - **Your two linked folders,** `video` and `audio`, joined in ST5b while
@@ -57,11 +62,9 @@ the library at the checkout is still the old layout, so the release exe
 shows **Bring in my existing library…**; **Move it** brings it into
 `D:\projects\devpulselabs\library` (374 files, 175.8 MB) and registers it.
 
-**Everything open is absorbed** (asked 2026-12-12, before the test build):
-- **Dependencies:** 18 of Dependabot #359's 23 updates, on branch
-  `deps/cargo-all-2026-12`. These include `process-wrap` 11, `windows-sys`
+**Dependencies and portable build.** #362 integrated 18 of Dependabot #359's 23 updates. These include `process-wrap` 11, `windows-sys`
   0.101, `jsonschema` 0.61, `agent-client-protocol` 5.7 and `toml` 1.2.
-  This PR replaces #359.
+  #363 subsequently updated `serde` and `process-wrap`. Its local and three hosted gates passed. The merged `main` run passed on all three platforms.
 - **egui stays at 0.36.** #359 moved `egui` to 0.38 but `eframe` and
   `egui-wgpu` only to 0.37, so it failed on all three lanes. The whole
   family at 0.38 is a migration in its own right:
@@ -73,8 +76,7 @@ shows **Bring in my existing library…**; **Move it** brings it into
   Dependabot now holds the egui family's minors for that milestone.
 - **The forge's merged branches are deleted.** All nine were the exact
   heads of merged PRs (#350–#361), and the forge's `main` is now GitHub's.
-- **Kept:** the local `feat/t1-test-pattern`, the draft test standard
-  awaiting your approval ((d)).
+- The portable copy at `C:\DevPULSE Test` was verified at #362. Its two executables matched the checkout release, all six depot tools verified, and the native bring-in page opened against scratch state.
 
 **The forge is green again** (run 38: Linux 3m54s, Windows 13m10s), merged
 as #361. It had been red since BE1 (run 24,
@@ -204,10 +206,7 @@ b. **Run fix.** Run opens the show in an ordinary window on the app's
 c. **`requirements.md` into one file per group,** plus a README of links.
    The text moves word for word and the R-ids stay. The grouping is shown
    for approval before anything moves.
-d. **Tests (paused).**
-   - The draft standard is `docs/design/test-doctrine.md`, in commit
-     `449bd60` on the unpushed branch `feat/t1-test-pattern`. It stays a
-     DRAFT until the operator approves it.
+d. **Tests.** The reviewed guidance lives in [the gate pattern](../.ai/patterns/gate.md). The December 1 draft is preserved in `449bd60`.
    - The held results are in
      `D:\projects\devpulselabs-salvage\session-2026-12-01\`.
 
@@ -233,7 +232,7 @@ item is ruled. Each waits on one of five foundations that are not built:
 | F2. A Claude Code connection, a channel for role instructions, and a room runner (RM2–RM4) | Claude and Codex in one channel, each with a role | Only Codex and Grok have adapters (`crates/ai/core/src/catalog.rs:658`). Roles and rooms are data only; nothing runs a room. |
 | F3. A ruled path for the in-app AI to drive the app, with checks on the seam | impersonation (R24, R103); the AI demonstrating in the viewport | Ruled 2026-12-01: internal build only, each action approved. AGENTS.md still says devtools builds only, until it is amended. Chat only tags its buttons for tests. |
 | F4. Windows UI Automation, plus each app's own route (Blender's Python) | working with external apps; scanning an app's inputs; Blender | Scanning and the coach run on Linux only (`crates/coach-runtime/src/lib.rs:278`). The Blender bridge is a research spike. |
-| F5. A supervisor that starts, tracks and shows the background programs, plus the Postgres backbone (R276, R312) | clear services and a visible startup | `dpl-proc` only hides console windows. No Postgres. |
+| F5. A supervisor that starts, tracks and shows the background programs, plus the Postgres backbone (R276, R312) | clear services and a visible startup | The carried Postgres backend landed in #355. Showing service startup remains open. |
 
 Machine awareness works on Windows: installed and running AIs, scanned once
 at startup (`crates/ai/host/src/machine.rs`). Workflows run, but no stage
@@ -319,7 +318,7 @@ commit as the audit table.
     is gone (`crates/video/src/lib.rs:250`; a code search reported it, not
     confirmed). The app has no audio anywhere.
 20. **Plans are not pruned.**
-    - There are 60 plan files, and some marked implemented were never
+    - The November review counted 60 plan files, and some marked implemented were never
       deleted: private-tool-depot, recorder-stop-save and coach-seam-s3b.
     - `plans/product-vision.md` has awaited the operator since 2026-07-30.
 
@@ -352,8 +351,7 @@ commit as the audit table.
 
 **Decisions:**
 1. **Whether to record the 2026-12-01 capability message as a
-   requirement.** Blender and "other tools" have no ruling yet. The next
-   free id is R317, asked by its own card with the exact text.
+   requirement.** Blender and "other tools" have no ruling yet. R317 remains reserved for this decision, asked by its own card with the exact text.
 2. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
    the edit needs approval.
@@ -367,7 +365,7 @@ commit as the audit table.
 | [Forge lane](plans/forge-ci.md) | Approved 2026-12-03. Both lanes landed (#342, #343). Backlog: mutation testing, EguiPilotAI drills, nightly builds. |
 | (b) Run fix | Not written. |
 | (c) Requirements split | The grouping is to be shown before anything moves. |
-| (d) Tests | Draft standard in `449bd60`; results held. |
+| (d) Tests | T1 review complete. The gate pattern records current practice and future automation. The December 1 audit remains available for follow-up. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6, M7 and M8 (#356) landed; then the operator's Move it; M3–M5 later. |
 | Moments, R314 | Not written. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | One adapter, bots, Dragonfly; amended 2026-12-08 (§3.9, the app runs its own Postgres 19). BE1, BE2 and BE-C (#355) landed; BE3 next. |
@@ -389,10 +387,7 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **The dependency refresh lands,** then **the test build:** a portable
-   copy in `C:\DevPULSE Test` (the release exe, its Lottie helper and the
-   tool depot), which the operator runs while development goes on. It is
-   refreshed at each merge that moves the backend's schema.
+1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
 3. **The egui 0.38 migration,** a milestone with its own plan: the whole
@@ -409,7 +404,7 @@ commit as the audit table.
 6. **BE3:** chats on the backend, live through Dragonfly.
 7. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
    **BE5 to BE7**, then **A5**.
-8. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.
+8. **(b)**, then **(c)**, the remaining test audit, and **M3–M5**, the components.
 9. **The seeds beside the exe:** `find_upward` still finds the repo's
    `seeds/` by walking up from the exe; it needs its own plan.
 
