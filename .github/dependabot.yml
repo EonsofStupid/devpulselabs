@@ -16,6 +16,20 @@ updates:
     labels:
       - dependencies
       - cargo
+    # The egui family moves as one, with its code: its 0.x minors break the
+    # API (0.38 removed the screenshot event and deprecated Id::new), so they
+    # wait for their own milestone (docs/status.md, Next). Patches still come.
+    ignore:
+      - dependency-name: "egui"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "eframe"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "egui-wgpu"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "egui_extras"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "egui_kittest"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       cargo-all:
         applies-to: version-updates

@@ -57,8 +57,27 @@ the library at the checkout is still the old layout, so the release exe
 shows **Bring in my existing library…**; **Move it** brings it into
 `D:\projects\devpulselabs\library` (374 files, 175.8 MB) and registers it.
 
-**The forge is green again** (run 38: Linux 3m54s, Windows 13m10s), on
-branch `fix/forge-runner-postgres`. It had been red since BE1 (run 24,
+**Everything open is absorbed** (asked 2026-12-12, before the test build):
+- **Dependencies:** 18 of Dependabot #359's 23 updates, on branch
+  `deps/cargo-all-2026-12`. These include `process-wrap` 11, `windows-sys`
+  0.101, `jsonschema` 0.61, `agent-client-protocol` 5.7 and `toml` 1.2.
+  This PR replaces #359.
+- **egui stays at 0.36.** #359 moved `egui` to 0.38 but `eframe` and
+  `egui-wgpu` only to 0.37, so it failed on all three lanes. The whole
+  family at 0.38 is a migration in its own right:
+  - `egui::Event::Screenshot` is gone, and the screenshot harness and
+    EguiPilotAI use it;
+  - `Id::new` is deprecated at 623 call sites in 50 files;
+  - `WidgetType` became `Role`.
+
+  Dependabot now holds the egui family's minors for that milestone.
+- **The forge's merged branches are deleted.** All nine were the exact
+  heads of merged PRs (#350–#361), and the forge's `main` is now GitHub's.
+- **Kept:** the local `feat/t1-test-pattern`, the draft test standard
+  awaiting your approval ((d)).
+
+**The forge is green again** (run 38: Linux 3m54s, Windows 13m10s), merged
+as #361. It had been red since BE1 (run 24,
 2026-12-06), because its runners had no Postgres 19.
 - **Postgres 19 is on both runners:** the bootstraps were re-run on
   platinum on 2026-12-10, at your word.
@@ -335,9 +354,7 @@ commit as the audit table.
 1. **Whether to record the 2026-12-01 capability message as a
    requirement.** Blender and "other tools" have no ruling yet. The next
    free id is R317, asked by its own card with the exact text.
-2. **Dependabot #359** (23 cargo updates; it replaced #357) is open
-   against the one-PR-at-a-time rule.
-3. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
+2. **`AGENTS.md` still says never delete `D:\localdev\devpulselabs`** (moved
    there word for word from `CLAUDE.md`). The operator is deleting it, so
    the edit needs approval.
 
@@ -372,23 +389,28 @@ commit as the audit table.
 
 ## Next, in order
 
-1. **The Linux test fix lands** (`main`'s red Linux lanes after #358);
-   then the operator's USB check and `video`/`audio`.
-2. **The operator's Move it;** then M8's done-when checks on the real
-   library (the release exe and a dev run open it with no question).
-3. **The forge's speed,** a `forge-ci.md` amendment for approval. In
+1. **The dependency refresh lands,** then **the test build:** a portable
+   copy in `C:\DevPULSE Test` (the release exe, its Lottie helper and the
+   tool depot), which the operator runs while development goes on. It is
+   refreshed at each merge that moves the backend's schema.
+2. **The operator's Move it** (in the test build); then M8's done-when
+   checks on the real library. Then the USB check and `video`/`audio`.
+3. **The egui 0.38 migration,** a milestone with its own plan: the whole
+   family at once, the screenshot harness and EguiPilotAI on the new
+   capture API, and `Id::new` at 623 call sites.
+4. **The forge's speed,** a `forge-ci.md` amendment for approval. In
    run 23 the Windows lane's release build took 9m12s of its 12 warm
    minutes (Linux 49s, this laptop 1m46s, for the same one crate). The
    suspect to test is Defender's real-time scan, which has no process
    exclusions. The amendment also covers the keep-up timer and
    `forge-status` crashing on a commit the forge never ran (`null`
    statuses).
-4. **D1's live allow,** when the operator is at the app (one minute).
-5. **BE3:** chats on the backend, live through Dragonfly.
-6. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
+5. **D1's live allow,** when the operator is at the app (one minute).
+6. **BE3:** chats on the backend, live through Dragonfly.
+7. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
    **BE5 to BE7**, then **A5**.
-7. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.
-8. **The seeds beside the exe:** `find_upward` still finds the repo's
+8. **(b)**, then **(c)**, then **(d)**; then **M3–M5**, the components.
+9. **The seeds beside the exe:** `find_upward` still finds the repo's
    `seeds/` by walking up from the exe; it needs its own plan.
 
 ## Hazards outside this repo
