@@ -1233,6 +1233,48 @@ mod tests {
         sibling.parent().unwrap().join("library-projects")
     }
 
+    #[test]
+    fn promoting_a_board_opens_its_saved_answers_in_the_workflow_editor() {
+        let root = scratch("board-handoff");
+        let mut state = host(&root.join("machine"));
+        let (requests, mut received) = dpl_fabric::workflow_channel();
+        state.workflows = requests;
+        let mut navigation = state.fabric.subscribe_shell();
+        let ctx = egui::Context::default();
+        let dir = root.join("board");
+        let scaffold = dpl_workflows::brainstorm_scaffolds().remove(0);
+        let mut doc = dpl_workflows::mint_brainstorm(&scaffold, "git-lesson");
+        doc.seed = "How a Git branch moves".into();
+        state.brainstorm = Some(BrainstormSession {
+            dir: dir.clone(),
+            doc,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            status: None,
+            assist: None,
+        });
+        promote_brainstorm(&mut state, &ctx);
+        assert!(received.try_recv().is_err());
+        assert!(!dir.exists());
+
+        state.brainstorm.as_mut().unwrap().doc.phase = dpl_workflows::BrainstormPhase::Converge;
+        promote_brainstorm(&mut state, &ctx);
+        let dpl_fabric::WorkflowRequest::OpenIntakeSource(path) = received.try_recv().unwrap()
+        else {
+            panic!("expected the promoted board folder");
+        };
+        assert_eq!(path, dir);
+        let saved = dpl_workflows::load_intake_prefill(&path).unwrap();
+        assert!(saved
+            .answers
+            .iter()
+            .any(|a| a.field == "subject" && a.answer == "How a Git branch moves"));
+        assert!(
+            matches!(navigation.try_recv(), Ok(ShellEvent::NavigateRequest { route })
+            if route.hub == dpl_hub_wiredfront::HUB && route.sub == dpl_hub_wiredfront::EDITOR)
+        );
+    }
+
     fn host(base: &Path) -> Shared {
         let fabric = Fabric::new();
         let runtime = ChatRuntime::try_from_registrations([
@@ -1248,6 +1290,7 @@ mod tests {
             &fabric,
             runtime,
             ChatWindowConfig {
+                workflows: dpl_fabric::workflow_channel().0,
                 initial_route: Route {
                     hub: dpl_hub_home::HUB,
                     sub: dpl_hub_home::MAIN,

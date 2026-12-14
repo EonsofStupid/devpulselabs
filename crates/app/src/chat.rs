@@ -202,6 +202,7 @@ struct Shared {
     /// The coordinator publishes `ShellEvent::NavigateRequest`; the shell
     /// drains it and navigates the main window.
     fabric: Fabric,
+    workflows: dpl_fabric::WorkflowSender,
     /// THE ROSTER as last published — the comparison that makes the publish
     /// change-driven instead of per-frame chatter.
     roster: Vec<ProviderCapability>,
@@ -749,6 +750,7 @@ pub struct ChatWindowCoordinator {
 }
 
 pub struct ChatWindowConfig {
+    pub workflows: dpl_fabric::WorkflowSender,
     pub initial_route: Route,
     pub catalog: HistoryCatalog,
     pub routes: Vec<(String, Route)>,
@@ -772,6 +774,7 @@ impl ChatWindowCoordinator {
 
     pub fn new(fabric: &Fabric, runtime: ChatRuntime, config: ChatWindowConfig) -> Self {
         let ChatWindowConfig {
+            workflows,
             initial_route,
             catalog,
             routes,
@@ -1218,6 +1221,7 @@ impl ChatWindowCoordinator {
             next_interaction_id: 2_000_000_000,
             primary_monitor,
             fabric: fabric.clone(),
+            workflows,
             roster: Vec::new(),
             route_table,
             clyffy: None,
@@ -2209,7 +2213,7 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
         }
         HostIntent::Command { draft, synthetic } => {
             let mut state = lock(shared);
-            dispatch_command(&mut state, &draft, synthetic);
+            dispatch_command(&mut state, &draft, synthetic, ctx);
             ctx.request_repaint();
         }
         HostIntent::AssignGeneralBacking(provider) => {
@@ -2273,7 +2277,7 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
         }
         HostIntent::PromoteBrainstorm => {
             let mut state = lock(shared);
-            promote_brainstorm(&mut state);
+            promote_brainstorm(&mut state, ctx);
             ctx.request_repaint();
         }
         HostIntent::ToggleAssist { enable } => {
@@ -2304,17 +2308,7 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
             ctx.request_repaint_of(egui::ViewportId::ROOT);
         }
         HostIntent::ShowMain => {
-            lock(shared).lifetime.restore_main();
-            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(true));
-            ctx.send_viewport_cmd_to(
-                egui::ViewportId::ROOT,
-                egui::ViewportCommand::Minimized(false),
-            );
-            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
-            // Native restoration completes asynchronously. Wake the root so
-            // its next input frame records that lifecycle transition before
-            // an agent advances to a viewport assertion.
-            ctx.request_repaint_of(egui::ViewportId::ROOT);
+            show_main(&mut lock(shared), ctx);
         }
         HostIntent::QuitApplication => {
             lock(shared).lifetime.request_quit();
@@ -3078,7 +3072,12 @@ fn set_clyffy_backing(state: &mut Shared, provider: ProviderId) {
 /// Validate a recognized command against the censuses the host owns and
 /// dispatch it. Refusals paint under the composer naming what IS
 /// registered; synthetic input is refused for the WHOLE census.
-fn dispatch_command(state: &mut Shared, draft: &dpl_chat_core::CommandDraft, synthetic: bool) {
+fn dispatch_command(
+    state: &mut Shared,
+    draft: &dpl_chat_core::CommandDraft,
+    synthetic: bool,
+    ctx: &egui::Context,
+) {
     if synthetic {
         tracing::warn!(slug = %draft.slug, "command refused: synthetic input");
         state
@@ -3141,16 +3140,7 @@ fn dispatch_command(state: &mut Shared, draft: &dpl_chat_core::CommandDraft, syn
             state
                 .window
                 .set_composer_status(format!("Registered workflows:\n{listed}"));
-            // The blurb PROMISES the Workflows tab opens — keep it.
-            if let Some((_, route)) = state
-                .route_table
-                .iter()
-                .find(|(path, _)| path.starts_with("wiredfront/"))
-            {
-                state
-                    .fabric
-                    .publish_shell(ShellEvent::NavigateRequest { route: *route });
-            }
+            open_workflows(state, ctx, dpl_fabric::WorkflowRequest::ShowWorkflows);
         }
         "model" => {
             let target = draft.rest.trim();
@@ -3413,10 +3403,36 @@ fn brainstorm_history_jump(state: &mut Shared, back: bool) {
     project_brainstorm(state);
 }
 
-/// Distill the converged board into the explainer intake pre-fill,
-/// landed beside the board (`intake-prefill.json`) — the honest BS-M2
-/// exit; the guided intake itself arrives with EX1-M3.
-fn promote_brainstorm(state: &mut Shared) {
+fn show_main(state: &mut Shared, ctx: &egui::Context) {
+    state.lifetime.restore_main();
+    for command in [
+        egui::ViewportCommand::Visible(true),
+        egui::ViewportCommand::Minimized(false),
+        egui::ViewportCommand::Focus,
+    ] {
+        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, command);
+    }
+    ctx.request_repaint_of(egui::ViewportId::ROOT);
+}
+
+fn open_workflows(state: &mut Shared, ctx: &egui::Context, request: dpl_fabric::WorkflowRequest) {
+    if let Err(error) = state.workflows.try_send(request) {
+        state
+            .window
+            .set_composer_status(format!("Could not open the workflow editor: {error}."));
+        return;
+    }
+    state.fabric.publish_shell(ShellEvent::NavigateRequest {
+        route: Route {
+            hub: dpl_hub_wiredfront::HUB,
+            sub: dpl_hub_wiredfront::EDITOR,
+        },
+    });
+    show_main(state, ctx);
+}
+
+/// Save the converged board's intake answers before asking the editor to open them.
+fn promote_brainstorm(state: &mut Shared, ctx: &egui::Context) {
     let Some(session) = &mut state.brainstorm else {
         return;
     };
@@ -3428,7 +3444,7 @@ fn promote_brainstorm(state: &mut Shared) {
                     prefill.len(),
                     session.dir.display()
                 ));
-                Some((prefill.len(), session.dir.display().to_string()))
+                Some((prefill.len(), session.dir.clone()))
             }
             Err(error) => {
                 session.status = Some(format!("Promote failed to save: {error}"));
@@ -3450,12 +3466,18 @@ fn promote_brainstorm(state: &mut Shared) {
     if let Some((answers, dir)) = announce {
         let interaction = InteractionId(state.next_interaction_id);
         state.next_interaction_id = state.next_interaction_id.saturating_add(1);
-        if let Err(error) = state
-            .window
-            .register_brainstorm_promoted(interaction, answers, &dir)
-        {
+        if let Err(error) = state.window.register_brainstorm_promoted(
+            interaction,
+            answers,
+            &dir.display().to_string(),
+        ) {
             tracing::warn!(%error, "the promote announce could not register");
         }
+        open_workflows(
+            state,
+            ctx,
+            dpl_fabric::WorkflowRequest::OpenIntakeSource(dir),
+        );
     }
     project_brainstorm(state);
 }
