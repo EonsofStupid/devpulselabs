@@ -26,7 +26,7 @@ impl Composer {
         }
     }
 
-    /// Opens the promoted board named by Chat, even if another draft is open.
+    /// Bring a chosen saved bible or a promoted chat board into the same editor.
     pub(crate) fn open_intake_source(&mut self, path: &Path) {
         self.tab = Tab::Workflows;
         if let Some(doc) = wf::find("explainer") {
@@ -69,7 +69,7 @@ pub(super) fn reserve_run(inbox: &Path, id: &str) -> Result<PathBuf, String> {
         let dir = wf::fresh_dir(&inbox, &stem);
         match std::fs::create_dir(&dir) {
             Ok(()) => return Ok(dir),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && dir.exists() => continue,
             Err(e) => return Err(format!("Creating {}: {e}", dir.display())),
         }
     }
@@ -88,14 +88,7 @@ pub(super) fn save_inputs(
         let mut copied = std::collections::BTreeMap::new();
         for (i, reference) in saved.style_refs.iter_mut().enumerate() {
             let rel = Path::new(reference);
-            if rel.is_absolute()
-                || rel.components().any(|c| {
-                    !matches!(
-                        c,
-                        std::path::Component::Normal(_) | std::path::Component::CurDir
-                    )
-                })
-            {
+            if rel.is_absolute() || reference.contains("://") {
                 continue;
             }
             let from = source.join(rel);
@@ -117,10 +110,26 @@ pub(super) fn save_inputs(
                 .ok_or("The style reference needs a file name.")?;
             let mut destination = dir.join(rel);
             // A reference can share a name with a generated document or slide.
+            let top = rel
+                .components()
+                .find_map(|part| match part {
+                    std::path::Component::Normal(name) => {
+                        Some(name.to_string_lossy().to_ascii_lowercase())
+                    }
+                    _ => None,
+                })
+                .unwrap_or_default();
             if destination.exists()
-                || [wf::BIBLE_FILE, "workflow.json"]
-                    .iter()
-                    .any(|file| destination == dir.join(file))
+                || !rel.components().all(|c| {
+                    matches!(
+                        c,
+                        std::path::Component::Normal(_) | std::path::Component::CurDir
+                    )
+                })
+                || top.starts_with("bible.json")
+                || top.starts_with("workflow.json")
+                || top.starts_with("storyboard.json")
+                || matches!(top.as_str(), "slides" | "comp")
             {
                 destination = dir.join("references").join(i.to_string()).join(name);
             }

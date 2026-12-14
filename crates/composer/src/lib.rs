@@ -3527,15 +3527,15 @@ impl Composer {
             cl::dressed(SURFACE, cl::Intent::Quiet, Tone::Cyan, cl::TraitState::Idle).show(
                 ui,
                 |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("Last run — {}", run.workflow)).heading());
-                        // Where the run landed — the operator can find it in Explorer.
+                    ui.label(RichText::new(format!("Last run — {}", run.workflow)).heading());
+                    ui.horizontal_wrapped(|ui| {
                         let folder = run.dir.display().to_string();
-                        let output = ui.label(RichText::new(&folder).small().color(cl::ink::SUBTLE));
-                        ui.pilot_track(&output, NodeMetadata::new(PilotId::new("composer.intake").child(&PilotKey::new("output")), Role::Label, "Output folder").value(&folder));
                         if ui.small_button("Copy path").on_hover_text("Copy the run folder path.").clicked() {
-                            ui.ctx().copy_text(folder);
+                            ui.ctx().copy_text(folder.clone());
                         }
+                        let name = run.dir.file_name().unwrap_or_default().to_string_lossy();
+                        let output = ui.label(RichText::new(format!("Saved in inbox/{name}")).small().color(cl::ink::SUBTLE)).on_hover_text(&folder);
+                        ui.pilot_track(&output, NodeMetadata::new(PilotId::new("composer.intake").child(&PilotKey::new("output")), Role::Label, "Output folder").value(&folder));
                     });
                     for row in &run.report.stages {
                         use dpl_workflows::StageVerdict as V;
