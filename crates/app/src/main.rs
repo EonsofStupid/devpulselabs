@@ -150,7 +150,7 @@ fn main() -> eframe::Result {
         .iter()
         .position(|a| a == "--open-production-bible")
         .and_then(|i| args.get(i + 1))
-        .map(std::path::PathBuf::from);
+        .map(|path| std::path::absolute(path).unwrap_or_else(|_| path.into()));
     // `--route hub/sub` — boot anywhere, so every surface can prove itself.
     let boot_route: Option<(String, String)> = args
         .iter()

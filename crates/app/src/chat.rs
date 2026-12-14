@@ -3476,7 +3476,7 @@ fn promote_brainstorm(state: &mut Shared, ctx: &egui::Context) {
         open_workflows(
             state,
             ctx,
-            dpl_fabric::WorkflowRequest::OpenIntakeSource(dir),
+            dpl_fabric::WorkflowRequest::OpenIntakeSource(dir.join(dpl_workflows::PREFILL_FILE)),
         );
     }
     project_brainstorm(state);

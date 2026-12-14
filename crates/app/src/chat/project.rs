@@ -1261,10 +1261,10 @@ mod tests {
         promote_brainstorm(&mut state, &ctx);
         let dpl_fabric::WorkflowRequest::OpenIntakeSource(path) = received.try_recv().unwrap()
         else {
-            panic!("expected the promoted board folder");
+            panic!("expected the promoted board's intake document");
         };
-        assert_eq!(path, dir);
-        let saved = dpl_workflows::load_intake_prefill(&path).unwrap();
+        assert_eq!(path, dir.join(dpl_workflows::PREFILL_FILE));
+        let saved = dpl_workflows::load_intake_prefill(path.parent().unwrap()).unwrap();
         assert!(saved
             .answers
             .iter()

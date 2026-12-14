@@ -109,8 +109,7 @@ pub enum DeckCommand {
 /// A deck-command subscription.
 pub type DeckCommandReceiver = broadcast::Receiver<DeckCommand>;
 
-/// Navigation from a peer window to the native workflow editor. A promoted
-/// board has already been saved when its folder is handed to the editor.
+/// Open the native workflow editor from Chat or with an existing intake document.
 #[derive(Debug)]
 pub enum WorkflowRequest {
     ShowWorkflows,
