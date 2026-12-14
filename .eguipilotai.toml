@@ -386,6 +386,18 @@ arguments = ["--route", "wiredfront/editor", "--mood", "0"]
 [fixtures.wiredfront-workflows.environment]
 CONTENT_ROOT = "target/eguipilotai/wf1-content"
 
+# The source bible is read-only. Save and Start write into scratch rings.
+[fixtures.wiredfront-intake]
+arguments = ["--open-production-bible", "tests/fixtures/workflows/git-branching-short/bible.json", "--no-seam", "--mood", "0"]
+
+[fixtures.wiredfront-intake.environment]
+CONTENT_ROOT = "target/eguipilotai/wiredfront-intake/content"
+ASSETS_ROOT = "target/eguipilotai/wiredfront-intake/assets"
+USERDATA_ROOT = "target/eguipilotai/wiredfront-intake/.userdata"
+DPL_BACKEND_HOME = "target/eguipilotai/wiredfront-intake/backend"
+DPL_CHAT_STATE_HOME = "target/eguipilotai/wiredfront-intake/chat-state"
+LOCALAPPDATA = "target/eguipilotai/wiredfront-intake/localappdata"
+
 # Assist-mode persistence: the REAL chat runtime on scratch rings, so the
 # blanket consent writes a real assist-policy.json that the paired
 # `chat-assist-persists` scenario proves survives a fresh launch.

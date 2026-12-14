@@ -15,7 +15,9 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 **Chat reconciliation.** All 206 working-tree entries in the retired checkout were compared with `709deff1` and its history. Of these, 145 match the same path on main, 22 match another path, 28 match earlier revisions, and 10 are absent on both sides. `CLAUDE.md` consists entirely of the two recorded conflict stages. All 18 chat-related entries match current files byte for byte. #332 already integrated the useful draft changes. The retired checkout remains available for inspection.
 
-**Native chat drills at `b635da11`.** In separate scratch libraries, General tabs and composer, Brainstorm, Content, provider catalog, and provider rows passed on the first run. Assist and Imagine each lost the test connection before reaching its feature checks on two runs, then passed all 10 and 14 steps on the third. The cause of those disconnects is open. The Grok device-authorization drill failed on all three runs at `chat.primary/chat.provider.authorization-code/grok`. Its fixture selected Grok in the runtime while the window showed General. These runs used authored responses. A live subscription turn and restart/resume still need qualification.
+**Video project handoff.** WiredFRONT → Editor → Workflows → Start explainer opens the production bible. Start blank, open a saved bible, or promote a converged brainstorm from Chat. Create storyboard writes a new run containing the bible, tailored workflow, storyboard and slide drafts. Local style references in the source folder travel with the run. The original input stays available for another edit. The panel reports skipped generation and render stages. The final native fixture passed 14 steps at 1100×700 and 1280×778.4. The wider request fit the available monitor height. [Native form](proof/video-project-handoff/production-bible-1100x700.png) · [Native result](proof/video-project-handoff/storyboard-result-1100x700.png). [Guided explainer](plans/explainer-guided-workflow.md)
+
+**Chat qualification.** The earlier native run at `b635da11` passed seven of eight authored scenarios. Assist and Imagine needed retries after transport disconnects. The reproducible Grok failure occurred when a saved read-only conversation hid a pending device prompt. The archive now keeps the transcript visible throughout authorization. The window regression checks the displayed code, Copy intent and return to read-only history. A real native run passed all 13 checks in the clipboard-preserving Grok scenario. It checked that Copy was enabled and left the click to the window test. Live subscription turns, mixed-provider room execution and per-participant native resume still need qualification. [Chat program](plans/chat-native-program.md)
 
 **T1.** The approved [gate pattern](../.ai/patterns/gate.md) now describes how to prove an observable outcome, preserve a failed drill, test real Postgres persistence, and qualify native subscription resume. The original draft is available at `449bd60`. R318–R320 record the visual asset, shared-room and project organization requirements.
 
@@ -305,7 +307,7 @@ commit as the audit table.
     - Log in before a project exists reaches "choose a project first";
     - Attach says it is not connected;
     - Grok's crate re-exports its runtime from its root;
-    - the staged Grok sign-in card does not draw.
+    - live sign-in and native session continuation still need operator qualification.
 18. **Green says more than the tests prove** (2026-12-01).
     - Each flow scenario run alone on a fresh library: 41 pass, 21 fail and
       20 are skipped.

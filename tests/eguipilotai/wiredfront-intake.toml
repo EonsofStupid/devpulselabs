@@ -1,0 +1,60 @@
+# Open an authored short in the native editor and run it against scratch rings.
+id = "wiredfront-intake"
+fixture = "wiredfront-intake"
+record = true
+
+[[steps]]
+kind = "wait"
+milliseconds = 750
+
+[[steps]]
+kind = "expect"
+expectation = { type = "value", target = { id = "root/composer.intake/subject" }, value = "Which Git branch moves when you commit?" }
+
+[[steps]]
+kind = "expect"
+expectation = { type = "value", target = { id = "root/composer.intake/beat-title/anchor" }, value = "Where is main?" }
+
+[[steps]]
+kind = "capture"
+name = "production-bible-loaded"
+
+[[steps]]
+kind = "action"
+action = { type = "focus-viewport", viewport = { key = "root" } }
+
+[[steps]]
+kind = "action"
+action = { type = "hover", target = { id = "root/composer.intake/save" } }
+
+[[steps]]
+kind = "action"
+action = { type = "click", target = { id = "root/composer.intake/save" } }
+
+[[steps]]
+kind = "wait"
+milliseconds = 750
+
+[[steps]]
+kind = "capture"
+name = "production-storyboard-run"
+
+[[steps]]
+kind = "expect"
+expectation = { type = "value", target = { id = "root/composer.workflows.stage/outline" }, value = "done" }
+
+[[steps]]
+kind = "expect"
+expectation = { type = "value", target = { id = "root/composer.workflows.stage/imagine" }, value = "skipped" }
+
+[[steps]]
+kind = "expect"
+expectation = { type = "value", target = { id = "root/composer.workflows.stage/assemble" }, value = "done" }
+
+[[steps]]
+kind = "expect"
+expectation = { type = "value", target = { id = "root/composer.workflows.stage/render" }, value = "skipped" }
+
+[[steps]]
+kind = "expect"
+expectation = { type = "value", target = { id = "root/wiredfront.storyboard.slot/commit" }, value = "slide" }

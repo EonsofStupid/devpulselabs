@@ -74,13 +74,20 @@ named first and the others are marked **P2**: they merge into it during
 | Doc | Truth for |
 |---|---|
 | [`plans/wiredfront-experience.md`](plans/wiredfront-experience.md) | **The** editor experience contract (UX gate), with `design/mocks/wiredfront-editor-mock.html`. |
-| [`plans/wiredfront-workflows-program.md`](plans/wiredfront-workflows-program.md) | The WiredFRONT workflows map. |
 | [`plans/wiredfront-editor-dress.md`](plans/wiredfront-editor-dress.md) | Editor wears the mock (not yet built). **P2**. |
 | [`plans/wiredfront-editor-residency.md`](plans/wiredfront-editor-residency.md) | Icons, residency, linking (not yet built). **P2**. |
 | [`plans/wiredfront-library-and-player.md`](plans/wiredfront-library-and-player.md) | The library popup player (part B moved to media-experience). **P2**. |
 | [`plans/r1-editor-adr-proposal.md`](plans/r1-editor-adr-proposal.md) | The editor ADR (partly ratified). **P2**. |
 | [`plans/media-experience-program.md`](plans/media-experience-program.md) | Browse, players, GIMP (not yet built). |
 | [`runbook/adobe-exit.md`](runbook/adobe-exit.md) | Leaving Adobe. |
+
+## Video production workflows
+
+| Doc | Truth for |
+|---|---|
+| [Production workflows](plans/wiredfront-workflows-program.md) | How WiredFRONT registers and runs workflow documents. |
+| [Guided explainer](plans/explainer-guided-workflow.md) | From a brainstorm board to the production bible, tailored workflow, storyboard and planned render. The milestone table tracks which steps can run. |
+| [Operator requirements](requirements.md#r318--2026-12-13--reusable-visual-assets-and-teaching-workflows) | R318 covers reusable visual assets, teaching interactions, runtime libraries and video provider variants. |
 
 ## Workbench (the build house)
 
@@ -126,7 +133,6 @@ and its proof folder are preserved historical evidence, not current acceptance.
 | [`research/chat-project-native-qualification.md`](research/chat-project-native-qualification.md) | Exact Codex artifact, disposable native storage probes, tested foundation and remaining live/standalone gates. |
 | [`design/adr-011-imagine-generation.md`](design/adr-011-imagine-generation.md) | Imagine generation. |
 | [`design/adr-017-provider-capability-registry.md`](design/adr-017-provider-capability-registry.md) | The provider capability registry (§2 superseded). |
-| [`plans/explainer-guided-workflow.md`](plans/explainer-guided-workflow.md) | The guided explainer (M2/M3 open). |
 | [`research/chat-provider-capabilities.md`](research/chat-provider-capabilities.md) | Provider capability research (cited by 4 crates). |
 | [`research/ai-context-files.md`](research/ai-context-files.md) | R313's research: the files each AI tool reads (instructions, rules, skills, agents, commands, hooks, settings, MCP), shared files, precedence, and the credential deny-list. Source for the code-context dev tool (internal build §3.8). |
 | [`research/chat-rooms-and-roles.md`](research/chat-rooms-and-roles.md) | Rooms and roles research (R284): what makes a group of AIs better, the role and room schemas, how each AI joins (cited by the built-in library and its tests). |

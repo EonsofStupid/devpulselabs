@@ -2,13 +2,11 @@
 
 ## 1 · Context
 
-Operator's ask (verbatim, 2026-07-28): "I want to create a explainer
-video. That video explainer system will literally allow me to work with
-chat that will have a guided system where the first prompt captures the
-necessary context that would allow us to then create the bible and
-storyboard. it would allow us then to create the storyboards to complete
-that vision that would allow us to then produce the full video properly
-suppporting short to long format videos even."
+R6 calls for guided intake in Chat, a production bible, a storyboard and a finished short or long video. R318 extends the authoring experience to reusable visuals and interactive lessons. [Operator requirements](../requirements.md)
+
+A historical series can teach Git through an explainer short. The historical setting calls for sources and continuity notes. The teaching goal determines the learner's question. The explainer template provides the sequence of beats. The short format supplies the timing budget. An episode can reuse the research, script and assets with a different budget. A fictional series would keep a world bible and character continuity in the project.
+
+The native bible records the subject, audience, tone, format, references and scripted beats. The fuller project taxonomy, generation provider selection and interactive publishing in R318 remain product goals. One transparent branch label could become a keyframed video layer or a clickable target that reveals a commit's parent. Its source and optimized derivatives belong to the asset library. The event or lesson that uses it owns the timing and interaction.
 
 This is T3's explainer workflow from the ratified program map
 (`wiredfront-workflows-program.md` — D3 documents-not-code-paths, D5
@@ -216,8 +214,8 @@ with every step visible on the JobBoard and in the Workflows panel.
 |---|---|---|---|
 | M1 · Documents | dpl-workflows: BibleDoc+IntakeSpec+FormatProfile census+tailor+save/load_workflow; schemas/bible.v1.schema.json; pin tests | V1+V2 green in-lane | **DONE 2026-07-29** — 24/24 tests, fmt+clippy clean (journal: explainer-m1) |
 | M2 · Run real | composer run_workflow_doc; StageKind::RasterizeSlides; --slides-still pre-window mode; comp_for_board slide-still legs; --run-workflow-doc + --render-sync; schema oneOf + pins | V3+V5 green; ffprobed short+long fixtures | not started |
-| M3 · Guided intake | chat: InteractionContent::GuidedPrompt + inline renderer + intents + IntakeSession store; panel intake form (parity); mint→tailor→run chain; --intake/--intake-answers; --chat-proof intake | V4+V6 green | not started |
+| M3 · Guided intake | Chat guided prompts, panel intake form, mint→tailor→run chain, intake harness and chat proof | V4+V6 green | Native panel and promoted-board handoff are the first slice. Conversational intake and V4 remain open. |
 | M4 · Close-out | rebase, full V7-V9, baselines, STATE+journal, double-green merge | PR merged, exe rebuilt HERE | not started |
 
 ### §9.1 Deviations log
-(empty — every deviation from the plan gets a dated line here)
+2026-12-13 · R318. The panel accepts a blank draft, a promoted brainstorm or a saved production bible. A saved bible can also be opened directly with `--open-production-bible <path>`. The editor keeps the source separate from each authored run. A run produces the bible, tailored workflow and storyboard. See M2 for slide rasterization and final video export.

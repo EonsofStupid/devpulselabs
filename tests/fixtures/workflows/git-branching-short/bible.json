@@ -1,0 +1,40 @@
+{
+  "v": 1,
+  "id": "git-branching-short",
+  "workflow": "explainer",
+  "subject": "Which Git branch moves when you commit?",
+  "audience": "Developers making their first branch",
+  "tone": "Ask for a prediction before the reveal.",
+  "key_points": ["A branch name points to a commit."],
+  "format": "short",
+  "beats": [
+    {
+      "id": "anchor",
+      "role": "hook",
+      "title": "Where is main?",
+      "brief": "Show A and B with main pointing at B.",
+      "narration": "Main points to B. B remembers A as its parent."
+    },
+    {
+      "id": "branch",
+      "role": "demonstrate",
+      "title": "Two names share B",
+      "brief": "Create lesson at B and switch to it.",
+      "narration": "Both names point to B. Which one will move when we commit?"
+    },
+    {
+      "id": "commit",
+      "role": "reveal",
+      "title": "Only lesson advances",
+      "brief": "Move lesson to C while main stays at B.",
+      "narration": "C remembers B. Lesson advances to C. Main stays at B."
+    },
+    {
+      "id": "return",
+      "role": "check",
+      "title": "Return to main",
+      "brief": "Switch to main and ask which snapshot is checked out.",
+      "narration": "We see B again. Lesson still points to C."
+    }
+  ]
+}
