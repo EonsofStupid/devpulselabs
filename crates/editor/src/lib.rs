@@ -274,7 +274,7 @@ impl Editor {
     /// What the show's theme says the entrance is — what "follow the show"
     /// resolves to, so a picker can name it instead of showing an invisible
     /// default.
-    pub fn look_enter(&self) -> Option<String> {
+    pub fn theme_enter(&self) -> Option<String> {
         self.styling.theme.enter.clone()
     }
 
