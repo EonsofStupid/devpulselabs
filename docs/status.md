@@ -47,7 +47,9 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 12, PR #209, on branch `merge/pr-209`:** recorded with `main`'s
+- **Merge 13, `stale-chat-draft`, on branch `merge/stale-chat-draft`:** a
+  record merge; #332 reconciled it file by file.
+- **Merge 12, PR #209, landed (#380):** recorded with `main`'s
   tree; its carousel is already C2a, its N1 rename was withdrawn, and
   "Looks → Themes" contradicts R286. Taken: the names that called a theme a
   "look" (`theme_enter`). Two more tags were found (16, not 14): merges 13
@@ -558,8 +560,8 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   10a–10d landed (#376–#379); merge 12 (#209) is in its gate; then merges
-   13 and 14 (two tags found 2026-12-15) and merge 11. Then the approval
+   10a–10d and 12 landed (#376–#380); merge 13 is in its gate; then merge
+   14 and merge 11. Then the approval
    card's multiple choice (the operator, 2026-12-15).
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
