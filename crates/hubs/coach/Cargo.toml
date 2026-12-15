@@ -8,7 +8,7 @@ publish.workspace = true
 # the Foundry console (S3b): resolved identity on Pick, staged pack
 # build with purge/remake, Profile card over the registry.
 # Never depends on dpl-coach-overlay (ADR: spawn binary only).
-# Plans: docs-history-2026-10-12:docs/plans/coach-c2f-operator-import-ui.md · docs-history-2026-10-12:docs/plans/coach-bridge-fabric-runtime.md · coach-seam-s3b-foundry-v0.md
+# Plans: docs-history-2026-10-12:docs/plans/coach-c2f-operator-import-ui.md · docs-history-2026-10-12:docs/plans/coach-bridge-fabric-runtime.md · https://github.com/EonsofStupid/devpulselabs/blob/b44b7f5e/docs/plans/coach-seam-s3b-foundry-v0.md
 
 [dependencies]
 egui.workspace = true
