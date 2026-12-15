@@ -99,7 +99,9 @@ pub mod placeholder {
         let mut go: Option<Route> = None;
         ui.add_space(cl::space::S2);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(spec.icon).size(22.0).color(spec.tone.color()));
+            // `spec.icon` is a registry id (M2), painted as Lucide geometry;
+            // as label text it would print the id itself.
+            cl::icon_label(ui, spec.icon, 22.0, spec.tone.color());
             ui.label(RichText::new(spec.label).heading().color(cl::ink::STRONG));
         });
         ui.label(RichText::new(intro).color(cl::ink::MUTED));
