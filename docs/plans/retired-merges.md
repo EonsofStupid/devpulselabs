@@ -42,7 +42,7 @@ this plan records how each merge is resolved.
     down.
   - Its proof shots caught a hub-header icon printed as text, which the tag
     also had; fixed.
-- Merge 10a (Codex models and modes) is on branch `merge/providers-carousel`.
+- Merge 10a (Codex models and modes) landed in #376.
   - `model/list` is read into each model's capabilities.
   - The composer's Thinking mode rides `turn/start` as `effort: "high"`
     when the default model advertises it; every other mode is refused by
@@ -50,6 +50,28 @@ this plan records how each merge is resolved.
   - Live: the installed Codex 0.177.4's default model (`gpt-6.3-astra`)
     advertises `high`, and no model supports personality.
   - 10a to 10c merge by squash. Only 10d, the record merge, uses `--merge`.
+- Merge 10b (MCP connectors) is on branch `merge/mcp-connectors`.
+  - `dpl-ai-core` holds the connector kinds as data: each server's sign-in,
+    its one connection state (fed by the list and the startup
+    notification), its tools, and one `McpDirectory` per AI that folds
+    every page and change.
+  - Codex lists its servers page by page, starts a sign-in and re-reads
+    its settings. A refused list, sign-in or model catalogue is its own
+    event, never a provider failure (one would have marked Codex failed
+    and dropped its session list; 10a's `model/list` refusal had that
+    defect).
+  - Chat: the `+` menu's Connectors entry opens a ColdLight panel. It shows
+    what needs you first, each state in words and colour, tools on hover,
+    and a sign-in page held behind a button. The app opens only the page
+    Codex handed over.
+  - A mode is now carried, available or refused: web search stands on a
+    usable connector whose tool searches the web, and the send says the AI
+    decides whether to use it. Codex earns the Modes capability once its
+    model takes a mode, so the Thinking chip 10a wired can be switched on.
+  - Live (both the installed 0.177.4 and the pinned 0.163.0): eight
+    servers in one page, one signed out; 974 tools on one server, 51 of
+    them file, mail or issue searches and none a web search, so the
+    markers are narrow (`web_search`, `search_web`, `search_the_web`).
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).

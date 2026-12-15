@@ -47,10 +47,16 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 10a, Codex models and modes, on branch `merge/providers-carousel`:**
-  the composer's Thinking mode now reaches Codex as `effort: "high"`, gated
-  by what the model advertises (`model/list`); other modes are refused by
-  name. Merge 10 is four parts (plan §4b).
+- **Merge 10b, MCP connectors, on branch `merge/mcp-connectors`:** the `+`
+  menu's Connectors entry shows Codex's MCP servers, what needs you first,
+  and a sign-in page held behind a button. Web search can stand on a
+  usable web-search connector ("available": the AI decides). Codex now
+  earns Modes, so 10a's Thinking chip can be switched on. A refused list or
+  sign-in no longer marks Codex failed (plan §1).
+- **Merge 10a, Codex models and modes, landed (#376):** the composer's
+  Thinking mode reaches Codex as `effort: "high"`, gated by what the model
+  advertises (`model/list`); other modes are refused by name. Merge 10 is
+  four parts (plan §4b).
 - **Merge 9, `lucide-m2-migration`, landed (#375):** real code.
   - ColdLight's surfaces and ink are generated from `tokens/slots.json`.
     The surfaces are near-identical; muted text is lighter (+22) and subtle
@@ -120,6 +126,13 @@ never reached `main` is being merged, one PR each, on green.
   - to ask, from merge 9: the operator's 2026-08-04 words on
     After-Effects-class editing, every font available everywhere, and fonts
     from outside folders (the resource-matrix plan's §0).
+  - approved by the operator (2026-12-15), word for word: their message
+    that the multiple-choice window be available for any AI they work with
+    to trigger, captured as a pattern, with question workflows linked A to
+    Z that always end in a developer plan with milestones and sprints. It
+    extends R320. Ruled the same day: the card serves the coding AIs and
+    DevPULSE's own AIs, so it becomes a chat Interaction Library component.
+    Planned after the retired merges.
 
 **Chat reconciliation.** All 206 working-tree entries in the retired checkout were compared with `709deff1` and its history. Of these, 145 match the same path on main, 22 match another path, 28 match earlier revisions, and 10 are absent on both sides. `CLAUDE.md` consists entirely of the two recorded conflict stages. All 18 chat-related entries match current files byte for byte. #332 already integrated the useful draft changes. The retired checkout remains available for inspection.
 
@@ -515,8 +528,8 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   10a (Codex models and modes) is in its gate; then 10b (MCP connectors),
-   10c (brainstorm) and 10d (the record merge).
+   10a landed (#376); 10b (MCP connectors) is in its gate; then 10c
+   (brainstorm) and 10d (the record merge), #209, and 11.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.

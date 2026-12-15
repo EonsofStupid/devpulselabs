@@ -838,7 +838,7 @@ pub(crate) fn unconfigured_grok() -> dpl_ai_grok::GrokActivationCoordinator {
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::chat) mod tests {
     use super::*;
     use dpl_ai_core::adapter::{
         RuntimeCapabilities, RuntimeFailure, RuntimeHistoryItem, RuntimeSendError,
@@ -865,6 +865,7 @@ mod tests {
                 load_session: true,
                 list_sessions: true,
                 permission_modes: false,
+                connectors: false,
             })
         }
     }
@@ -1214,7 +1215,7 @@ mod tests {
         assert!(!native::qualified(&state, provider));
     }
 
-    fn scratch(tag: &str) -> PathBuf {
+    pub(in crate::chat) fn scratch(tag: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!(
             "dpl-host-project-{tag}-{}-{}",
             std::process::id(),
@@ -1275,7 +1276,7 @@ mod tests {
         );
     }
 
-    fn host(base: &Path) -> Shared {
+    pub(in crate::chat) fn host(base: &Path) -> Shared {
         let fabric = Fabric::new();
         let runtime = ChatRuntime::try_from_registrations([
             dpl_ai_core::registration::ProviderRegistration::planned(

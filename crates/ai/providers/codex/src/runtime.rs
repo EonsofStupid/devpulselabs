@@ -22,6 +22,7 @@ use dpl_ai_core::adapter::{
     RuntimeSendError, RuntimeUpdate,
 };
 use dpl_ai_core::approval::PermissionMode;
+use dpl_ai_core::connector::{McpAuth, McpConnection, McpServer};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Write};
@@ -53,6 +54,9 @@ pub const METHODS_USED: &[&str] = &[
     "thread/resume",
     "thread/turns/list",
     "model/list",
+    "mcpServerStatus/list",
+    "mcpServer/oauth/login",
+    "config/mcpServer/reload",
 ];
 
 /// The composer modes this adapter can ever put on the wire (canonical
@@ -133,6 +137,53 @@ pub fn models_from(result: &Value) -> Vec<ModelCapabilities> {
         .collect()
 }
 
+/// Read one page of `mcpServerStatus/list` (`ListMcpServerStatusResponse`:
+/// `{ data: McpServerStatus[], nextCursor }`, `McpServerStatus { name,
+/// authStatus, runtimeStatus, tools: { <name>: Tool }, toolsError,
+/// serverInfo { version, description } }`), with the cursor of the next page.
+/// `tools` is a map keyed by tool name, so the names are its keys, sorted. A
+/// server with no `name` is skipped: an unnameable connector cannot be shown
+/// or signed in (retired merge 10b, from `735a9fc4`, on the 0.163 schema).
+pub fn mcp_servers_from(result: &Value) -> (Vec<McpServer>, Option<String>) {
+    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
+    let servers = result
+        .get("data")
+        .and_then(Value::as_array)
+        .map(|data| {
+            data.iter()
+                .filter_map(|server| {
+                    let info = server.get("serverInfo");
+                    let mut tools: Vec<String> = server
+                        .get("tools")
+                        .and_then(Value::as_object)
+                        .map(|map| map.keys().cloned().collect())
+                        .unwrap_or_default();
+                    tools.sort();
+                    Some(McpServer {
+                        name: text(server.get("name"))?,
+                        auth: server
+                            .get("authStatus")
+                            .and_then(Value::as_str)
+                            .map(McpAuth::from_wire)
+                            .unwrap_or_default(),
+                        connection: server
+                            .get("runtimeStatus")
+                            .and_then(Value::as_str)
+                            .map(McpConnection::from_wire)
+                            .unwrap_or_default(),
+                        tools,
+                        tools_error: text(server.get("toolsError")),
+                        version: text(info.and_then(|i| i.get("version"))),
+                        description: text(info.and_then(|i| i.get("description"))),
+                        failure: None,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    (servers, text(result.get("nextCursor")))
+}
+
 /// Every notification this adapter maps. Anything else is kept as
 /// `RuntimeUpdate::Other` — an unknown frame is evidence, never a drop.
 pub const NOTIFICATIONS_MAPPED: &[&str] = &[
@@ -144,6 +195,8 @@ pub const NOTIFICATIONS_MAPPED: &[&str] = &[
     "item/reasoning/summaryTextDelta",
     "thread/tokenUsage/updated",
     "error",
+    "mcpServer/startupStatus/updated",
+    "mcpServer/oauthLogin/completed",
 ];
 
 /// Every request the SERVER may send that this adapter answers. A server
@@ -238,6 +291,25 @@ pub fn outbound_for(
             method: "model/list",
             params: json!({}),
         }),
+        // Which connectors this Codex holds, how each authenticates, whether
+        // it runs, and its tools. A cursor continues the list it came from.
+        RuntimeCommand::ListMcpServers { cursor } => Some(Outbound::Request {
+            method: "mcpServerStatus/list",
+            params: match cursor {
+                Some(cursor) => json!({ "cursor": cursor }),
+                None => json!({}),
+            },
+        }),
+        // The answer is an `authorizationUrl` for the operator to open; the
+        // outcome arrives later as `mcpServer/oauthLogin/completed`.
+        RuntimeCommand::McpSignIn { name } => Some(Outbound::Request {
+            method: "mcpServer/oauth/login",
+            params: json!({ "name": name }),
+        }),
+        RuntimeCommand::ReloadMcpServers => Some(Outbound::Request {
+            method: "config/mcpServer/reload",
+            params: json!({}),
+        }),
         RuntimeCommand::Cancel {
             provider_session_id,
         } => Some(Outbound::Request {
@@ -280,6 +352,7 @@ pub const fn advertised_capabilities() -> RuntimeCapabilities {
         load_session: false,
         list_sessions: false,
         permission_modes: true,
+        connectors: true,
     }
 }
 
@@ -400,6 +473,33 @@ pub fn event_for(method: &str, params: &Value) -> Option<RuntimeEvent> {
                 None => RuntimeFailure::new(kind, reason),
             }))
         }
+        // A connector's process changed state, unprompted: a server can die
+        // after the list was taken. `error` is the sentence, `failureReason`
+        // the typed cause; the sentence is what an operator can act on.
+        "mcpServer/startupStatus/updated" => Some(RuntimeEvent::McpServerConnection {
+            name: params.get("name").and_then(Value::as_str)?.to_owned(),
+            connection: params
+                .get("status")
+                .and_then(Value::as_str)
+                .map(McpConnection::from_wire)
+                .unwrap_or_default(),
+            failure: params
+                .get("error")
+                .and_then(Value::as_str)
+                .or_else(|| params.get("failureReason").and_then(Value::as_str))
+                .map(str::to_owned),
+        }),
+        "mcpServer/oauthLogin/completed" => Some(RuntimeEvent::McpSignInFinished {
+            name: params.get("name").and_then(Value::as_str)?.to_owned(),
+            success: params
+                .get("success")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            error: params
+                .get("error")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        }),
         // An unrecognised notification is KEPT. A dropped frame is how a turn
         // appears to hang with nothing to show for it.
         other => Some(RuntimeEvent::SessionUpdate {
@@ -672,6 +772,21 @@ struct Ledger {
     /// The default model, as `model/list` advertised it. `None` until it
     /// answers, read strictly: no mode field rides a turn unverified.
     model: Option<ModelCapabilities>,
+    /// What each connector request in flight asked, so its reply names its
+    /// own server and knows whether it starts the list over.
+    mcp_asks: HashMap<u64, McpAsk>,
+}
+
+/// What one connector request asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum McpAsk {
+    /// A list page; `first` when it carried no cursor.
+    List {
+        first: bool,
+    },
+    SignIn {
+        name: String,
+    },
 }
 
 impl Ledger {
@@ -930,6 +1045,21 @@ impl CodexAppServerRuntime {
                             if method == "turn/start" {
                                 writer_guard.turn =
                                     thread.clone().map(|thread| (thread, Instant::now()));
+                            }
+                            match method {
+                                "mcpServerStatus/list" => {
+                                    let first = params.get("cursor").is_none();
+                                    writer_guard.mcp_asks.insert(id, McpAsk::List { first });
+                                }
+                                "mcpServer/oauth/login" => {
+                                    let name = params
+                                        .get("name")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or_default()
+                                        .to_owned();
+                                    writer_guard.mcp_asks.insert(id, McpAsk::SignIn { name });
+                                }
+                                _ => {}
                             }
                             writer_guard
                                 .requests
@@ -1277,14 +1407,58 @@ impl Reader {
                         }
                     }
                 }
+                if let Some(ask) = lock(&self.ledger).mcp_asks.remove(&id) {
+                    return match (ask, error) {
+                        (McpAsk::List { first }, None) => {
+                            let (servers, next_cursor) = mcp_servers_from(result);
+                            vec![RuntimeEvent::McpServersListed {
+                                servers,
+                                next_cursor,
+                                replace: first,
+                            }]
+                        }
+                        (McpAsk::List { .. }, Some(reason)) => {
+                            vec![RuntimeEvent::McpListFailed {
+                                reason: format!("Codex could not list its connectors ({reason})"),
+                            }]
+                        }
+                        (McpAsk::SignIn { name }, None) => result
+                            .get("authorizationUrl")
+                            .and_then(Value::as_str)
+                            .map(|url| RuntimeEvent::McpSignInUrl {
+                                name,
+                                url: url.to_owned(),
+                            })
+                            .into_iter()
+                            .collect(),
+                        (McpAsk::SignIn { name }, Some(reason)) => {
+                            vec![RuntimeEvent::McpSignInFinished {
+                                name,
+                                success: false,
+                                error: Some(format!(
+                                    "Codex could not start the sign-in ({reason})"
+                                )),
+                            }]
+                        }
+                    };
+                }
+                if method == "config/mcpServer/reload" {
+                    // A reload answers with nothing; the next list is where
+                    // the change shows.
+                    return match error {
+                        None => Vec::new(),
+                        Some(reason) => vec![RuntimeEvent::McpListFailed {
+                            reason: format!("Codex could not re-read its connectors ({reason})"),
+                        }],
+                    };
+                }
                 if method == "model/list" {
                     return match error {
                         // A refused catalogue leaves every mode unverified,
                         // and unverified means refused: said, not swallowed.
-                        Some(reason) => vec![RuntimeEvent::Failure(RuntimeFailure::new(
-                            RuntimeFailureKind::Protocol,
-                            format!("Codex refused model/list ({reason}); composer modes stay unverified"),
-                        ))],
+                        Some(reason) => vec![RuntimeEvent::ModelsRefused {
+                            reason: format!("Codex refused model/list ({reason}); composer modes stay unverified"),
+                        }],
                         None => {
                             let models = models_from(result);
                             lock(&self.ledger).model = models
@@ -1906,6 +2080,258 @@ mod tests {
 
     fn drain(lines: &str) -> Vec<RuntimeEvent> {
         drain_with(lines, Arc::new(Mutex::new(Ledger::default()))).0
+    }
+
+    /// One page of connectors, read on the 0.163 shape: the connection
+    /// state, a failed tool listing, the tool names lifted out of their map,
+    /// and the next page's cursor (retired merge 10b).
+    #[test]
+    fn a_connector_page_is_read() {
+        let (servers, next) = mcp_servers_from(&json!({
+            "data": [
+                {
+                    "name": "brave",
+                    "authStatus": "oAuth",
+                    "runtimeStatus": "connected",
+                    "tools": { "web_search": {}, "brave_news": {} },
+                    "serverInfo": { "name": "brave", "version": "1.2", "description": "Search" }
+                },
+                {
+                    "name": "github",
+                    "authStatus": "notLoggedIn",
+                    "runtimeStatus": "authenticationRequired",
+                    "tools": {},
+                    "toolsError": null
+                },
+                { "authStatus": "oAuth" }
+            ],
+            "nextCursor": "page-2"
+        }));
+        assert_eq!(servers.len(), 2, "a server with no name is skipped");
+        assert_eq!(servers[0].tools, ["brave_news", "web_search"], "sorted");
+        assert_eq!(servers[0].connection, McpConnection::Connected);
+        assert_eq!(servers[0].version.as_deref(), Some("1.2"));
+        assert!(servers[0].is_usable());
+        assert_eq!(
+            servers[1].blocked_reason().as_deref(),
+            Some("github is not signed in")
+        );
+        assert_eq!(next.as_deref(), Some("page-2"));
+        assert_eq!(mcp_servers_from(&json!({})), (Vec::new(), None));
+    }
+
+    #[test]
+    fn connector_commands_are_the_schemas_methods() {
+        let mode = PermissionMode::default();
+        assert_eq!(
+            outbound_for(&RuntimeCommand::ListMcpServers { cursor: None }, mode, None),
+            Some(Outbound::Request {
+                method: "mcpServerStatus/list",
+                params: json!({}),
+            })
+        );
+        assert_eq!(
+            outbound_for(
+                &RuntimeCommand::ListMcpServers {
+                    cursor: Some("page-2".into())
+                },
+                mode,
+                None
+            ),
+            Some(Outbound::Request {
+                method: "mcpServerStatus/list",
+                params: json!({ "cursor": "page-2" }),
+            })
+        );
+        assert_eq!(
+            outbound_for(
+                &RuntimeCommand::McpSignIn {
+                    name: "github".into()
+                },
+                mode,
+                None
+            ),
+            Some(Outbound::Request {
+                method: "mcpServer/oauth/login",
+                params: json!({ "name": "github" }),
+            })
+        );
+        assert_eq!(
+            outbound_for(&RuntimeCommand::ReloadMcpServers, mode, None),
+            Some(Outbound::Request {
+                method: "config/mcpServer/reload",
+                params: json!({}),
+            })
+        );
+        assert!(advertised_capabilities().connectors);
+    }
+
+    /// A server dying after the list was taken arrives on its own; the
+    /// sentence wins over the typed cause, which wins over nothing.
+    #[test]
+    fn connector_notifications_map_onto_the_seam() {
+        assert_eq!(
+            event_for(
+                "mcpServer/startupStatus/updated",
+                &json!({ "name": "brave", "status": "failed", "error": "port in use", "failureReason": "io" })
+            ),
+            Some(RuntimeEvent::McpServerConnection {
+                name: "brave".into(),
+                connection: McpConnection::Failed,
+                failure: Some("port in use".into()),
+            })
+        );
+        assert_eq!(
+            event_for(
+                "mcpServer/startupStatus/updated",
+                &json!({ "name": "brave", "status": "ready" })
+            ),
+            Some(RuntimeEvent::McpServerConnection {
+                name: "brave".into(),
+                connection: McpConnection::Connected,
+                failure: None,
+            })
+        );
+        assert_eq!(
+            event_for(
+                "mcpServer/oauthLogin/completed",
+                &json!({ "name": "github", "success": false, "error": "denied" })
+            ),
+            Some(RuntimeEvent::McpSignInFinished {
+                name: "github".into(),
+                success: false,
+                error: Some("denied".into()),
+            })
+        );
+    }
+
+    /// Each reply is claimed by what its request asked: a first page starts
+    /// the list over, a continued page does not, a sign-in link names its
+    /// own server, and a refusal says so. Claimed means claimed.
+    #[test]
+    fn connector_replies_are_claimed_by_what_was_asked() {
+        let ledger = Arc::new(Mutex::new(Ledger::default()));
+        {
+            let mut held = lock(&ledger);
+            for (id, method) in [
+                (5, "mcpServerStatus/list"),
+                (6, "mcpServerStatus/list"),
+                (7, "mcpServer/oauth/login"),
+                (8, "mcpServer/oauth/login"),
+                (9, "config/mcpServer/reload"),
+            ] {
+                held.requests.insert(id, (method.to_owned(), None));
+            }
+            held.mcp_asks.insert(5, McpAsk::List { first: true });
+            held.mcp_asks.insert(6, McpAsk::List { first: false });
+            held.mcp_asks.insert(
+                7,
+                McpAsk::SignIn {
+                    name: "github".into(),
+                },
+            );
+            held.mcp_asks.insert(
+                8,
+                McpAsk::SignIn {
+                    name: "drive".into(),
+                },
+            );
+        }
+        let lines = [
+            r#"{"id":5,"result":{"data":[{"name":"brave","authStatus":"oAuth","tools":{}}],"nextCursor":"p2"}}"#,
+            r#"{"id":6,"result":{"data":[{"name":"github","authStatus":"oAuth","tools":{}}]}}"#,
+            r#"{"id":7,"result":{"authorizationUrl":"https://auth.example/x","loginId":"l1"}}"#,
+            r#"{"id":8,"error":{"message":"no such server"}}"#,
+            r#"{"id":9,"result":{}}"#,
+        ]
+        .join("\n")
+            + "\n";
+        let (events, _) = drain_with(&lines, Arc::clone(&ledger));
+        let listed: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                RuntimeEvent::McpServersListed {
+                    servers,
+                    next_cursor,
+                    replace,
+                } => Some((servers[0].name.clone(), next_cursor.clone(), *replace)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                ("brave".to_owned(), Some("p2".to_owned()), true),
+                ("github".to_owned(), None, false),
+            ]
+        );
+        assert!(events.contains(&RuntimeEvent::McpSignInUrl {
+            name: "github".into(),
+            url: "https://auth.example/x".into(),
+        }));
+        // A refused sign-in finishes that sign-in; it is never a provider
+        // failure, which would end the session listing and mark Codex failed.
+        assert!(events.contains(&RuntimeEvent::McpSignInFinished {
+            name: "drive".into(),
+            success: false,
+            error: Some("Codex could not start the sign-in (no such server)".into()),
+        }));
+        // The stream's end is the harness's one launch failure; nothing
+        // here may add another.
+        assert!(
+            !events.iter().any(|event| matches!(
+                event,
+                RuntimeEvent::Failure(failure) if failure.kind != RuntimeFailureKind::Launch
+            )),
+            "{events:?}"
+        );
+        let held = lock(&ledger);
+        assert!(held.mcp_asks.is_empty() && held.requests.is_empty());
+    }
+
+    /// A refused connector list, re-read or model catalogue leaves the
+    /// provider healthy: each says so on its own event.
+    #[test]
+    fn side_refusals_never_fail_the_provider() {
+        let ledger = Arc::new(Mutex::new(Ledger::default()));
+        {
+            let mut held = lock(&ledger);
+            for (id, method) in [
+                (5, "mcpServerStatus/list"),
+                (6, "config/mcpServer/reload"),
+                (7, "model/list"),
+            ] {
+                held.requests.insert(id, (method.to_owned(), None));
+            }
+            held.mcp_asks.insert(5, McpAsk::List { first: true });
+        }
+        let lines = [
+            r#"{"id":5,"error":{"message":"busy"}}"#,
+            r#"{"id":6,"error":{"message":"bad toml"}}"#,
+            r#"{"id":7,"error":{"message":"offline"}}"#,
+        ]
+        .join("\n")
+            + "\n";
+        let (events, _) = drain_with(&lines, Arc::clone(&ledger));
+        assert!(events.contains(&RuntimeEvent::McpListFailed {
+            reason: "Codex could not list its connectors (busy)".into(),
+        }));
+        assert!(events.contains(&RuntimeEvent::McpListFailed {
+            reason: "Codex could not re-read its connectors (bad toml)".into(),
+        }));
+        assert!(events.iter().any(|event| matches!(
+            event,
+            RuntimeEvent::ModelsRefused { reason } if reason.contains("offline")
+        )));
+        // The stream's end is the harness's one launch failure; nothing
+        // here may add another.
+        assert!(
+            !events.iter().any(|event| matches!(
+                event,
+                RuntimeEvent::Failure(failure) if failure.kind != RuntimeFailureKind::Launch
+            )),
+            "{events:?}"
+        );
     }
 
     #[test]

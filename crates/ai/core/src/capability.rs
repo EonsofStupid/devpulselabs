@@ -16,6 +16,9 @@ pub enum Capability {
     SteerTurn,
     Approvals,
     Tools,
+    /// The provider reports its MCP connectors (each server's sign-in,
+    /// whether it runs, its tools), and can sign one in or re-read them.
+    Connectors,
     Diffs,
     Plans,
     Attachments,
@@ -43,6 +46,7 @@ impl Capability {
             Self::SteerTurn => "steer turn",
             Self::Approvals => "approvals",
             Self::Tools => "tools",
+            Self::Connectors => "connectors",
             Self::Diffs => "diffs",
             Self::Plans => "plans",
             Self::Attachments => "attachments",
@@ -60,7 +64,7 @@ impl Capability {
     /// Every capability in the vocabulary. Exhaustive by construction —
     /// `slug`'s match fails to compile if a variant is added without one,
     /// and this array is what proves the round-trip covers them all.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::ReadSessions,
         Self::PageHistory,
         Self::LiveTail,
@@ -72,6 +76,7 @@ impl Capability {
         Self::SteerTurn,
         Self::Approvals,
         Self::Tools,
+        Self::Connectors,
         Self::Diffs,
         Self::Plans,
         Self::Attachments,
@@ -102,6 +107,7 @@ impl Capability {
             Self::SteerTurn => "steer-turn",
             Self::Approvals => "approvals",
             Self::Tools => "tools",
+            Self::Connectors => "connectors",
             Self::Diffs => "diffs",
             Self::Plans => "plans",
             Self::Attachments => "attachments",
@@ -142,6 +148,9 @@ pub fn qualified_capabilities(capabilities: RuntimeCapabilities) -> Vec<Capabili
     }
     if capabilities.list_sessions {
         qualified.push(Capability::ReadSessions);
+    }
+    if capabilities.connectors {
+        qualified.push(Capability::Connectors);
     }
     qualified
 }
@@ -196,13 +205,16 @@ mod tests {
         let qualified = qualified_capabilities(RuntimeCapabilities::default());
         assert!(!qualified.contains(&Capability::ReadSessions));
         assert!(!qualified.contains(&Capability::ResumeSession));
+        assert!(!qualified.contains(&Capability::Connectors));
 
         let full = qualified_capabilities(RuntimeCapabilities {
             load_session: true,
             list_sessions: true,
             permission_modes: true,
+            connectors: true,
         });
         assert!(full.contains(&Capability::ReadSessions));
         assert!(full.contains(&Capability::ResumeSession));
+        assert!(full.contains(&Capability::Connectors));
     }
 }
