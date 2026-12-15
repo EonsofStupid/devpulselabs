@@ -1324,10 +1324,8 @@ impl<T: Transport> RuntimeGuard<T> {
             last_request_at: Instant::now(),
         });
         self.pilot.clear_captures_for(egui_viewport);
-        self.pilot.queue_viewport_command(
-            egui_viewport,
-            egui::ViewportCommand::Screenshot(egui::UserData::default()),
-        );
+        self.pilot
+            .queue_viewport_command(egui_viewport, self.pilot.screenshot_command(egui_viewport));
         self.request_viewport_repaint(egui_viewport, &viewport);
     }
 
@@ -1385,7 +1383,7 @@ impl<T: Transport> RuntimeGuard<T> {
             if pending.last_request_at.elapsed() >= Duration::from_millis(250) {
                 self.pilot.queue_viewport_command(
                     pending.egui_viewport,
-                    egui::ViewportCommand::Screenshot(egui::UserData::default()),
+                    self.pilot.screenshot_command(pending.egui_viewport),
                 );
                 pending.last_request_at = Instant::now();
             }
@@ -1432,7 +1430,7 @@ impl<T: Transport> RuntimeGuard<T> {
             self.pending_capture = Some(pending);
             self.pilot.queue_viewport_command(
                 capture.viewport,
-                egui::ViewportCommand::Screenshot(egui::UserData::default()),
+                self.pilot.screenshot_command(capture.viewport),
             );
             self.ctx.request_repaint_of(capture.viewport);
             return;
@@ -2218,6 +2216,7 @@ fn action_batches(
                     delta: egui::vec2(*delta_x, *delta_y),
                     phase: egui::TouchPhase::Move,
                     modifiers,
+                    source: egui::MouseWheelSource::Wheel,
                 }],
             )])
         }
@@ -2573,8 +2572,8 @@ fn write_capture(
     viewport: ViewportDescriptor,
     image: &egui::ColorImage,
 ) -> Result<CaptureResult, PilotError> {
-    let mut rgba = Vec::with_capacity(image.pixels.len() * 4);
-    for pixel in &image.pixels {
+    let mut rgba = Vec::with_capacity(image.pixels().len() * 4);
+    for pixel in image.pixels() {
         rgba.extend_from_slice(&pixel.to_array());
     }
     let hash = protocol::stable_hash(&rgba);
@@ -2599,8 +2598,8 @@ fn write_capture(
         image::ImageEncoder::write_image(
             encoder,
             &rgba,
-            image.size[0] as u32,
-            image.size[1] as u32,
+            image.resolution()[0] as u32,
+            image.resolution()[1] as u32,
             image::ExtendedColorType::Rgba8,
         )
         .map_err(|error| PilotError {
@@ -2616,7 +2615,7 @@ fn write_capture(
         content_hash: hash,
         renderer_key: renderer_key.into(),
         viewport: Some(viewport),
-        logical_size: Some([image.size[0] as u32, image.size[1] as u32]),
+        logical_size: Some([image.resolution()[0] as u32, image.resolution()[1] as u32]),
     })
 }
 
@@ -2646,8 +2645,8 @@ fn geometry_hash(frame: &SemanticFrame, viewport: &protocol::ViewportId) -> Stri
 }
 
 fn pixel_hash(image: &egui::ColorImage) -> String {
-    let mut rgba = Vec::with_capacity(image.pixels.len() * 4);
-    for pixel in &image.pixels {
+    let mut rgba = Vec::with_capacity(image.pixels().len() * 4);
+    for pixel in image.pixels() {
         rgba.extend_from_slice(&pixel.to_array());
     }
     protocol::stable_hash(&rgba)

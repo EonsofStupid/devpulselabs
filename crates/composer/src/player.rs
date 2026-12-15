@@ -128,7 +128,7 @@ pub(crate) fn modal(ctx: &egui::Context, pv: &mut Preview, tone: Tone) -> Option
     let mut act = None;
     let title = pv.source.name();
 
-    let resp = egui::Modal::new(egui::Id::new("composer.preview"))
+    let resp = egui::Modal::new(egui::Id::unique("composer.preview"))
         .backdrop_color(egui::Color32::from_black_alpha(184))
         .frame(
             egui::Frame::new()
@@ -294,7 +294,7 @@ fn icon_btn(ui: &mut egui::Ui, icon: &str, key: &str) -> egui::Response {
     });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("pv-btn", key)),
+        egui::Id::unique(("pv-btn", key)),
         Sense::click(),
     )
 }
@@ -313,7 +313,7 @@ fn word_btn(
         });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("pv-word", key)),
+        egui::Id::unique(("pv-word", key)),
         Sense::click(),
     )
 }

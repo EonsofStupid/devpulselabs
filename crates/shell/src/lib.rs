@@ -169,7 +169,7 @@ impl Shell {
         // popup's own frame and heading: the list scrolls inside it (R314).
         let top = cl::Fluid::of(ui.ctx().content_rect()).topbar_height();
         let max_height = (status.min.y - 12.0 - top - 16.0 - 2.0 * 14.0 - 32.0).max(120.0);
-        let area = egui::Area::new(egui::Id::new("dpl_providers_popup"))
+        let area = egui::Area::new(egui::Id::unique("dpl_providers_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(
                 (status.max.x - width - cl::space::S4).max(status.min.x),
@@ -226,7 +226,7 @@ impl Shell {
         let tone = self.active_tone();
         let worn = cl::chrome_preset(surface).map(|p| p.id);
         let width = 340.0;
-        let area = egui::Area::new(egui::Id::new("dpl_presets_popup"))
+        let area = egui::Area::new(egui::Id::unique("dpl_presets_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(
                 status.min.x + cl::space::S4,
@@ -346,7 +346,7 @@ impl Shell {
         let tap = cl::Fluid::of(ui.ctx().content_rect()).tap_min();
         // The cell sits on the status bar's right, so the card opens there.
         let width = 380.0_f32.min(status.width() - cl::space::S4 * 2.0);
-        let area = egui::Area::new(egui::Id::new("dpl_backend_popup"))
+        let area = egui::Area::new(egui::Id::unique("dpl_backend_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(
                 (status.max.x - width - cl::space::S4).max(status.min.x),
@@ -420,7 +420,7 @@ impl Shell {
         // The jobs cell sits on the status bar's right, so the board opens
         // there, above its own cell (the Providers popup's idiom).
         let width = 360.0;
-        let area = egui::Area::new(egui::Id::new("dpl_jobs_popup"))
+        let area = egui::Area::new(egui::Id::unique("dpl_jobs_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(
                 (status.max.x - width - cl::space::S4).max(status.min.x),
@@ -501,7 +501,7 @@ impl Shell {
         let node = |key: &str| PilotId::new("shell.library").child(&PilotKey::new(key));
         // The cell sits on the status bar's left, so the card opens there.
         let width = 420.0_f32.min(status.width() - cl::space::S4 * 2.0);
-        let area = egui::Area::new(egui::Id::new("dpl_library_popup"))
+        let area = egui::Area::new(egui::Id::unique("dpl_library_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(
                 status.min.x + cl::space::S4,
@@ -699,7 +699,7 @@ fn job_row(ui: &mut egui::Ui, row: &dpl_fabric::JobRow, surface: &str, tone: cl:
             if !row.running() {
                 // The whole dressed plate is the hit target (touch law);
                 // prior-frame hover lights it, the way the preset rows do.
-                let id = egui::Id::new(("dpl_jobs_clear", row.job.0));
+                let id = egui::Id::unique(("dpl_jobs_clear", row.job.0));
                 let state = surface_state(false, last_hovered(ui, id));
                 let plate = cl::dressed(surface, cl::Intent::Chrome, tone, state).show(ui, |ui| {
                     ui.label(egui::RichText::new("Clear").small().strong());
@@ -795,7 +795,7 @@ fn preset_row(
     tone: cl::Tone,
     worn: bool,
 ) -> bool {
-    let id = egui::Id::new(("dpl_preset_row", preset.id));
+    let id = egui::Id::unique(("dpl_preset_row", preset.id));
     let state = surface_state(worn, last_hovered(ui, id));
     // The row's inks come from the preset's OWN resolution, so the text stays
     // legible on whatever fill the coordinate paints.
@@ -1495,7 +1495,7 @@ impl Shell {
             egui::pos2(content.max.x - size.x - 12.0, content.min.y + 12.0),
             size,
         );
-        let resp = ui.interact(rect, egui::Id::new("dpl_fullbleed_exit"), Sense::click());
+        let resp = ui.interact(rect, egui::Id::unique("dpl_fullbleed_exit"), Sense::click());
         let painter = ui.painter();
         painter.rect_filled(
             rect,
@@ -1579,7 +1579,7 @@ impl Shell {
         let restart = &mut self.restart;
         // The top bar's own margin, so the strip lines up under it.
         let margin = egui::Margin::symmetric(14, 8);
-        let strip = egui::Area::new(egui::Id::new("dpl_library_line"))
+        let strip = egui::Area::new(egui::Id::unique("dpl_library_line"))
             .order(egui::Order::Tooltip)
             .fixed_pos(top.left_bottom())
             .show(ui.ctx(), |ui| {
@@ -1767,7 +1767,7 @@ impl Shell {
             .map(|h| {
                 let id = h.spec().id;
                 ui.ctx().animate_bool_with_time(
-                    egui::Id::new(("dpl_rail_unfold", id.0)),
+                    egui::Id::unique(("dpl_rail_unfold", id.0)),
                     self.open_house == Some(id),
                     0.18,
                 )
@@ -1946,7 +1946,7 @@ impl Shell {
         let rect = Rect::from_min_max(egui::pos2(content.max.x - w, content.min.y), content.max);
         // The plate swallows pointer input so content beneath the overlay
         // never receives stray clicks (the fullbleed-exit precedent).
-        ui.interact(rect, egui::Id::new("dpl_inspector_bg"), Sense::click());
+        ui.interact(rect, egui::Id::unique("dpl_inspector_bg"), Sense::click());
         // The exposed left edge wears the well's hard-edged black
         // diffusion — the same scatter `frame_overlay` paints; painted
         // depth, never blur (doctrine).

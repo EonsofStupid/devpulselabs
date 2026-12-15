@@ -562,7 +562,7 @@ impl Startup {
                 [ui.available_width(), fluid.tap_min()],
                 egui::TextEdit::singleline(&mut self.label)
                     .hint_text("My library")
-                    .vertical_align(egui::Align::Center),
+                    .align(egui::Align2::LEFT_CENTER),
             ),
             "Name a new library. An existing library keeps its own name.",
         );
@@ -615,7 +615,7 @@ impl Startup {
                     [ui.available_width(), fluid.tap_min()],
                     egui::TextEdit::singleline(&mut self.folder)
                         .hint_text("Paste the library folder's full path")
-                        .vertical_align(egui::Align::Center),
+                        .align(egui::Align2::LEFT_CENTER),
                 ),
                 "Choose an existing DevPULSE library or an empty folder. Existing files are not moved.",
             );
@@ -707,7 +707,7 @@ impl Startup {
                 [ui.available_width(), fluid.tap_min()],
                 egui::TextEdit::singleline(&mut self.label)
                     .hint_text("My library")
-                    .vertical_align(egui::Align::Center),
+                    .align(egui::Align2::LEFT_CENTER),
             ),
             "Name the new library.",
         );
@@ -813,7 +813,7 @@ impl Startup {
                     [ui.available_width(), fluid.tap_min()],
                     egui::TextEdit::singleline(&mut bring.source)
                         .hint_text("The folder that holds content, assets and .userdata")
-                        .vertical_align(egui::Align::Center),
+                        .align(egui::Align2::LEFT_CENTER),
                 ),
                 "The folder that holds your content, assets and .userdata folders. It is only read.",
             )
@@ -859,7 +859,7 @@ impl Startup {
                         [ui.available_width(), fluid.tap_min()],
                         egui::TextEdit::singleline(&mut bring.folder)
                             .hint_text("Paste a new or empty folder's full path")
-                            .vertical_align(egui::Align::Center),
+                            .align(egui::Align2::LEFT_CENTER),
                     ),
                     "A folder that doesn't exist yet, or is empty. The library is made there.",
                 )
@@ -934,7 +934,7 @@ impl Startup {
                 [ui.available_width(), fluid.tap_min()],
                 egui::TextEdit::singleline(&mut self.place)
                     .hint_text("Paste the full path of the folder that holds library.json")
-                    .vertical_align(egui::Align::Center),
+                    .align(egui::Align2::LEFT_CENTER),
             );
             track(ui, &place, "place", Role::TextInput, "Where it is now");
             if cl::tip(

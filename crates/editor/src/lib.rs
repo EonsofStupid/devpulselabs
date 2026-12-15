@@ -946,7 +946,11 @@ impl Editor {
         );
 
         // Tap → select (topmost block, else background).
-        let resp = ui.interact(stage, ui.id().with("dpl_editor_stage"), Sense::click());
+        let resp = ui.interact(
+            stage,
+            ui.scope_id().with("dpl_editor_stage"),
+            Sense::click(),
+        );
         let mut picked = None;
         if let Some(pos) = resp.interact_pointer_pos() {
             if resp.clicked() {
@@ -971,10 +975,10 @@ impl Editor {
             let text = words.text.to_owned();
             let line = ui.interact(
                 *rect,
-                ui.id().with(("dpl_editor_line", block_id)),
+                ui.scope_id().with(("dpl_editor_line", block_id)),
                 Sense::click(),
             );
-            line.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
+            line.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &text));
             ui.pilot_track(
                 &line,
                 NodeMetadata::new(
@@ -1152,7 +1156,7 @@ impl Editor {
     fn link_menu_ui(&mut self, ui: &mut Ui, under: Rect) {
         let state = self.link_state();
         let changes = dpl_doc::link::changes(&self.slide);
-        let area = egui::Area::new(ui.id().with("dpl_editor_link_menu"))
+        let area = egui::Area::new(ui.scope_id().with("dpl_editor_link_menu"))
             .order(egui::Order::Foreground)
             .fixed_pos(under.left_bottom() + egui::vec2(0.0, cl::space::S1));
         area.show(ui.ctx(), |ui| {
@@ -1342,7 +1346,7 @@ impl Editor {
             return;
         };
         let (mut save, mut cancel) = (false, false);
-        let area = egui::Area::new(ui.id().with("dpl_editor_naming"))
+        let area = egui::Area::new(ui.scope_id().with("dpl_editor_naming"))
             .order(egui::Order::Foreground)
             .fixed_pos(under.left_bottom() + egui::vec2(0.0, cl::space::S1));
         area.show(ui.ctx(), |ui| {
@@ -1451,7 +1455,7 @@ impl Editor {
         };
         let (mut ok, mut cancel) = (false, false);
         let now = ui.input(|i| i.time);
-        let area = egui::Area::new(ui.id().with("dpl_editor_spread"))
+        let area = egui::Area::new(ui.scope_id().with("dpl_editor_spread"))
             .order(egui::Order::Foreground)
             .fixed_pos(under.left_bottom() + egui::vec2(0.0, cl::space::S1));
         area.show(ui.ctx(), |ui| {
@@ -2007,7 +2011,7 @@ impl Editor {
                         card_edge(&painter, rect, resp.hovered() || chosen || tried);
                         resp.widget_info(|| {
                             egui::WidgetInfo::selected(
-                                egui::WidgetType::Button,
+                                egui::Role::Button,
                                 true,
                                 chosen,
                                 &look.label,
@@ -2112,8 +2116,12 @@ impl Editor {
             .find_map(|field| self.slide.item_words(slot, n, &field.id))
             .filter(|words| !words.is_empty())
             .map_or_else(|| format!("Item {}", n + 1), str::to_owned);
-        let target = ui.interact(rect, ui.id().with(("dpl_editor_item", id)), Sense::click());
-        target.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
+        let target = ui.interact(
+            rect,
+            ui.scope_id().with(("dpl_editor_item", id)),
+            Sense::click(),
+        );
+        target.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
         ui.pilot_track(
             &target,
             NodeMetadata::new(
@@ -2376,12 +2384,7 @@ impl Editor {
                         );
                         card_edge(&painter, rect, resp.hovered());
                         resp.widget_info(|| {
-                            egui::WidgetInfo::selected(
-                                egui::WidgetType::Button,
-                                true,
-                                picked,
-                                def.label,
-                            )
+                            egui::WidgetInfo::selected(egui::Role::Button, true, picked, def.label)
                         });
                         ui.pilot_track(
                             &resp,
@@ -2629,7 +2632,7 @@ impl Editor {
     fn line_menu_ui(&mut self, ui: &mut Ui, id: &str, under: Rect) {
         let state = self.line_state(id);
         let changes = dpl_doc::link::line_changes(&self.slide, id);
-        let area = egui::Area::new(ui.id().with("dpl_editor_line_menu"))
+        let area = egui::Area::new(ui.scope_id().with("dpl_editor_line_menu"))
             .order(egui::Order::Foreground)
             .fixed_pos(under.left_bottom() + egui::vec2(0.0, cl::space::S1));
         area.show(ui.ctx(), |ui| {
@@ -2815,12 +2818,7 @@ impl Editor {
                         let tried = trying.as_ref().is_some_and(|t| t.as_deref() == look_id);
                         card_edge(&painter, rect, resp.hovered() || chosen || tried);
                         resp.widget_info(|| {
-                            egui::WidgetInfo::selected(
-                                egui::WidgetType::Button,
-                                true,
-                                chosen,
-                                label,
-                            )
+                            egui::WidgetInfo::selected(egui::Role::Button, true, chosen, label)
                         });
                         ui.pilot_track(
                             &resp,
@@ -2866,7 +2864,7 @@ impl Editor {
         ui.painter()
             .circle_stroke(dot.center(), 7.0, Stroke::new(1.5, cl::Tone::Amber.color()));
         let back = give_back_label(&self.slide, &self.styling.looks, knob);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, back));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, back));
         ui.pilot_track(
             &resp,
             NodeMetadata::new(
@@ -2899,7 +2897,7 @@ impl Editor {
             // value, so a name never breaks across lines.
             let (yours, whose, theirs) = self.comparison_parts(knob);
             let words = format!("Yours: {yours} · {whose}: {theirs}");
-            egui::Area::new(ui.id().with(("dpl_editor_compare", knob_key(knob))))
+            egui::Area::new(ui.scope_id().with(("dpl_editor_compare", knob_key(knob))))
                 .order(egui::Order::Foreground)
                 .fixed_pos(egui::pos2(
                     dot.left(),
@@ -3367,7 +3365,7 @@ fn chip_drawn(
         },
     );
     ui.add_space(cl::space::S1);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, label));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
     ui.pilot_track(
         &resp,
         NodeMetadata::new(
@@ -3409,7 +3407,7 @@ fn big_button(ui: &mut Ui, key: &str, label: &str, enabled: bool, tip: &str) -> 
             cl::ink::SUBTLE
         },
     );
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     ui.pilot_track(
         &resp,
         NodeMetadata::new(

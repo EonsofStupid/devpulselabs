@@ -120,7 +120,7 @@ impl ChatWindow {
         let scroll_height = (ui.max_rect().height() * 0.85 - fluid.tap_min() - 100.0).max(120.0);
         let mut open = true;
         egui::Window::new("New chat")
-            .id(egui::Id::new(NEW_CHAT_POPUP_ID.as_str()))
+            .id(egui::Id::unique(NEW_CHAT_POPUP_ID.as_str()))
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .open(&mut open).collapsible(false).resizable(true)
             .default_width((fluid.panel_width() * 1.6).min(ui.max_rect().width() * 0.85))
@@ -360,6 +360,7 @@ mod tests {
         window.open_new_chat(None);
         assert!(window.project_view.active.is_none());
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1100.0, 700.0])
             .build_ui_state(
                 |ui, state: &mut (ChatWindow, Vec<HostIntent>)| {
@@ -385,6 +386,7 @@ mod tests {
     #[test]
     fn unavailable_provider_still_allows_opening_new_chat_and_bots() {
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1100.0, 700.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -548,6 +550,7 @@ mod tests {
         let starter = starter_message(Some(&bot), "Check platform awareness.");
         window.runtime.set_draft(provider, starter.clone()).unwrap();
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1040.0, 640.0])
             .build_ui_state(
                 |ui, state: &mut (ChatWindow, Vec<HostIntent>)| {

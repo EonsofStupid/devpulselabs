@@ -247,7 +247,7 @@ pub fn loop_backdrop(
     contain: bool,
     tint: egui::Color32,
 ) -> Option<egui::Rect> {
-    let id = egui::Id::new(("dpl-video", path));
+    let id = egui::Id::unique(("dpl-video", path));
     let player = ui.ctx().data_mut(|d| {
         d.get_temp_mut_or_insert_with(id, || Player::open(path.to_path_buf()))
             .clone()

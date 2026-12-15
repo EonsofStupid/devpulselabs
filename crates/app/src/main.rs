@@ -2448,13 +2448,13 @@ impl eframe::App for App {
         // F12: egui's native inspection overlay — the UI debugger.
         if ctx.input(|i| i.key_pressed(egui::Key::F12)) {
             let open = ctx.data_mut(|d| {
-                let v = d.get_temp_mut_or(egui::Id::new("dpl-inspect"), false);
+                let v = d.get_temp_mut_or(egui::Id::unique("dpl-inspect"), false);
                 *v = !*v;
                 *v
             });
             tracing::info!(open, "inspection overlay toggled");
         }
-        if ctx.data(|d| d.get_temp(egui::Id::new("dpl-inspect")).unwrap_or(false)) {
+        if ctx.data(|d| d.get_temp(egui::Id::unique("dpl-inspect")).unwrap_or(false)) {
             egui::Window::new("inspection")
                 .default_size([360.0, 480.0])
                 .show(&ctx, |ui| {

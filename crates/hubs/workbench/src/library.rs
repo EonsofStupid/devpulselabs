@@ -373,7 +373,7 @@ pub(crate) fn templates_gallery(
             let spec = demo.spec();
             // The contract panel opens by default only where the stage keeps
             // room for the template beside it; the toggle opens it anywhere.
-            let open_id = egui::Id::new("workbench.library.contract.open");
+            let open_id = egui::Id::unique("workbench.library.contract.open");
             let wide = ui.available_width() >= CONTRACT_BESIDE_MIN_WIDTH;
             let contract_open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(wide);
             let back = ui.horizontal(|ui| {

@@ -419,7 +419,7 @@ impl Drive {
         let mut action = None;
         if let Some(pending) = self.pending.as_mut() {
             let now = Instant::now();
-            egui::Modal::new(egui::Id::new("dpl-drive-approval")).show(ctx, |ui| {
+            egui::Modal::new(egui::Id::unique("dpl-drive-approval")).show(ctx, |ui| {
                 ui.set_width(720.0);
                 ui.set_min_height(380.0);
                 ui.label(time_left(pending.call.deadline, now));

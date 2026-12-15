@@ -109,7 +109,7 @@ impl Viziwiz {
 
                         let resp = ui.interact(
                             full,
-                            egui::Id::new("viziwiz-region-drag"),
+                            egui::Id::unique("viziwiz-region-drag"),
                             Sense::click_and_drag(),
                         );
                         let state_word = match region.mode {

@@ -155,7 +155,7 @@ pub fn set_audience(ctx: &egui::Context, on: bool) {
 }
 
 fn audience_id() -> egui::Id {
-    egui::Id::new("dpl.slides.audience")
+    egui::Id::unique("dpl.slides.audience")
 }
 
 /// A linked file whose location is offline (ST5): its cached poster, or a

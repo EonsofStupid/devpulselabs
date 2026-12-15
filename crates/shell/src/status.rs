@@ -177,7 +177,7 @@ pub fn grid(
         egui::pos2(left.max.x + cl::space::S3, bar.min.y),
         egui::pos2(right.min.x - cl::space::S3, bar.max.y),
     );
-    let needed_id = ui.id().with("dpl_status_center_needed");
+    let needed_id = ui.scope_id().with("dpl_status_center_needed");
     let needed: f32 = ui.ctx().data(|d| d.get_temp(needed_id)).unwrap_or(0.0);
     if middle.width() >= needed {
         let used = lane(ui, middle, Lane::Center, cx, &[], &mut actions);

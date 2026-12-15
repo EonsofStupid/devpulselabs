@@ -843,7 +843,7 @@ fn bar_chip(ui: &mut egui::Ui, text: &str, ns: usize, key: &str) -> egui::Respon
     });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("browse-chip", ns, key.to_string())),
+        egui::Id::unique(("browse-chip", ns, key.to_string())),
         Sense::click(),
     )
 }

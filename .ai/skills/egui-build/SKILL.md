@@ -1,6 +1,6 @@
 ---
 name: egui-build
-description: Execute an approved port plan in the pure-Rust egui app — Rust drives everything, no shortcuts, draft then a mandatory self-review/improve pass before commit. Carries the egui 0.35 API facts and the ColdLight paint vocabulary.
+description: Execute an approved port plan in the pure-Rust egui app — Rust drives everything, no shortcuts, draft then a mandatory self-review/improve pass before commit. Carries the egui 0.38 API facts and the ColdLight paint vocabulary.
 metadata:
   group: code
 ---
@@ -39,7 +39,7 @@ review-and-improve pass on your own draft before the commit.
   source didn't emit.
 - **ffmpeg stays a subprocess** (ADR-009). No ffmpeg-sys/-next crates, ever.
 
-## egui 0.35 API facts (learned by reading the crate — do not fight them)
+## egui 0.38 API facts (learned by reading the crate — do not fight them)
 
 - Panels are unified: `egui::Panel::{top,bottom,left,right}(...)` with `.exact_size()`,
   `.show_separator_line(false)`, `.frame(...)`; `.show(ui, ...)` takes `&mut Ui`.
@@ -49,10 +49,25 @@ review-and-improve pass on your own draft before the commit.
   `set_theme(ThemePreference::Dark)`.
 - `Shadow { offset: [i8; 2], blur: u8, spread: u8, color }`; `CornerRadius` is u8;
   strokes use `StrokeKind::Inside` for crisp inner edges.
-- Screenshots: `ViewportCommand::Screenshot(UserData)` → `Event::Screenshot { image }`
-  (the harness in `crates/app` already does this).
-- Glyph coverage is narrow — many unicode symbols render □. Verify any new glyph in a
-  screenshot, or use the sprite/vector path instead of text.
+- Screenshots come back through a callback: `ctx.request_screenshot(|image| …)` or
+  `ViewportCommand::Screenshot(ScreenshotCallback)`; `Event::Screenshot` is gone. The
+  harness is `crates/shell/src/screenshot.rs`; EguiPilotAI asks
+  `pilot.screenshot_command(viewport)`.
+- Ids: `Id::new` is deprecated. `Id::unique(source)` is a root id (same hash);
+  `IdSalt::new(source)` is a salt local to its parent (`Atom::custom` and
+  `id_salt(...)` take one). `Ui::id` is `Ui::scope_id`.
+- Accessibility roles are `egui::Role` (accesskit's), not `WidgetType`: `TextEdit` is
+  `Role::TextInput`, `Checkbox` is `Role::CheckBox`, `Other` is `Role::Unknown`.
+- `ColorImage` exposes `resolution()` and `pixels()`; `ScrollArea`'s state gives
+  `clamped_offset()` / `unclamped_offset()`; `TextEdit::align(Align2)` replaces
+  `vertical_align`; `Event::MouseWheel` carries a `source: MouseWheelSource`.
+- Glyphs: the app's fonts are `dpl_coldlight::install_fonts` — egui's defaults with
+  the emoji fonts (`monochrome_emoji_fonts`), the Phosphor icons, the pool, and
+  JetBrains Mono last as the symbol fallback. Anything still missing draws □, so a
+  button carries a drawn registry icon (`cl::draw_icon`), never a font glyph.
+- UI tests: `egui_kittest` panics on a missing glyph. Build every harness with
+  `.with_context_setup(dpl_coldlight::install_fonts)` so it draws what the app draws.
+  A new area lays out a frame after it opens: step until its label is there.
 - epaint has no arc primitive — ring sectors and curved shapes are triangle-strip
   meshes (`Mesh` + `quad()`-style helpers in coldlight).
 - When an API surprises you, read the crate source in `~/.cargo/registry` — do not

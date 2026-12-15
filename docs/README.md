@@ -175,6 +175,7 @@ and its proof folder are preserved historical evidence, not current acceptance.
 | [`runbook/sccache-shared-build-cache.md`](runbook/sccache-shared-build-cache.md) | The shared build cache. |
 | [`plans/crate-consolidation-review.md`](plans/crate-consolidation-review.md) | The crate census review. |
 | [`plans/rendering-stack.md`](plans/rendering-stack.md) | The rendering and widget stack (its "ADR-011" number collides; **P2** renumbers). |
+| [`plans/egui-038.md`](plans/egui-038.md) | egui 0.38: the whole family at once, with its design pass (in flight). |
 
 ## EguiPilotAI (the harness)
 

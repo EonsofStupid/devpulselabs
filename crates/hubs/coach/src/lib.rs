@@ -1370,7 +1370,7 @@ impl CoachHub {
         let eta = eta_hint(item.complexity);
         let mut open = true;
         egui::Window::new("Analyze & import?")
-            .id(egui::Id::new("coach_import_confirm"))
+            .id(egui::Id::unique("coach_import_confirm"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)

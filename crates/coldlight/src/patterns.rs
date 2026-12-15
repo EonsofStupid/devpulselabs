@@ -114,7 +114,7 @@ pub fn lift_tile<R>(
 ) -> (Response, R) {
     let (outer, response) = ui.allocate_exact_size(lift_reserve(resting), Sense::click());
 
-    let id = Id::new(("cl.lift_tile", id_salt));
+    let id = Id::unique(("cl.lift_tile", id_salt));
     let raised = response.hovered() || response.has_focus();
     let t = ui.ctx().animate_bool_with_time(
         id,
@@ -248,7 +248,7 @@ pub fn carousel_row(
     // One physical pixel of tolerance: anything less is sub-pixel jitter
     // from the scroll animation, not content the operator cannot see.
     let pixel = ui.ctx().pixels_per_point().recip();
-    let offset = output.state.offset.x;
+    let offset = output.state.clamped_offset().x;
     let overflow = (output.content_size.x - output.inner_rect.width()).max(0.0);
     CarouselRow {
         can_left: offset > pixel,
@@ -670,7 +670,7 @@ mod tests {
         let mut seen = None;
         ctx.run_ui(Default::default(), |ui| {
             let want = bleed_control_width(ui, "Providers");
-            let got = bleed_control(ui, Id::new("test.bleed"), "Providers", roll, None);
+            let got = bleed_control(ui, Id::unique("test.bleed"), "Providers", roll, None);
             seen = Some((want, got.rect.width(), got.rect.height()));
         })
         .textures_delta

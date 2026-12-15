@@ -587,6 +587,20 @@ impl PilotHandle {
         lock(&self.shared).viewport_commands.len()
     }
 
+    /// A screenshot request for `viewport` whose image joins the captures.
+    /// egui hands a screenshot to the callback its request carried (0.38),
+    /// so the request is built here, where the captures live.
+    pub fn screenshot_command(&self, viewport: egui::ViewportId) -> egui::ViewportCommand {
+        let shared = Arc::downgrade(&self.shared);
+        egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |image| {
+            if let Some(shared) = shared.upgrade() {
+                lock(&shared)
+                    .captures
+                    .push_back(CapturedImage { viewport, image });
+            }
+        }))
+    }
+
     pub fn take_capture(&self) -> Option<CapturedImage> {
         lock(&self.shared).captures.pop_front()
     }
@@ -1039,17 +1053,6 @@ impl egui::Plugin for EguiPilotPlugin {
         let mut shared = lock(&self.shared);
         sync_viewports(&mut shared, input);
         input.time = shared.clock.resolve_input(input.time);
-        for event in &input.events {
-            if let egui::Event::Screenshot {
-                viewport_id, image, ..
-            } = event
-            {
-                shared.captures.push_back(CapturedImage {
-                    viewport: *viewport_id,
-                    image: Arc::clone(image),
-                });
-            }
-        }
         if let Some(index) = shared
             .input
             .iter()
@@ -1178,7 +1181,7 @@ fn coach_pass(shared: &mut SharedState, ui: &egui::Ui, viewport: egui::ViewportI
         .unwrap_or_default();
     let painter = ui.ctx().layer_painter(egui::LayerId::new(
         egui::Order::Foreground,
-        egui::Id::new("eguipilotai.coach"),
+        egui::Id::unique("eguipilotai.coach"),
     ));
     let frame = coach::CoachFrame {
         viewport,
@@ -1632,20 +1635,20 @@ fn announced_state(metadata: &NodeMetadata) -> Option<bool> {
     metadata.checked.or(metadata.selected)
 }
 
-fn widget_type(role: Role) -> egui::WidgetType {
+fn widget_type(role: Role) -> egui::Role {
     match role {
-        Role::Button | Role::Tab | Role::MenuItem => egui::WidgetType::Button,
-        Role::Link => egui::WidgetType::Link,
-        Role::Checkbox => egui::WidgetType::Checkbox,
-        Role::Radio => egui::WidgetType::RadioButton,
-        Role::TextInput => egui::WidgetType::TextEdit,
-        Role::Slider => egui::WidgetType::Slider,
-        Role::ComboBox => egui::WidgetType::ComboBox,
-        Role::Image => egui::WidgetType::Image,
-        Role::Progress => egui::WidgetType::ProgressIndicator,
-        Role::Window | Role::Dialog => egui::WidgetType::Window,
-        Role::Label | Role::Heading | Role::Status | Role::Alert => egui::WidgetType::Label,
-        _ => egui::WidgetType::Other,
+        Role::Button | Role::Tab | Role::MenuItem => egui::Role::Button,
+        Role::Link => egui::Role::Link,
+        Role::Checkbox => egui::Role::CheckBox,
+        Role::Radio => egui::Role::RadioButton,
+        Role::TextInput => egui::Role::TextInput,
+        Role::Slider => egui::Role::Slider,
+        Role::ComboBox => egui::Role::ComboBox,
+        Role::Image => egui::Role::Image,
+        Role::Progress => egui::Role::ProgressIndicator,
+        Role::Window | Role::Dialog => egui::Role::Window,
+        Role::Label | Role::Heading | Role::Status | Role::Alert => egui::Role::Label,
+        _ => egui::Role::Unknown,
     }
 }
 
@@ -1708,19 +1711,19 @@ mod tests {
         ctx.enable_accesskit();
         let mut output = ctx.run_ui(Default::default(), |ui| {
             let (_, rect) = ui.allocate_space(egui::vec2(80.0, 24.0));
-            let row = ui.interact(rect, egui::Id::new("row.selected"), egui::Sense::click());
+            let row = ui.interact(rect, egui::Id::unique("row.selected"), egui::Sense::click());
             let mut metadata = NodeMetadata::new(PilotId::new("rows.codex"), Role::Tab, "Codex");
             metadata.selected = Some(true);
             ui.pilot_track(&row, metadata);
 
             let (_, rect) = ui.allocate_space(egui::vec2(80.0, 24.0));
-            let other = ui.interact(rect, egui::Id::new("row.other"), egui::Sense::click());
+            let other = ui.interact(rect, egui::Id::unique("row.other"), egui::Sense::click());
             let mut metadata = NodeMetadata::new(PilotId::new("rows.grok"), Role::Tab, "Grok");
             metadata.selected = Some(false);
             ui.pilot_track(&other, metadata);
 
             let (_, rect) = ui.allocate_space(egui::vec2(80.0, 24.0));
-            let plain = ui.interact(rect, egui::Id::new("row.plain"), egui::Sense::click());
+            let plain = ui.interact(rect, egui::Id::unique("row.plain"), egui::Sense::click());
             ui.pilot_track(&plain, NodeMetadata::new(SAVE, Role::Button, "Save"));
         });
         output.textures_delta.clear();
@@ -1758,7 +1761,11 @@ mod tests {
         );
         ctx.run_ui(input, |ui| {
             let (_, rect) = ui.allocate_space(egui::vec2(80.0, 24.0));
-            let response = ui.interact(rect, egui::Id::new("logical-focus"), egui::Sense::click());
+            let response = ui.interact(
+                rect,
+                egui::Id::unique("logical-focus"),
+                egui::Sense::click(),
+            );
             response.request_focus();
             assert!(!response.has_focus());
             ui.pilot_track(&response, NodeMetadata::new(SAVE, Role::Button, "Save"));
@@ -2339,7 +2346,7 @@ mod tests {
             let value = value.to_string();
             ctx.run_ui(Default::default(), |ui| {
                 let (_, rect) = ui.allocate_space(egui::vec2(80.0, 24.0));
-                let response = ui.interact(rect, egui::Id::new("status"), egui::Sense::click());
+                let response = ui.interact(rect, egui::Id::unique("status"), egui::Sense::click());
                 ui.pilot_track(
                     &response,
                     NodeMetadata::new(SAVE, Role::Status, "Status").value(value.clone()),

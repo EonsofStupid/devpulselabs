@@ -110,9 +110,7 @@ pub(crate) fn control(
 
     // A painted control carries no name of its own — say what it is, or
     // neither a screen reader nor the headless harness can find it.
-    resp.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, label)
-    });
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     ui.add_space(cl::space::S2);
     resp
 }
@@ -193,9 +191,7 @@ pub(crate) fn stacked_control(
     y += s.size().y + cl::space::S2;
     painter.galley(egui::pos2(rect.min.x + pad, y), f, cl::ink::SUBTLE);
 
-    resp.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, title)
-    });
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, title));
     resp
 }
 

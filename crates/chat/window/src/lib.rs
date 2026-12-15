@@ -3001,7 +3001,7 @@ impl ChatWindow {
                     let glyph = cl::tip(
                         cl::patterns::bleed_glyph(
                             ui,
-                            egui::Id::new("dpl_chat_providers_bleed_compact"),
+                            egui::Id::unique("dpl_chat_providers_bleed_compact"),
                             self.bleed,
                         ),
                         "AI Providers — every subscription and API endpoint",
@@ -3158,7 +3158,7 @@ impl ChatWindow {
                 ui,
                 // Stable, never `ui.id()`-derived, and distinct from the
                 // shell's control so the two do not share one animation.
-                egui::Id::new("dpl_chat_providers_bleed"),
+                egui::Id::unique("dpl_chat_providers_bleed"),
                 "AI Providers",
                 self.bleed,
                 Some(width),
@@ -4112,7 +4112,7 @@ impl ChatWindow {
             });
         let provider = dialog.provider;
         let mut draft = dialog.draft;
-        let modal = egui::Modal::new(egui::Id::new(("dpl_chat_trust", provider.0)))
+        let modal = egui::Modal::new(egui::Id::unique(("dpl_chat_trust", provider.0)))
             .backdrop_color(cl::scrim(cl::SCRIM_MEDIA_A))
             .frame(
                 egui::Frame::new()
@@ -4676,7 +4676,7 @@ impl ChatWindow {
         metadata.value = Some(rows.len().to_string());
         let Some(shown) = Self::composer_popup(
             ui,
-            egui::Id::new("dpl_chat_composer_menu"),
+            egui::Id::unique("dpl_chat_composer_menu"),
             anchor.rect,
             self.composer_menu_open,
             metadata,
@@ -4835,7 +4835,7 @@ impl ChatWindow {
         metadata.value = Some(hidden.len().to_string());
         let Some(shown) = Self::composer_popup(
             ui,
-            egui::Id::new("dpl_chat_modes_menu"),
+            egui::Id::unique("dpl_chat_modes_menu"),
             anchor.rect,
             self.mode_menu_open,
             metadata,
@@ -5109,7 +5109,7 @@ impl ChatWindow {
                     // Enter and Ctrl/Cmd+Enter submit; SHIFT+Enter is left
                     // alone and falls through as a newline, so a multi-line
                     // message is still typeable.
-                    let editor_id = egui::Id::new("dpl_chat_composer");
+                    let editor_id = egui::Id::unique("dpl_chat_composer");
                     let composer_focused = ui.memory(|m| m.has_focus(editor_id));
                     let submit_key = ui.is_enabled()
                         && composer_focused
@@ -5407,7 +5407,7 @@ impl ChatWindow {
         };
         let anchor = ui.min_rect().left_top();
         let height = 26.0 * matches.len() as f32 + 20.0;
-        egui::Area::new(egui::Id::new("chat.composer.command-strip"))
+        egui::Area::new(egui::Id::unique("chat.composer.command-strip"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(anchor.x, (anchor.y - height - 6.0).max(8.0)))
             .show(ui.ctx(), |ui| {
@@ -5645,7 +5645,10 @@ impl ChatWindow {
                     }
                 }
                 if doc.phase == dpl_workflows::BrainstormPhase::Diverge {
-                    let split = ui.small_button("↳");
+                    let split = icon_button(ui, "idea-split");
+                    split.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, "Break down")
+                    });
                     let split = cl::tip(split, "Break this idea down — add a child under it.");
                     if split.clicked() {
                         let id = next_brainstorm_id(doc);
@@ -5658,7 +5661,10 @@ impl ChatWindow {
                         }));
                     }
                 }
-                let remove = ui.small_button("✕");
+                let remove = icon_button(ui, "close");
+                remove.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, "Remove idea")
+                });
                 let remove = cl::tip(remove, "Remove this idea and its whole breakdown.");
                 if remove.clicked() {
                     self.brainstorm_item_drafts.remove(&item.id);
@@ -5816,7 +5822,7 @@ impl ChatWindow {
                 }
             } else {
                 if doc.phase == BrainstormPhase::Diverge && self.assist_enabled {
-                    let suggest = ui.add(egui::Button::new("✦ Suggest ideas"));
+                    let suggest = icon_word_button(ui, "mode-brainstorm", "Suggest ideas", true, false);
                     let suggest = cl::tip(
                         suggest,
                         "Ask the assist for angles on your seed — proposals arrive marked, editable, yours to keep or cut.",
@@ -5900,7 +5906,7 @@ impl ChatWindow {
             return;
         };
         let descriptor = provider.registration.manifest.descriptor;
-        egui::Area::new(egui::Id::new("chat.provider.hover"))
+        egui::Area::new(egui::Id::unique("chat.provider.hover"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(246.0, 84.0))
             .show(ui.ctx(), |ui| {
@@ -6037,7 +6043,7 @@ impl ChatWindow {
         }
         let providers = self.runtime.provider_views();
         let screen = ui.ctx().content_rect();
-        let id = egui::Id::new("chat.provider.catalog");
+        let id = egui::Id::unique("chat.provider.catalog");
         let plate = cl::compose(Tone::Cyan, "vibron", &[], cl::TraitState::Idle);
         let edge = cl::compose(Tone::Cyan, "vibron", &[], cl::TraitState::Active).edge;
         // The overlay sits a chrome step inside the window on every side.
@@ -6382,7 +6388,7 @@ impl ChatWindow {
             ProviderProfileDraft::for_kind(kind)
         };
         egui::Window::new(format!("Configure {}", kind.label()))
-            .id(egui::Id::new("chat.provider.configuration"))
+            .id(egui::Id::unique("chat.provider.configuration"))
             .anchor(Align2::LEFT_TOP, [270.0, 92.0])
             .default_width(420.0)
             .collapsible(false)
@@ -6857,7 +6863,7 @@ impl ChatWindow {
         let prompt = self.current_draft();
         let drafts = self.generation_drafts.clone();
         egui::Window::new("Create with AI")
-            .id(egui::Id::new("chat.generation.panel"))
+            .id(egui::Id::unique("chat.generation.panel"))
             .anchor(Align2::LEFT_TOP, [270.0, 92.0])
             .default_width(460.0)
             .collapsible(false)
@@ -7094,7 +7100,7 @@ impl ChatWindow {
             ChatDomain::Content => "Choose a show or episode",
             ChatDomain::Social => "Choose person or conversation",
         })
-        .id(egui::Id::new("chat.compact.picker"))
+        .id(egui::Id::unique("chat.compact.picker"))
         .anchor(Align2::LEFT_TOP, [86.0, 64.0])
         .default_width(280.0)
         .collapsible(false)
@@ -7138,7 +7144,7 @@ impl ChatWindow {
             else {
                 continue;
             };
-            egui::Modal::new(egui::Id::new(spec.id))
+            egui::Modal::new(egui::Id::unique(spec.id))
                 .backdrop_color(cl::scrim(cl::SCRIM_MEDIA_A))
                 .frame(
                     egui::Frame::new()
@@ -7995,7 +8001,7 @@ fn icon_word_button(
     enabled: bool,
     selected: bool,
 ) -> egui::Response {
-    let slot = egui::Id::new(("chat.icon-word-button", icon, label));
+    let slot = egui::IdSalt::new(("chat.icon-word-button", icon, label));
     let size = egui::Vec2::splat(ui.text_style_height(&egui::TextStyle::Small));
     let laid = ui
         .add_enabled_ui(enabled, |ui| {
@@ -8092,7 +8098,7 @@ fn chip_width(ui: &egui::Ui, icon: Option<&str>, label: &str) -> f32 {
 /// A small button that is only a registry icon, drawn rather than typed.
 /// Callers owe the tooltip and the pilot metadata.
 fn icon_button(ui: &mut egui::Ui, icon: &'static str) -> egui::Response {
-    let slot = egui::Id::new(("chat.icon-button", icon));
+    let slot = egui::IdSalt::new(("chat.icon-button", icon));
     let size = egui::Vec2::splat(ui.text_style_height(&egui::TextStyle::Body));
     let laid = egui::Button::new(egui::Atom::custom(slot, size))
         .small()
@@ -8117,7 +8123,7 @@ fn chat_chip(
     enabled: bool,
     on: bool,
 ) -> egui::Response {
-    let slot = egui::Id::new(("chat.chip", icon, label));
+    let slot = egui::IdSalt::new(("chat.chip", icon, label));
     let size = egui::Vec2::splat(ui.text_style_height(&egui::TextStyle::Small));
     let word = RichText::new(label).small().color(if on {
         cl::ink::STRONG
@@ -8369,7 +8375,7 @@ fn stable_interaction_button(
     let (_, rect) = ui.allocate_space(desired_size);
     let response = ui.interact(
         rect,
-        egui::Id::new(("dpl.chat.interaction.action", interaction_id.0)),
+        egui::Id::unique(("dpl.chat.interaction.action", interaction_id.0)),
         Sense::click(),
     );
     let visuals = ui.style().interact(&response);
@@ -8409,7 +8415,7 @@ fn empty_state(ui: &mut egui::Ui, title: &str, detail: &str) {
 fn presence_glyph(presence: Presence) -> &'static str {
     match presence {
         Presence::Online => "●",
-        Presence::Away => "◐",
+        Presence::Away => "◑",
         Presence::InFlow => "◆",
         Presence::Offline => "○",
     }
@@ -8800,6 +8806,7 @@ mod tests {
     fn project_setup_offer_opens_native_controls_with_honest_support_status() {
         use egui_kittest::kittest::Queryable;
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -8828,6 +8835,7 @@ mod tests {
         let archive = window.project_archive().unwrap();
         window.restore_project_archive(&archive).unwrap();
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -8841,7 +8849,7 @@ mod tests {
         harness.run_steps(2);
         harness
             .ctx
-            .memory_mut(|memory| memory.request_focus(egui::Id::new("dpl_chat_composer")));
+            .memory_mut(|memory| memory.request_focus(egui::Id::unique("dpl_chat_composer")));
         harness.run_steps(1);
         harness.input_mut().events.push(egui::Event::Key {
             key: egui::Key::Enter,
@@ -8871,6 +8879,7 @@ mod tests {
             .unwrap();
         window.set_project_input_locked(true);
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -8888,7 +8897,7 @@ mod tests {
         harness.run_steps(2);
         harness
             .ctx
-            .memory_mut(|memory| memory.request_focus(egui::Id::new("dpl_chat_composer")));
+            .memory_mut(|memory| memory.request_focus(egui::Id::unique("dpl_chat_composer")));
         harness
             .input_mut()
             .events
@@ -8954,12 +8963,15 @@ mod tests {
             vec![("Library".into(), ROUTE)],
         );
         let width = 720.0;
-        let mut harness = Harness::builder().with_size([width, 560.0]).build_ui_state(
-            |ui, window: &mut ChatWindow| {
-                let _ = window.ui(ui);
-            },
-            window,
-        );
+        let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
+            .with_size([width, 560.0])
+            .build_ui_state(
+                |ui, window: &mut ChatWindow| {
+                    let _ = window.ui(ui);
+                },
+                window,
+            );
         harness.run_steps(2);
         let tabs: Vec<egui::Rect> = [
             "General", "Codex", "Claude", "Gemini", "Grok", "More AIs", "Content", "Social",
@@ -9031,6 +9043,7 @@ mod tests {
             .unwrap();
         window.restore_project_archive(&archive).unwrap();
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, state: &mut (ChatWindow, Vec<ChatWindowIntent>)| {
@@ -9135,6 +9148,7 @@ mod tests {
                 .unwrap();
             window.restore_project_archive(&archive).unwrap();
             let mut harness = Harness::builder()
+                .with_context_setup(dpl_coldlight::install_fonts)
                 .with_size([1280.0, 800.0])
                 .build_ui_state(
                     |ui, window: &mut ChatWindow| {
@@ -9150,7 +9164,7 @@ mod tests {
             harness.get_by_label("Saved project chat — read-only");
             harness
                 .ctx
-                .memory_mut(|memory| memory.request_focus(egui::Id::new("dpl_chat_composer")));
+                .memory_mut(|memory| memory.request_focus(egui::Id::unique("dpl_chat_composer")));
             harness.run_steps(1);
             harness
                 .input_mut()
@@ -9313,10 +9327,13 @@ mod tests {
     fn authored_sizes_render_without_layout_panic() {
         for size in [[720.0, 560.0], [1040.0, 640.0], [1360.0, 800.0]] {
             let chat = window();
-            let mut harness = Harness::builder().with_size(size).build_ui(move |ui| {
-                let mut chat = chat.clone();
-                let _ = chat.ui(ui);
-            });
+            let mut harness = Harness::builder()
+                .with_context_setup(dpl_coldlight::install_fonts)
+                .with_size(size)
+                .build_ui(move |ui| {
+                    let mut chat = chat.clone();
+                    let _ = chat.ui(ui);
+                });
             harness.run();
         }
     }
@@ -9607,6 +9624,7 @@ mod tests {
     fn an_unactivated_provider_is_one_tap_away_in_the_catalog() {
         use egui_kittest::kittest::Queryable;
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -9624,7 +9642,15 @@ mod tests {
         // The AI Providers control opens the catalog, where EVERY provider
         // is a tile — the signed-out one included.
         harness.get_by_label("Open AI Providers").click();
-        harness.run_steps(2);
+        // The catalog is a new area, which egui lays out a frame after it
+        // opens (0.38): step until it is there, never past ten frames. The
+        // window never settles while the bleed animates.
+        for _ in 0..10 {
+            if harness.query_by_label("AI provider catalog").is_some() {
+                break;
+            }
+            harness.step();
+        }
         assert_eq!(
             harness.state().domain_states.ai.overlay,
             Some(DomainOverlay::ProviderCatalog)
@@ -10080,6 +10106,7 @@ mod tests {
             .expect("dismiss");
 
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1040.0, 640.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -10089,7 +10116,7 @@ mod tests {
             );
         harness.run_steps(1);
 
-        let expected = egui::Id::new((
+        let expected = egui::Id::unique((
             "dpl.chat.interaction.action",
             dpl_chat_testkit::AUTHORED_ROUTE_RESULT_ID.0,
         ));
@@ -10104,6 +10131,7 @@ mod tests {
         use egui_kittest::kittest::Queryable;
         let library = dpl_chat_core::rooms::Library::builtin();
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -10456,6 +10484,7 @@ mod tests {
             InteractionRegistry::default(),
         );
         let mut harness = egui_kittest::Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size(egui::vec2(1040.0, 640.0))
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -10468,7 +10497,7 @@ mod tests {
         // then press bare Enter.
         harness
             .ctx
-            .memory_mut(|m| m.request_focus(egui::Id::new("dpl_chat_composer")));
+            .memory_mut(|m| m.request_focus(egui::Id::unique("dpl_chat_composer")));
         harness.run_steps(1);
         harness.input_mut().events.push(egui::Event::Key {
             key: egui::Key::Enter,
@@ -10691,14 +10720,17 @@ mod tests {
             &HistoryCatalog::default(),
             vec![("Library".into(), ROUTE)],
         );
-        let mut harness = Harness::builder().with_size([720.0, 560.0]).build_ui_state(
-            |ui, window: &mut ChatWindow| {
-                for intent in window.ui(ui) {
-                    let _ = window.apply(intent);
-                }
-            },
-            window,
-        );
+        let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
+            .with_size([720.0, 560.0])
+            .build_ui_state(
+                |ui, window: &mut ChatWindow| {
+                    for intent in window.ui(ui) {
+                        let _ = window.apply(intent);
+                    }
+                },
+                window,
+            );
         harness.run_steps(2);
         harness.get_by_label("More AIs").click();
         harness.run_steps(2);
@@ -10715,6 +10747,7 @@ mod tests {
             delta: egui::vec2(0.0, -100_000.0),
             modifiers: egui::Modifiers::NONE,
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
         });
         harness.run_steps(4);
         harness
@@ -10739,6 +10772,7 @@ mod tests {
         let answers = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let seen = std::rc::Rc::clone(&answers);
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1100.0, 700.0])
             .build_ui_state(
                 move |ui, window: &mut ChatWindow| {
@@ -10862,6 +10896,7 @@ mod tests {
     fn more_ais_is_a_tab_and_one_tap_opens_the_existing_setup() {
         use egui_kittest::kittest::Queryable;
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -11125,6 +11160,7 @@ mod tests {
         use dpl_ai_core::connector::McpAuth;
         use egui_kittest::kittest::Queryable;
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -11172,6 +11208,7 @@ mod tests {
     fn the_plus_menu_lists_the_census_and_closes_on_escape_back_to_the_input() {
         use egui_kittest::kittest::Queryable;
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -11199,7 +11236,7 @@ mod tests {
         assert!(
             harness
                 .ctx
-                .memory(|memory| memory.has_focus(egui::Id::new("dpl_chat_composer"))),
+                .memory(|memory| memory.has_focus(egui::Id::unique("dpl_chat_composer"))),
             "focus returns to the message"
         );
     }
@@ -11208,6 +11245,7 @@ mod tests {
     fn picking_component_from_the_menu_opens_the_board_and_closes_the_menu() {
         use egui_kittest::kittest::Queryable;
         let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 800.0])
             .build_ui_state(
                 |ui, window: &mut ChatWindow| {
@@ -11245,14 +11283,17 @@ mod tests {
     fn the_composer_fits_the_compact_window() {
         use egui_kittest::kittest::Queryable;
         let size = egui::vec2(720.0, 560.0);
-        let mut harness = Harness::builder().with_size(size).build_ui_state(
-            |ui, window: &mut ChatWindow| {
-                for intent in window.ui(ui) {
-                    let _ = window.apply(intent);
-                }
-            },
-            mode_window(),
-        );
+        let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
+            .with_size(size)
+            .build_ui_state(
+                |ui, window: &mut ChatWindow| {
+                    for intent in window.ui(ui) {
+                        let _ = window.apply(intent);
+                    }
+                },
+                mode_window(),
+            );
         harness.run_steps(2);
         let bounds = Rect::from_min_size(egui::Pos2::ZERO, size);
         for control in ["Message composer", "Send message", "Add to message"] {
@@ -11308,14 +11349,17 @@ mod tests {
         // Narrower than the window allows by hand, so the row cannot hold
         // all four chips and the overflow has to carry the rest.
         let size = egui::vec2(420.0, 560.0);
-        let mut harness = Harness::builder().with_size(size).build_ui_state(
-            |ui, window: &mut ChatWindow| {
-                for intent in window.ui(ui) {
-                    let _ = window.apply(intent);
-                }
-            },
-            mode_window(),
-        );
+        let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
+            .with_size(size)
+            .build_ui_state(
+                |ui, window: &mut ChatWindow| {
+                    for intent in window.ui(ui) {
+                        let _ = window.apply(intent);
+                    }
+                },
+                mode_window(),
+            );
         harness.run_steps(2);
         let shown_before = in_group(ComposerGroup::Mode)
             .filter(|entry| harness.query_all_by_label(entry.label).count() > 0)
@@ -11344,6 +11388,6 @@ mod tests {
         assert!(!harness.state().mode_menu_open);
         assert!(harness
             .ctx
-            .memory(|memory| memory.has_focus(egui::Id::new("dpl_chat_composer"))));
+            .memory(|memory| memory.has_focus(egui::Id::unique("dpl_chat_composer"))));
     }
 }

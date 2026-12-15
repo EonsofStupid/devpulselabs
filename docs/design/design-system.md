@@ -62,10 +62,11 @@ for egui and is the whole point of §5.
 
 ---
 
-## 0.5 The platform contract — what egui 0.35 actually gives us
+## 0.5 The platform contract — what egui 0.38 actually gives us
 
-*Added 2026-08-09. Ground-truthed against the vendored source at
-`~/.cargo/registry/src/*/egui-0.35.0/src`. Version pinned in `Cargo.toml`.*
+*Added 2026-08-09 against egui 0.35; re-checked 2026-12-15 against
+`~/.cargo/registry/src/*/egui-0.38.1/src` (plan `egui-038.md`). Version pinned in
+`Cargo.toml`. The API changes that move code are in the `egui-build` skill.*
 
 You cannot design a system on a platform you are guessing about. This section
 is the honest inventory, and it is written as a **React → egui map** because
@@ -91,7 +92,7 @@ The consequence is the single most important design decision in this repo:
 
 ### 0.5.2 The map
 
-| React / CSS | egui 0.35 | source file |
+| React / CSS | egui 0.38 | source file |
 |---|---|---|
 | component | a **function** `fn(&mut Ui, …) -> Response`. No class, no lifecycle, no props type | `ui.rs` |
 | props | function arguments | — |
@@ -708,7 +709,7 @@ project to utilize."*
 
 | project | what to take | what NOT to take |
 |---|---|---|
-| **egui 0.35 source** — vendored at `~/.cargo/registry/src/*/egui-0.35.0/src` | the platform truth (§0.5). Read `containers/scene.rs` and `atomics/` first — both are capabilities we own and do not use. | — |
+| **egui 0.38 source** — vendored at `~/.cargo/registry/src/*/egui-0.38.1/src` | the platform truth (§0.5). Read `containers/scene.rs` and `atomics/` first — both are capabilities we own and do not use. | — |
 | **`rerun`'s `re_ui` crate** | the largest production egui app there is, and it carries a real design-token layer over egui (tokens loaded from JSON, list items, docking). Closest existing thing to ColdLight. | ⚠️ **Not yet read in-session.** Ground-truth it before leaning on any specific claim about its internals — plan-before-code law. |
 | **Graphite** (Rust 2D vector editor) | the *document model*: retained node tree, per-node properties, transform stack. Exactly §4's shape. | it is not egui — take the model, never the rendering. |
 | **WAAPI keyframe format** (MDN) | already adopted — `keyframe-engine.md` §3. | the CSS emitter leg is deferred (§7 ruling, 2026-08-05). |
