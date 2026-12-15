@@ -50,7 +50,7 @@ this plan records how each merge is resolved.
   - Live: the installed Codex 0.177.4's default model (`gpt-6.3-astra`)
     advertises `high`, and no model supports personality.
   - 10a to 10c merge by squash. Only 10d, the record merge, uses `--merge`.
-- Merge 10b (MCP connectors) is on branch `merge/mcp-connectors`.
+- Merge 10b (MCP connectors) landed in #377.
   - `dpl-ai-core` holds the connector kinds as data: each server's sign-in,
     its one connection state (fed by the list and the startup
     notification), its tools, and one `McpDirectory` per AI that folds
@@ -72,6 +72,7 @@ this plan records how each merge is resolved.
     servers in one page, one signed out; 974 tools on one server, 51 of
     them file, mail or issue searches and none a web search, so the
     markers are narrow (`web_search`, `search_web`, `search_the_web`).
+- Merge 10c (brainstorm) is on branch `merge/brainstorm` (§4b).
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -186,15 +187,63 @@ tag's commits; the tag's history is recorded last, so git's proof is honest:
 - **10b, MCP connectors** (`735a9fc4`, about 1,270 lines): each server's
   status, its startup state and reason, and OAuth completion, mapped both
   ways and shown in chat.
-- **10c, Brainstorm** (`1831ea90`, `37ad9611`, `30f5924c`, `c0e9e8a`,
-  `9333916`, about 1,200 lines):
-  - waves per seat, every seat asked, and a seat that goes quiet let go;
-  - one line parser for every seat, a board session of its own, and whose
-    idea it was;
-  - `schemas/brainstorm.v1.schema.json`.
+- **10c, Brainstorm: every AI proposes, and the board knows whose idea it
+  was.**
 
-  It is built on `main`'s rooms and participants (`crates/chat/core/src/
-  rooms.rs`), not the rejected `seat` crate.
+  Ported from `1831ea90`, `37ad9611`, `30f5924c`, `c0e9e8a0` and `93339167`
+  on `retired/providers-carousel`, onto `main`'s board (`dpl-workflows`) and
+  host. R23 (other AIs offer counterpoints) and R300.
+
+  **Not taken:**
+  - `crates/seat` (external-reach row 2) and its `Basis` billing axis;
+  - the schema file's reformat;
+  - three tag tests that assert a constant, a literal or a `Vec`. Tests that
+    drive the host replace them.
+
+  **Steps:**
+  1. **The board names its proposer** (`crates/workflows`).
+     - `BrainstormItem` and `BrainstormOp::AddItem` gain
+       `proposer: Option<String>`: an AI's provider id, or `imagine`.
+     - `apply` refuses a proposer on an operator item, and `EditItem` clears
+       it with the origin.
+     - `schemas/brainstorm.v1.schema.json` gains the optional property, in
+       the same commit (the workflow doctrine's v1 amendment rule).
+     - The tag's four attribution tests come along, re-expressed, plus a
+       schema-pin case.
+  2. **One idea parser** (`crates/ai/imagine`).
+     - `ideas_from_lines` (140-character cap; drops lead-ins ending `:`) and
+       `suggest_prompt` are shared by the API path and the line path.
+     - The tag's five parser tests come along.
+  3. **Waves per AI** (`crates/app/src/chat/brainstorm.rs`; the board's host
+     code moves here from `chat.rs`, with no re-export).
+     - One wave per proposer, each refused by name while it thinks, and one
+       undo step per wave.
+     - Each AI with a live runtime gets its own board session. Its reply is
+       buffered and lands on `TurnFinished`.
+     - A 120 s deadline cancels the turn.
+     - A late or repeated reply lands nothing (`93339167`).
+     - Fixes the tag lacked:
+       - dispatch after the empty-seed guard;
+       - board sessions forgotten when a runtime stops;
+       - a stopped AI's wave ends at once, not at the deadline (`main`'s
+       board has no close path: it stays open for the chat session);
+       - each board turn is in the AI-call ledger;
+       - a permission request on a board turn is declined, and the wave says
+         so.
+     - "Every AI" means Imagine plus the seam AIs (Codex today). Grok joins
+       when it moves to the seam.
+  4. **The badge names the proposer** at both board sites in the chat window
+     ("Codex", "Imagine"; "AI" for an idea saved before proposers).
+     - Proof: `docs/proof/chat-brainstorm-proposer-native.png`, from
+       `chat-native-proof --state brainstorm` at the chat window's own size;
+       the tool has no size flag.
+     - The `chat-brainstorm` scenario stalls in its first wait step here.
+       Built from `main` (#377), the board-free `chat-command-strip`
+       scenario stalls the same way, so it is known broken #1 and #18, not
+       this port.
+  5. **The PR maps each tag commit to its path on `main`**, and lists what was
+     not taken and why.
+
 - **10d, the record merge:** the tag's history with `main`'s tree, and its
   docs:
   - `chat-as-coworkspace.md` stays as owed work; its quotes go to R321;
