@@ -17,9 +17,16 @@ this plan records how each merge is resolved.
   It takes no code: #321 landed the Foundry as `dpl-coach-pack::foundry` on
   2026-11-11 (checked file by file). Its pass plan, landed but never
   deleted, goes with it.
-- Merge 6 (`estate-fjall-moka`) is on branch `merge/estate-fjall-moka`. It
+- Merge 6 (`estate-fjall-moka`) landed in #372. It
   takes no code: the estate crate landed in July (exact content) and has
   grown since; the workspace has Fjall, newer, and Moka.
+- Merge 7 (`old-clone-uncommitted`, holding both `wip-c1` tags) is on branch
+  `merge/old-clone`. It takes no code: the HTML chat mock is out by R271, the
+  journals and old docs by one truth, `CLAUDE.md` by A1. **It found two
+  things `main` lost, now owed:** two operator quotes that `requirements.md`
+  lacks (2026-07-21 and 2026-10-18; requirement cards), and C4a, shared
+  conversation context between providers (a chat-program amendment, beside
+  R321).
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -76,7 +83,7 @@ The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
 | 4 | `stash-crate-consolidation-review` | a saved stash on four `feat/codex-host-wiring` commits: the host drives the seam, say when a provider becomes talkable, the live-UI witness. **All already on `main` via #213** (found 2026-12-15). | 3, all history: A1 moved the crate, one truth deleted the docs |
 | 5 | `coach-seam-s3b-foundry` | Foundry v0, the staged pack builder, the first clickable demo. **Already on `main` via #321** (found 2026-12-15), as `dpl-coach-pack::foundry`. | 4: coach `Cargo.toml`, `lib.rs`, architecture, its plan |
 | 6 | `estate-fjall-moka` | per-project persistence (Fjall) and cache (Moka). **Already on `main`** (found 2026-12-15): it landed in July and has grown since. | 4: `Cargo.toml`, `Cargo.lock`, `estate/src/lib.rs`, its design doc |
-| 7 | `old-clone-uncommitted` (contains `wip-c1-paused-final`, `wip-c1-paused`) | the old clone's uncommitted files; C0 close-out; paused C1 | 9, all docs `main` deleted or rewrote |
+| 7 | `old-clone-uncommitted` (contains `wip-c1-paused-final`, `wip-c1-paused`) | the old clone's uncommitted files; C0 close-out; paused C1. **Accounted for** (2026-12-15): no code; two quotes and C4a owed. | 9, all docs `main` deleted or rewrote |
 | 8 | `guided-workflow-snapshot` | GF0, GF1a, GF1b (R300: "Fold it all in") | 18 |
 | 9 | `lucide-m2-migration` | generated ColdLight slots; the drift ratchet; Lucide icons | 31 |
 | 10 | `providers-carousel` | Codex modes and `model/list`; MCP connectors; brainstorm waves per seat; the cowork plan | 56 |

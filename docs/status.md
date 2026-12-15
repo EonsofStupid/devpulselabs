@@ -47,7 +47,13 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 6, `estate-fjall-moka`, on branch `merge/estate-fjall-moka`:** no
+- **Merge 7, `old-clone-uncommitted` with both `wip-c1` tags, on branch
+  `merge/old-clone`:** no code is taken (an HTML chat mock, out by R271;
+  old journals and docs; `CLAUDE.md`, replaced by A1). It found two things
+  `main` lost: two operator quotes (cards, below) and C4a, shared
+  conversation context between providers, owed as a chat-program
+  amendment beside R321.
+- **Merge 6, `estate-fjall-moka`, landed (#372):** no
   code is taken. The estate crate landed in July and has grown since, and
   the workspace has Fjall (newer) and Moka.
 - **Merge 5, `coach-seam-s3b-foundry`, landed (#371):**
@@ -89,6 +95,10 @@ never reached `main` is being merged, one PR each, on green.
   - to ask: the operator's 2026-08-14 words in the Teacher-dev plan's old
     status, asking for the work to be planned and built in passes without
     rushing.
+  - to ask, from the old-clone snapshot (merge 7): the operator's 2026-07-21
+    words on every provider in one chat with route awareness and tabs, and
+    their 2026-10-18 words on signing in to subscriptions and sharing state
+    between frontier AIs.
 
 **Chat reconciliation.** All 206 working-tree entries in the retired checkout were compared with `709deff1` and its history. Of these, 145 match the same path on main, 22 match another path, 28 match earlier revisions, and 10 are absent on both sides. `CLAUDE.md` consists entirely of the two recorded conflict stages. All 18 chat-related entries match current files byte for byte. #332 already integrated the useful draft changes. The retired checkout remains available for inspection.
 
@@ -477,8 +487,8 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   6 (`estate-fjall-moka`) is in its gate; merge 7 is
-   `old-clone-uncommitted`.
+   7 (`old-clone-uncommitted`) is in its gate; merge 8 is
+   `guided-workflow-snapshot`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
