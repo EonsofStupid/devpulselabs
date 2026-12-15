@@ -7,9 +7,27 @@ this plan records how each merge is resolved.
 - Merge 1 (`rail-at-size`) landed in #366, a real merge commit.
 - Merge 2 (`coach-teacher-dev-t0`) landed in #368. It also fixed a race in
   the composer intake tests from #365.
-- Merge 3 (`authoring-c-editor`, holding `authoring-b-gallery`) is on branch
-  `merge/authoring-b-c`. It takes no code, by the operator's ruling (R131):
-  #136 replaced that design, and #141 salvaged the overlay editor.
+- Merge 3 (`authoring-c-editor`, holding `authoring-b-gallery`) landed in
+  #369. It takes no code, by the operator's ruling (R131): #136 replaced that
+  design, and #141 salvaged the overlay editor.
+- Merge 4 (`stash-crate-consolidation-review`) is on branch
+  `merge/stash-crate-consolidation`. It takes no code: #213 squash-merged
+  its four commits on 2026-08-07 (all nine files byte-identical), and the
+  stash's one untracked plan is on `main`, newer.
+
+**Checked 2026-12-15 for the rest:** for each file a tag changed, whether
+`main` ever held that exact content (`git log --find-object`).
+- s3b Foundry: 12 of 29
+- estate: 2 of 5
+- the old-clone chain: 2 of 46
+- guided workflow: 37 of 73
+- Lucide M2: 0 of 52
+- providers carousel: 3 of 85
+- Codex lifecycle: 0 of 17
+- PR #209: 0 of 59
+
+Each still gets a file-by-file review, since `main` may hold an evolved
+version.
 
 ## 1. Context
 
@@ -49,7 +67,7 @@ The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
 | 1 | `rail-at-size` | the first A/B experiment (rail at a small window); pilot honours a project's artifact root | 1: `.eguipilotai.toml` |
 | 2 | `coach-teacher-dev-t0` | runtime-event vocabulary on the seam ledger | 1: `docs/research/coach/README.md` |
 | 3 | `authoring-c-editor` (contains `authoring-b-gallery`) | the four-bucket gallery, comp filmstrip, overlay editor | 2: `workbench/src/author.rs`, `docs/STATE.md` |
-| 4 | `stash-crate-consolidation-review` | "say when a provider becomes talkable"; Codex live-UI witness | 3: `app/src/chat.rs`, codex `runtime.rs` (moved by A1), one scenario |
+| 4 | `stash-crate-consolidation-review` | a saved stash on four `feat/codex-host-wiring` commits: the host drives the seam, say when a provider becomes talkable, the live-UI witness. **All already on `main` via #213** (found 2026-12-15). | 3, all history: A1 moved the crate, one truth deleted the docs |
 | 5 | `coach-seam-s3b-foundry` | Foundry v0, the staged pack builder, the first clickable demo | 4: coach `Cargo.toml`, `lib.rs`, architecture, its plan |
 | 6 | `estate-fjall-moka` | per-project persistence (Fjall) and cache (Moka) | 4: `Cargo.toml`, `Cargo.lock`, `estate/src/lib.rs`, its design doc |
 | 7 | `old-clone-uncommitted` (contains `wip-c1-paused-final`, `wip-c1-paused`) | the old clone's uncommitted files; C0 close-out; paused C1 | 9, all docs `main` deleted or rewrote |
