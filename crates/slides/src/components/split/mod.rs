@@ -5,7 +5,7 @@
 //! settle; the accent side wears the tone ring.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 use serde::{Deserialize, Serialize};
 
 use crate::elements::eyebrow::tracked;
@@ -92,7 +92,7 @@ impl SlideTemplate for SplitPanel {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             &self.heading,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -112,7 +112,7 @@ impl SlideTemplate for SplitPanel {
             painter.rect_filled(col, radius, cl::surface::RAISED.gamma_multiply(alpha * 0.8));
             let edge = if accent {
                 let c = self.tone.color();
-                egui::Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (170.0 * alpha) as u8)
+                cl::alpha(c, (170.0 * alpha) as u8)
             } else {
                 cl::surface::HAIRLINE.gamma_multiply(alpha)
             };
@@ -129,7 +129,7 @@ impl SlideTemplate for SplitPanel {
                 egui::pos2(x, col.min.y + fluid.sp_4()),
                 Align2::LEFT_TOP,
                 &side.label,
-                FontId::proportional(fluid.fs_h3()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h3()),
                 cl::ink::STRONG.gamma_multiply(alpha),
             );
             painter.text(
@@ -139,7 +139,7 @@ impl SlideTemplate for SplitPanel {
                 ),
                 Align2::RIGHT_CENTER,
                 tracked(&side.sub),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 if accent {
                     self.tone.color()
                 } else {
@@ -153,7 +153,7 @@ impl SlideTemplate for SplitPanel {
                     egui::pos2(x, y),
                     Align2::LEFT_TOP,
                     line,
-                    FontId::proportional(fluid.fs_body_lg()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_body_lg()),
                     cl::ink::BASE.gamma_multiply(alpha),
                 );
                 y += fluid.fs_body_lg() * 1.7;

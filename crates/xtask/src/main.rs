@@ -31,6 +31,8 @@ mod baseline;
 mod devtools;
 mod forge;
 
+mod drift;
+
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
@@ -282,6 +284,7 @@ fn green() -> Result<(), String> {
     // Reports; does not gate (pass 1). See its doc comment for why a phase
     // that is red on arrival is worse than one that only tells the truth.
     coverage_audit(false)?;
+    drift::drift(&[])?;
     run(
         "clippy",
         &[
@@ -2680,6 +2683,9 @@ fn main() -> ExitCode {
         // Runnable alone so the check can be PROVEN to fail — the whole point
         // is that it catches what three commits already got wrong.
         "lock" => lock_audit(),
+        // Runnable alone, and `--bless` rewrites the baseline: counts may only
+        // go down (docs/design/drift-baseline.tsv).
+        "drift" => drift::drift(&arguments),
         "stage-tool-deps" => stage_tool_dependencies(&arguments),
         "stage-roots" => stage_roots(&arguments),
         "move-library" => move_library(&arguments),

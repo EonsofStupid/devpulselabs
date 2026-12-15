@@ -4,7 +4,7 @@
 //! lands the flip — same ask, tiny cost — and the LAND line holds.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 use serde::{Deserialize, Serialize};
 
 use crate::elements::eyebrow::tracked;
@@ -97,7 +97,7 @@ impl SlideTemplate for CostMeter {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             &self.prompt,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -107,14 +107,14 @@ impl SlideTemplate for CostMeter {
             egui::pos2(stage.rect.min.x, top + fluid.fs_h1() * 0.5),
             Align2::LEFT_CENTER,
             tracked("running total"),
-            FontId::monospace(fluid.fs_eyebrow()),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
             cl::ink::MUTED,
         );
         painter.text(
             egui::pos2(stage.rect.max.x, top + fluid.fs_h1() * 0.5),
             Align2::RIGHT_CENTER,
             format!("{} {}", self.total() as i64, self.unit),
-            FontId::proportional(fluid.fs_h1()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h1()),
             paint,
         );
         let bar = Rect::from_min_size(
@@ -146,14 +146,14 @@ impl SlideTemplate for CostMeter {
                 egui::pos2(stage.rect.min.x, y),
                 Align2::LEFT_TOP,
                 &e.label,
-                FontId::proportional(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                 cl::ink::BASE,
             );
             painter.text(
                 egui::pos2(stage.rect.max.x, y),
                 Align2::RIGHT_TOP,
                 format!("+{} {}", e.cost as i64, self.unit),
-                FontId::monospace(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_body()),
                 cl::ink::MUTED,
             );
             y += row_h;
@@ -174,14 +174,14 @@ impl SlideTemplate for CostMeter {
                 egui::pos2(stage.rect.min.x, y),
                 Align2::LEFT_TOP,
                 &self.flip.label,
-                FontId::proportional(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                 cl::ink::STRONG,
             );
             painter.text(
                 egui::pos2(stage.rect.max.x, y),
                 Align2::RIGHT_TOP,
                 format!("+{} {}", self.flip.cost as i64, self.unit),
-                FontId::monospace(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_body()),
                 paint,
             );
         }
@@ -192,7 +192,7 @@ impl SlideTemplate for CostMeter {
         let button = |ui: &mut Ui, painter: &egui::Painter, label: String, filled: bool| -> bool {
             let galley = painter.layout_no_wrap(
                 tracked(&label),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 cl::surface::WELL,
             );
             let btn = Rect::from_center_size(
@@ -238,7 +238,7 @@ impl SlideTemplate for CostMeter {
                 egui::pos2(foot.x, foot.y - fluid.sp_8() - fluid.sp_4()),
                 Align2::CENTER_BOTTOM,
                 &self.call_it,
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 cl::ink::BASE,
             );
             if button(ui, &painter, "The flip →".to_string(), false) {
@@ -253,7 +253,7 @@ impl SlideTemplate for CostMeter {
                 foot,
                 Align2::CENTER_BOTTOM,
                 &self.reveal,
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 cl::ink::BASE.gamma_multiply(p),
             );
         }

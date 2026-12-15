@@ -5,7 +5,7 @@
 use crate::elements::eyebrow::tracked;
 use crate::render::body::{item_id, words, Body};
 use dpl_coldlight as cl;
-use egui::{Color32, FontId, Pos2, Rect, Stroke};
+use egui::{Pos2, Rect, Stroke};
 
 pub fn paint(body: &Body) -> Vec<(String, Rect)> {
     let stops = body.items("stops");
@@ -54,11 +54,7 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
             0.0
         };
         let r = fluid.sp_2() * (0.4 + 0.6 * p);
-        painter.circle_filled(
-            Pos2::new(cx, axis_y),
-            r,
-            Color32::from_rgba_unmultiplied(tone.r(), tone.g(), tone.b(), (255.0 * p) as u8),
-        );
+        painter.circle_filled(Pos2::new(cx, axis_y), r, cl::alpha(tone, (255.0 * p) as u8));
 
         // Labels alternate above / below the axis.
         let above = i % 2 == 0;
@@ -74,7 +70,7 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
         };
         let date = painter.layout_no_wrap(
             tracked(words(stop, "when")),
-            FontId::monospace(fluid.fs_eyebrow() * k),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow() * k),
             tone.gamma_multiply(p),
         );
         let when_at = Pos2::new(
@@ -90,7 +86,7 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
         };
         let galley = painter.layout(
             words(stop, "what").to_owned(),
-            FontId::proportional(fluid.fs_body() * k),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_body() * k),
             cl::ink::BASE.gamma_multiply(p),
             span / n as f32 * 0.9,
         );

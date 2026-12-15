@@ -4,7 +4,7 @@
 
 use crate::render::body::{item_id, words, Body};
 use dpl_coldlight as cl;
-use egui::{Align2, Color32, FontId, Rect};
+use egui::{Align2, Rect};
 
 pub fn paint(body: &Body) -> Vec<(String, Rect)> {
     let items = body.items("features");
@@ -63,16 +63,12 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
             cell.min.x + fluid.sp_5() * k + badge_r,
             cell.min.y + fluid.sp_5() * k + badge_r,
         );
-        painter.circle_filled(
-            bc,
-            badge_r,
-            Color32::from_rgba_unmultiplied(tone.r(), tone.g(), tone.b(), (200.0 * alpha) as u8),
-        );
+        painter.circle_filled(bc, badge_r, cl::alpha(tone, (200.0 * alpha) as u8));
         painter.text(
             bc,
             Align2::CENTER_CENTER,
             words(feat, "glyph"),
-            FontId::monospace(fluid.fs_h4() * k),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_h4() * k),
             cl::surface::WELL.gamma_multiply(alpha),
         );
 
@@ -82,14 +78,14 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
             egui::pos2(tx, ty),
             Align2::LEFT_TOP,
             words(feat, "title"),
-            FontId::proportional(fluid.fs_h4() * k),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h4() * k),
             cl::ink::STRONG.gamma_multiply(alpha),
         );
         painter.text(
             egui::pos2(tx, ty + fluid.fs_h4() * 1.3 * k),
             Align2::LEFT_TOP,
             words(feat, "body"),
-            FontId::proportional(fluid.fs_body() * k),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_body() * k),
             cl::ink::MUTED.gamma_multiply(alpha),
         );
         cells.push((item_id("features", i), cell));

@@ -6,7 +6,7 @@
 //! = revealed, held forever.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 use serde::{Deserialize, Serialize};
 
 use crate::elements::eyebrow::tracked;
@@ -66,7 +66,7 @@ impl SlideTemplate for ChoicePoll {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             &self.prompt,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -93,7 +93,7 @@ impl SlideTemplate for ChoicePoll {
             let (fill, key_ink, body_ink) = match (revealed, is_truth) {
                 (true, true) => (self.tone.color(), cl::surface::WELL, cl::surface::BASE),
                 (true, false) => (
-                    egui::Color32::from_rgba_unmultiplied(0x11, 0x14, 0x1d, 100),
+                    cl::alpha(cl::surface::RAISED, 100),
                     cl::ink::SUBTLE,
                     cl::ink::SUBTLE,
                 ),
@@ -128,15 +128,7 @@ impl SlideTemplate for ChoicePoll {
                         painter.rect_stroke(
                             plate.expand(grow),
                             radius,
-                            egui::Stroke::new(
-                                2.0,
-                                egui::Color32::from_rgba_unmultiplied(
-                                    c.r(),
-                                    c.g(),
-                                    c.b(),
-                                    (140.0 * (1.0 - p)) as u8,
-                                ),
-                            ),
+                            egui::Stroke::new(2.0, cl::alpha(c, (140.0 * (1.0 - p)) as u8)),
                             egui::StrokeKind::Outside,
                         );
                     }
@@ -153,7 +145,7 @@ impl SlideTemplate for ChoicePoll {
                         egui::pos2(plate.center().x, plate.min.y + fluid.sp_3()),
                         Align2::CENTER_TOP,
                         tracked("the room's call"),
-                        FontId::monospace(fluid.fs_eyebrow()),
+                        cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                         if is_truth {
                             cl::surface::BASE
                         } else {
@@ -167,14 +159,14 @@ impl SlideTemplate for ChoicePoll {
                 egui::pos2(plate.center().x, plate.center().y - fluid.fs_h3() * 0.4),
                 Align2::CENTER_CENTER,
                 &opt.label,
-                FontId::proportional(fluid.fs_h3()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h3()),
                 key_ink,
             );
             painter.text(
                 egui::pos2(plate.center().x, plate.center().y + fluid.fs_h3() * 0.8),
                 Align2::CENTER_CENTER,
                 &opt.detail,
-                FontId::proportional(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                 body_ink,
             );
         }
@@ -194,7 +186,7 @@ impl SlideTemplate for ChoicePoll {
                     foot,
                     Align2::CENTER_BOTTOM,
                     &self.reveal,
-                    FontId::proportional(fluid.fs_h4()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                     cl::ink::BASE.gamma_multiply(p),
                 );
             }
@@ -203,7 +195,7 @@ impl SlideTemplate for ChoicePoll {
                     foot,
                     Align2::CENTER_BOTTOM,
                     tracked("Call it — then tap the room's answer"),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     cl::ink::MUTED,
                 );
             }

@@ -27,12 +27,21 @@ this plan records how each merge is resolved.
   lacks (2026-07-21 and 2026-10-18; requirement cards), and C4a, shared
   conversation context between providers (a chat-program amendment, beside
   R321).
-- Merge 8 (`guided-workflow-snapshot`) is on branch `merge/guided-workflow`.
+- Merge 8 (`guided-workflow-snapshot`) landed in #374.
   R300's "fold it all in" is met: the interop crate is `dpl_workflows::interop`
   with its tests and example, and every other added line is on `main`. Not
   taken: the delivery bot (R300 ruled built-in auto-merge) and two drafts
   never wired in that would have taken the Coach out of the customer build
   (the operator, 2026-12-15: the Coach is built into the customer version).
+- Merge 9 (`lucide-m2-migration`) is on branch `merge/lucide-m2`: real code,
+  ported onto today's ColdLight and components.
+  - `surface` and `ink` are generated from `tokens/slots.json`.
+  - Font roles and `cl::alpha` are in the 23 slide files the tag touched.
+  - Lucide M2 is finished, including six Phosphor uses added since August.
+  - The drift ratchet is in the gate, baselined at 242, so counts only go
+    down.
+  - Its proof shots caught a hub-header icon printed as text, which the tag
+    also had; fixed.
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -91,7 +100,7 @@ The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
 | 6 | `estate-fjall-moka` | per-project persistence (Fjall) and cache (Moka). **Already on `main`** (found 2026-12-15): it landed in July and has grown since. | 4: `Cargo.toml`, `Cargo.lock`, `estate/src/lib.rs`, its design doc |
 | 7 | `old-clone-uncommitted` (contains `wip-c1-paused-final`, `wip-c1-paused`) | the old clone's uncommitted files; C0 close-out; paused C1. **Accounted for** (2026-12-15): no code; two quotes and C4a owed. | 9, all docs `main` deleted or rewrote |
 | 8 | `guided-workflow-snapshot` | GF0, GF1a, GF1b (R300: "Fold it all in"). **Folded in** (2026-12-15); delivery bot and two unwired drafts not taken, by ruling. | 18 |
-| 9 | `lucide-m2-migration` | generated ColdLight slots; the drift ratchet; Lucide icons | 31 |
+| 9 | `lucide-m2-migration` | generated ColdLight slots; the drift ratchet; Lucide icons. **Ported** (2026-12-15). | 31 |
 | 10 | `providers-carousel` | Codex modes and `model/list`; MCP connectors; brainstorm waves per seat; the cowork plan | 56 |
 | 11 | `codex-subprocess-lifecycle` | a process supervisor its own commit calls a placebo that fails the gate (parked by the operator 2026-10-10) | 4 |
 | 12 | PR #209 (`refs/pull/209/head`) | theme vocabulary, N1 `FramePatch`, the C1 providers carousel | 39 |

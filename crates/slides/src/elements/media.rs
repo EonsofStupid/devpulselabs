@@ -198,7 +198,7 @@ fn missing_plate(ui: &Ui, rect: Rect, label: &str) {
         rect.center(),
         Align2::CENTER_CENTER,
         label,
-        egui::FontId::monospace(12.0),
+        cl::type_id(cl::TypeRole::Mono, 12.0),
         cl::ink::SUBTLE,
     );
 }

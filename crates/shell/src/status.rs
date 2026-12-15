@@ -46,7 +46,8 @@ pub enum StatusAction {
 pub struct WindowAccessory {
     pub key: AppWindowKey,
     pub pilot_id: PilotId,
-    pub glyph: &'static str,
+    /// A registry icon id (tokens/icons.json).
+    pub icon: &'static str,
     pub label: &'static str,
     pub tone: Tone,
     pub tooltip: &'static str,
@@ -211,7 +212,7 @@ fn lane(
     for accessory in window_accessories {
         let response = crate::launcher_chip(
             &mut child,
-            accessory.glyph,
+            accessory.icon,
             accessory.label,
             accessory.tone,
             accessory.tooltip,
@@ -271,7 +272,7 @@ fn brand(ui: &mut Ui, cx: &StatusCtx) -> Option<StatusAction> {
 fn snip(ui: &mut Ui, cx: &StatusCtx) -> Option<StatusAction> {
     crate::launcher_chip(
         ui,
-        cl::icon::SNIP,
+        "snip",
         "Snip",
         cx.tone,
         "Open the capture palette (Ctrl+Shift+S from anywhere)",

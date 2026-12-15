@@ -564,7 +564,7 @@ impl Shell {
                                 .add_enabled_ui(!checking, |ui| {
                                     launcher_chip(
                                         ui,
-                                        cl::icon::LIBRARY,
+                                        "library",
                                         "Move it",
                                         tone,
                                         "Close DevPULSE, copy your library to the new place, check it, then open it from there",
@@ -580,7 +580,7 @@ impl Shell {
                             }
                             let back = launcher_chip(
                                 ui,
-                                cl::icon::BACK,
+                                "back",
                                 "Not now",
                                 tone,
                                 "Leave your library where it is",
@@ -606,7 +606,7 @@ impl Shell {
                             .add_enabled_ui(!checking, |ui| {
                                 launcher_chip(
                                     ui,
-                                    cl::icon::HOME,
+                                    "home",
                                     "Keep it with the program",
                                     tone,
                                     "Copy your library into the program's own folder, so it travels with DevPULSE",
@@ -653,7 +653,7 @@ impl Shell {
                         .add_enabled_ui(!checking && !folder.trim().is_empty(), |ui| {
                             launcher_chip(
                                 ui,
-                                cl::icon::MARK,
+                                "mark",
                                 if checking { "Checking…" } else { "Check" },
                                 tone,
                                 "See what moving your library there would copy, before anything moves",
@@ -1502,11 +1502,10 @@ impl Shell {
             CornerRadius::same(cl::RADIUS_SM),
             cl::surface::OVERLAY,
         );
-        painter.text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            cl::icon::FULLBLEED_EXIT,
-            egui::FontId::proportional(15.0),
+        cl::draw_icon(
+            painter,
+            "fullbleed-exit",
+            Rect::from_center_size(rect.center(), egui::vec2(15.0, 15.0)),
             if resp.hovered() {
                 cl::ink::STRONG
             } else {
@@ -1673,13 +1672,13 @@ impl Shell {
                     ui.label(RichText::new("›").color(cl::ink::SUBTLE));
                     ui.label(RichText::new(sub_label).color(tone.color()));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if icon_button(ui, cl::icon::FULLBLEED, "full-bleed (Esc exits)") {
+                        if icon_button(ui, "fullbleed", "full-bleed (Esc exits)") {
                             go_fullbleed = true;
                         }
                         ui.add_space(cl::space::S2);
                         if icon_button(
                             ui,
-                            cl::icon::WINDOW,
+                            "window",
                             if inspector_open {
                                 "close the inspector — the content keeps this space"
                             } else {
@@ -1973,7 +1972,7 @@ impl Shell {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("INSPECTOR").small().color(cl::ink::SUBTLE));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if icon_button(ui, cl::icon::CLOSE, "close — the content keeps this space") {
+                    if icon_button(ui, "close", "close — the content keeps this space") {
                         close = true;
                     }
                 });
@@ -2276,8 +2275,9 @@ impl Shell {
     }
 }
 
-/// A quiet icon-only button (topbar/full-bleed chrome).
-fn icon_button(ui: &mut egui::Ui, glyph: &str, tip: &str) -> bool {
+/// A quiet icon-only button (topbar/full-bleed chrome). `icon` is a
+/// registry id (tokens/icons.json) — Lucide geometry, painted (M2).
+fn icon_button(ui: &mut egui::Ui, icon: &str, tip: &str) -> bool {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(28.0, 24.0), Sense::click());
     let painter = ui.painter();
     if resp.hovered() {
@@ -2287,11 +2287,10 @@ fn icon_button(ui: &mut egui::Ui, glyph: &str, tip: &str) -> bool {
             cl::surface::OVERLAY,
         );
     }
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        glyph,
-        egui::FontId::proportional(15.0),
+    cl::draw_icon(
+        painter,
+        icon,
+        Rect::from_center_size(rect.center(), egui::vec2(15.0, 15.0)),
         if resp.hovered() {
             cl::ink::STRONG
         } else {
@@ -2305,7 +2304,7 @@ fn icon_button(ui: &mut egui::Ui, glyph: &str, tip: &str) -> bool {
 /// edge, hover presses the chip onto its shadow. The `tip` is LAW.
 pub(crate) fn launcher_chip(
     ui: &mut egui::Ui,
-    glyph: &str,
+    icon: &str,
     label: &str,
     tone: Tone,
     tip: &str,
@@ -2345,11 +2344,13 @@ pub(crate) fn launcher_chip(
         egui::Stroke::new(2.0, tone.wash()),
         egui::StrokeKind::Inside,
     );
-    painter.text(
-        egui::pos2(chip.min.x + 8.0, chip.center().y),
-        egui::Align2::LEFT_CENTER,
-        glyph,
-        egui::FontId::proportional(14.0),
+    cl::draw_icon(
+        painter,
+        icon,
+        Rect::from_center_size(
+            egui::pos2(chip.min.x + 15.0, chip.center().y),
+            egui::vec2(14.0, 14.0),
+        ),
         tone.color(),
     );
     painter.text(
@@ -2431,11 +2432,13 @@ fn house_tile(ui: &mut egui::Ui, t: &HouseTile) -> egui::Response {
         );
     }
 
-    painter.text(
-        egui::pos2(rect.min.x + icon_col / 2.0, rect.center().y),
-        egui::Align2::CENTER_CENTER,
+    cl::draw_icon(
+        painter,
         icon,
-        egui::FontId::proportional(19.0),
+        Rect::from_center_size(
+            egui::pos2(rect.min.x + icon_col / 2.0, rect.center().y),
+            egui::vec2(19.0, 19.0),
+        ),
         if active { tone.color() } else { cl::ink::MUTED },
     );
     if expand > 0.01 {
@@ -2823,7 +2826,7 @@ mod tests {
         sh.register_window_accessory(status::WindowAccessory {
             key: AppWindowKey("test.chat"),
             pilot_id: PilotId::new("shell.window.chat"),
-            glyph: "C",
+            icon: "bot",
             label: "Chat",
             tone: Tone::Cyan,
             tooltip: "Open the chat window",
@@ -3001,7 +3004,7 @@ mod tests {
         let accessory = status::WindowAccessory {
             key: AppWindowKey("test.window"),
             pilot_id: PilotId::new("shell.window.test"),
-            glyph: "W",
+            icon: "window",
             label: "Window",
             tone: Tone::Cyan,
             tooltip: "Open the test window",

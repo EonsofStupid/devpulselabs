@@ -126,12 +126,7 @@ impl SlideTemplate for LineTrend {
             let shown = &curve[..visible];
 
             // Area wash fades in with the line, gradient to the baseline.
-            let wash = egui::Color32::from_rgba_unmultiplied(
-                paint.r(),
-                paint.g(),
-                paint.b(),
-                (26.0 * progress) as u8,
-            );
+            let wash = cl::alpha(paint, (26.0 * progress) as u8);
             painter.add(egui::Shape::mesh(area_fill(
                 shown,
                 stage.pt(0.0, y1).y,
@@ -150,7 +145,7 @@ impl SlideTemplate for LineTrend {
                     *end - egui::vec2(0.0, stage.len(14.0)),
                     Align2::RIGHT_BOTTOM,
                     &s.name,
-                    egui::FontId::proportional(stage.len(22.0)),
+                    cl::type_id(cl::TypeRole::Ui, stage.len(22.0)),
                     paint,
                 );
             }

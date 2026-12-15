@@ -1,7 +1,7 @@
 //! The chart stage — 960×540 logical units mapped into any rect.
 
 use dpl_coldlight as cl;
-use egui::{Align2, Color32, FontId, Pos2, Rect};
+use egui::{Align2, Color32, Pos2, Rect};
 
 use crate::elements::eyebrow::tracked;
 
@@ -63,7 +63,7 @@ impl ChartStage {
             self.pt(pos.0, pos.1),
             anchor,
             tracked(text),
-            FontId::monospace(self.len(logical_size)),
+            cl::type_id(cl::TypeRole::Mono, self.len(logical_size)),
             color,
         );
     }
@@ -82,7 +82,7 @@ impl ChartStage {
             self.pt(pos.0, pos.1),
             anchor,
             text,
-            FontId::proportional(self.len(logical_size)),
+            cl::type_id(cl::TypeRole::Ui, self.len(logical_size)),
             color,
         );
     }
