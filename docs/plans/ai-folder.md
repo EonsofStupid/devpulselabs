@@ -25,15 +25,25 @@ approvals run through it:
   requirements guard.
 - The card also answers Claude Code's own permission prompts (§4.5b).
 
+**Amended 2026-12-14 by prompt** (the operator: the hooks are slow, and each
+AI subscription should have its own; answered "right after #366, before
+merge 2"). **A1b** fixes A1's hooks (§4.2c):
+- every hook calls the built program, not cargo;
+- Codex becomes the third host, with its own `.codex/hooks.json`.
+
 These are decisions for the work, not requirements; nothing here adds to
 `requirements.md`.
 
-Five milestones, one PR each, merged on the local gate (R296, R304):
+Six milestones, one PR each, merged on the local gate (R296, R304):
 
 - **A1, one home.** Claude Code and Cursor load the project's AI setup from
   `.ai/`: one copy of each skill, agent and hook, and one loop. The ledgers
   are an overview plus one per group. Chats are saved by code into
   `.ai/chat/`.
+- **A1b, hooks at the program's speed, and Codex as the third host.** Every
+  hook of every host calls the built program directly. Claude Code
+  (terminal and VS Code), Cursor and Codex each get their own hook file,
+  generated from `.ai/`.
 - **A2, the devtools gate and the approval card.** The devtools boundary
   (§4.0) lands with its gate. The fold dialog (§4.5) is the first crate in
   `crates/devtools/`, and it also answers the host's permission prompts
@@ -311,6 +321,79 @@ Every hook is one deterministic Rust entry point:
 
 `cargo xtask ai emit <group> <event> <milestone> [detail]` replaces
 `emit.sh`.
+
+### 4.2c Hooks at the program's speed; one hook file per AI (A1b)
+
+**Measured 2026-12-14** on this laptop, warm, `pre-tool-use` with a
+`git status` input:
+- through `cargo -q xtask` (what every hook does since A1): 653–688 ms;
+- the same `target/debug/xtask.exe`, called directly: 69–81 ms.
+
+The guard runs before every edit and every shell command. After any source
+change, cargo rebuilds before the hook answers. The approval card's
+`cargo run` took 1m27s on 2026-12-14, past the 30 s MCP start limit, so its
+server never connected that session.
+
+**Hosts, read 2026-12-14:**
+
+| Host | Hook file | Today |
+|---|---|---|
+| Claude Code, terminal and VS Code (one plugin) | `.ai/hooks/hooks.json` | through cargo |
+| Cursor | `.cursor/hooks.json` | through cargo |
+| Codex 0.177.4 | `.codex/hooks.json` | **none.** Codex supports project hooks with Claude's event names (SessionStart, UserPromptSubmit, PreCompact, PreToolUse, Stop), a `commandWindows` field, and a one-time trust per hook. The operator's Codex already trusts such files in other repos (`~/.codex/config.toml`, `[hooks.state]`). |
+
+**Design:**
+1. **The program, not cargo.** Each host's command runs the built `xtask`
+   (`target/debug/xtask`).
+   - **Missing** (a fresh clone): the command falls back to
+     `cargo -q xtask`, once.
+   - **Stale:** the program compares its build time with the newest source
+     of itself and its path dependencies. If a source is newer, it hands the
+     same stdin to `cargo -q xtask` and exits with that result, so it is
+     never wrong, only slow once.
+   - The same rule covers `dpl-dev-fold` (the permission card) and the two
+     MCP servers in `.ai/.mcp.json`.
+   - `cargo xtask ai sync` and the dev run build all three, so the first
+     session after a change starts warm.
+2. **The shell each host uses on Windows is measured first,** by a probe
+   hook per host. Only then are the command strings written (Codex has
+   `commandWindows`; Claude Code and Cursor have one command each).
+3. **Codex is `Host::Codex`** in `crates/xtask/src/ai/hook.rs`:
+   - stdin by `hook_event_name`, `session_id` and `transcript_path`;
+   - stdout as Codex's JSON:
+     `{"continue": true, "hookSpecificOutput": {"hookEventName", "additionalContext"}}`;
+     a Stop that blocks returns `{"decision": "block", "reason"}`;
+   - the guard's refusal in Codex's PreToolUse shape, checked against
+     Codex's own docs before it is written. An unknown shape is a loud
+     refusal, as for the others (§4.6).
+   - Codex's sessions are saved to `.ai/chat/codex/`, and its events go to
+     the same ledgers with `host: codex`.
+4. **One generator.** `cargo xtask ai sync` writes `.ai/hooks/hooks.json`,
+   `.cursor/hooks.json` and `.codex/hooks.json` from one table of events per
+   host. The `structure` phase fails when one drifts, as it does for
+   Cursor's pointers today.
+
+**Not in A1b:** Codex skills and agents (Codex already reads `AGENTS.md`),
+and R275's feed of each subscription's sessions into storage. That is chat
+work (BE3).
+
+**Proof:**
+- `pre-tool-use` timed warm on each host: about 100 ms or less;
+- a touched source: the next hook answers correctly, through cargo once;
+- no `target/`: hooks still work;
+- unit tests:
+  - Codex's input and output shapes;
+  - `sync` writes all three files, and a hand edit fails `check`;
+- a live session in each of Claude Code (VS Code and terminal), Cursor and
+  Codex:
+  - the start feed arrives;
+  - the guard refuses a requirements line;
+  - ledger rows carry the host.
+
+**Risks:**
+- Codex asks the operator to trust each new hook once.
+- A host's Windows shell may not run the fallback as written. The probe
+  comes first for that reason.
 
 ### 4.2b The ledgers (A1)
 
