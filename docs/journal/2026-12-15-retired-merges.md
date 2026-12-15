@@ -1,84 +1,74 @@
-# Retired merges (R300), handoff after merge 9
+# Retired merges (R300), handoff during merge 10b
 
-Plan: [`plans/retired-merges.md`](../plans/retired-merges.md). The operator,
-2026-12-14 and 2026-12-15: merge every retired branch onto `main`, one PR
-each, on green; keep going.
+Plan: [`plans/retired-merges.md`](../plans/retired-merges.md) (§1 progress,
+§4b merge 10 in four parts). The operator, 2026-12-14 and 2026-12-15: merge
+every retired branch onto `main`, one PR each, on green; "Port everything
+first".
 
 ## Done so far
 
-- **Landed, each a real merge commit (`gh pr merge --merge`), so
-  `git merge-base --is-ancestor retired/<tag> origin/main` proves it:**
-  - #366 rail-at-size;
-  - #368 coach-teacher-dev-t0, which also fixed a race in the composer
-    intake tests;
-  - #369 authoring-b-gallery and authoring-c-editor (no code, by R131);
-  - #370 stash-crate-consolidation-review (already on `main` via #213);
-  - #371 coach-seam-s3b-foundry (via #321), which also deleted the S3b
-    plan;
-  - #372 estate-fjall-moka;
-  - #373 old-clone-uncommitted and both wip-c1 tags (no code; HTML mock out
-    by R271);
-  - #374 guided-workflow-snapshot (folded in; delivery bot and two unwired
-    drafts not taken).
-- **11 of the 14 tags are proven on `main`.**
-- **Also landed:** #365 (video handoff, another session's PR) and #367 (A1b:
-  hooks run the built program; Codex is the third host).
-- **#375 (merge 9, lucide-m2-migration) is open, local gate green.** It is
-  real code:
-  - ColdLight `surface` and `ink` are generated from `tokens/slots.json`;
-  - `cl::TypeRole`, `type_id` and `alpha` are in 23 slide files;
-  - Lucide M2 is finished;
-  - the drift ratchet is in the gate, baselined at 242;
-  - the hub header icon printed as text is fixed.
+- **Landed:**
+  - recovery merges, each a real merge commit, so `git merge-base
+    --is-ancestor retired/<tag> origin/main` proves them: #366, #368–#375;
+  - #376, merge 10a (squash): Codex reads `model/list`; Thinking rides
+    `turn/start` as `effort: "high"`.
+- **12 of the 14 tags are proven on `main`.** Left: providers-carousel
+  (10b–10d), codex-subprocess-lifecycle (11), and PR #209 (12).
+- **Merge 10b, MCP connectors, is on branch `merge/mcp-connectors`,
+  uncommitted until the gate passes.** Every touched suite passes; the
+  plan's §1 lists what it does. In short:
+  - `dpl-ai-core`: `connector.rs` (`McpServer`, `McpDirectory`),
+    `Capability::Connectors`, the three connector commands, and events
+    including `McpListFailed` and `ModelsRefused` (a refusal is never a
+    provider `Failure`);
+  - Codex: list pages, sign-in, re-read settings; two vendored 0.163
+    response schemas;
+  - chat-core: `Availability::ThroughConnector`, `ModeStanding` (carried,
+    available, refused) and its status sentence, which replaced `split`;
+  - the window: `connectors.rs` panel, `DomainOverlay::Connectors`, four
+    intents, and mode chips that a usable connector can offer;
+  - the app: `chat/connectors.rs` (list on connect, follow pages, re-list
+    after a sign-in, open only the page Codex handed over); Codex earns
+    `Modes` after `model/list`; `--chat-proof connectors`;
+  - Codex's catalog entry declares `connectors`; the `connectors` icon is
+    counted in ColdLight's registry test;
+  - proof: `docs/proof/chat-connectors-native.png`, taken with
+    `chat-native-proof --state connectors`.
+- **The operator's new direction (2026-12-15), queued after the ports:** the
+  multiple-choice card available to any AI (the coding AIs and DevPULSE's
+  own), captured as a pattern, with question workflows linked A to Z that
+  always end in a developer plan with milestones and sprints. Recording it
+  is approved; it waits for the approval card (status, owed cards).
 
 ## Exact next step
 
-1. When #375's three lanes pass: `gh pr merge 375 --merge --delete-branch`,
-   then `git switch main` and `git merge --ff-only origin/main`.
-2. `cargo xtask baseline start`, then branch `merge/providers-carousel`.
-3. Merge 10 is `retired/providers-carousel`: 85 files, 82 differing from
-   `main`. Write a sub-plan section first (in `retired-merges.md`) piece by
-   piece:
-   - Codex modes limited to what the model advertises, `model/list`, server
-     requests (onto `crates/ai/providers/codex`, `main`'s 0.163 schema);
-   - MCP connectors' sign-in and health per server;
-   - brainstorm waves per seat, and whose idea it was, without
-     `crates/seat`;
-   - docs: `chat-as-coworkspace.md` (the cowork quotes go to R321, the
-     plan stays as owed work), `kernel-boundary.md`, `crate-consolidation.md`
-     (on `main`), `coldlight-naming-and-the-pattern-library.md`,
-     `chat-surface-map.md`, `providers-carousel-and-the-matrix.md`,
-     `schemas/brainstorm.v1.schema.json`.
-
-   `crates/ai-core` was superseded by `dpl-ai-core` (A1), and
-   `crates/seat` is rejected (external-reach row 2).
-4. Then merge 12 (PR #209, `refs/pull/209/head`), then merge 11
-   (codex-subprocess-lifecycle: its own commit calls it a placebo; rebuild it
-   as a real supervisor).
+1. Run `cargo green` on `merge/mcp-connectors` (log to the scratchpad).
+2. Commit in two parts (the code, then plan, status and proof), push, open
+   the PR (squash), merge on the local gate, and read `main`'s three lanes.
+3. 10c, brainstorm: port the tag's commits `1831ea90`, `37ad9611`,
+   `30f5924c`, `c0e9e8a` and `9333916` onto `main`'s rooms
+   (`crates/chat/core/src/rooms.rs`) with `schemas/brainstorm.v1.schema.json`;
+   never `crates/seat`.
+4. 10d, the record merge of `retired/providers-carousel` (`--merge`) with
+   its docs (plan §4b). Then merge 12 (#209), then 11.
 
 ## Landmines
 
-- **One PR open at a time;** a recovery PR merges with `--merge`, every
-  other PR with `--squash`.
-- **The requirements guard blocks a shell command that names the requirements
-  file** unless it only reads, and it splits on `|` even inside regex quotes.
-  Put such checks in a script file
-  (`scratchpad/quotecheck.py` was the pattern).
-- **Git Bash rewrites `ref:path` arguments into Windows paths.** Use
-  `MSYS_NO_PATHCONV=1` for `git show <ref>:<path>` loops.
-- **Python's `bash` on Windows is WSL's.** Use Git Bash's path for hook
-  tests.
-- **A regex with nested quantifiers hung on multi-line calls.** Use a scanner
-  (`scratchpad/alphas.py`).
-- **Requirement cards owed** (status lists them): R321 cowork (approved);
-  the 2026-08-14 Teacher-dev words; the 2026-07-21 and 2026-10-18 chat words
-  (merge 7); the 2026-12-15 Coach words (merge 8); the 2026-08-04 font words
-  (merge 9). The approval card server (`plugin:devpulse:fold`) timed out at
-  this session's start; it is built now, and `/mcp` reconnects it.
-- **Open question for the AI-drives-the-app plan:** the 2026-12-15 Coach
-  words versus the 2026-12-01 "internal build only" answer (memory note).
-- **The operator closes the release exe before a gate;** ask before closing
-  their windows.
+- **A proof run with `DPL_BACKEND_HOME` pointing to an empty folder starts
+  a scratch Postgres that outlives the app** and holds the shell's output
+  open. Stop it with the depot's `pg_ctl stop -D <its data folder> -m fast`.
+- **`--screenshot` photographs the main window.** The chat window's proof is
+  `target/debug/chat-native-proof.exe --out <png> --state <mode>`
+  (devtools build, `--bins`).
+- **The runtime refuses a capability the AI's catalog entry does not
+  declare** (`CapabilityNotDeclared`), and it stops at the first one.
+  Declare it in `crates/ai/core/catalog/devpulse.json` first.
+- **The approval card server (`plugin:devpulse:fold`) timed out again** at
+  this session's start; the owed cards (status) wait for it.
+- **One PR open at a time;** recovery merges `--merge`, ports `--squash`.
+- **The requirements guard blocks a shell command naming the requirements
+  file;** read it with the Read or Grep tools.
+- **Git Bash rewrites `ref:path` arguments;** use `MSYS_NO_PATHCONV=1`.
 
 ## Verify commands
 
@@ -87,5 +77,4 @@ git fetch -q origin && git status --short --branch
 gh pr list --state open
 for t in $(git tag -l 'retired/*'); do git merge-base --is-ancestor $t origin/main && echo "on main: $t"; done
 cargo xtask baseline check
-cargo xtask drift
 ```

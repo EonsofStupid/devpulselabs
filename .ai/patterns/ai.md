@@ -14,6 +14,10 @@ schema, R305–R307), ADR-017 (capabilities).
   (`crates/ai/core/src/adapter.rs`).
 - **The vocabulary:** `Capability::ALL`, pinned by its census, and
   `ChatEventKind`.
+- **Connectors** (`crates/ai/core/src/connector.rs`): an AI's MCP servers
+  as `McpServer`, and one `McpDirectory` per AI that folds what it reports.
+  A mode a connector can serve names its tool markers in the composer
+  census, so a new tool-backed mode is data.
 - **A provider protocol** is one crate: `crates/ai/providers/<vendor>`.
   - It declares `PROVIDER`, `<Vendor>Usage` and `<Vendor>HistoryDecoder`.
   - Each is registered once: `usage_adapters()` with its census in
@@ -38,6 +42,9 @@ schema, R305–R307), ADR-017 (capabilities).
     memory; its changes are queued and kept through the backend's worker.
 - **The operator's AI files** (roles, rooms, project chats) stay in the
   account's `.userdata/.ai/`.
+- **An AI's connectors** stay in the AI's own settings
+  (`~/.codex/config.toml`). DevPULSE lists them, asks the AI to re-read
+  them or start a sign-in, and never holds a credential.
 - **A vendor's own history** stays in the vendor's folder
   (`~/.codex/sessions`, `~/.claude/projects`). It is read, never copied.
 - **To add an AI with no rebuild:** a catalog entry in the library. AH2
