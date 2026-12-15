@@ -36,7 +36,7 @@ pub const MAIN: SubId = SubId("main");
 static SPEC: HubSpec = HubSpec {
     id: HUB,
     label: "Coach",
-    icon: cl::icon::STEPS,
+    icon: "steps",
     tone: Tone::Cyan,
     subroutes: &[SubRoute {
         id: MAIN,

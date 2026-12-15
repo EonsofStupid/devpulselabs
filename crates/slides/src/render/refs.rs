@@ -23,13 +23,12 @@ pub(super) fn size_of(fluid: &cl::Fluid, name: &str) -> Option<f32> {
 }
 
 /// Resolve a font ref against the pool — an UNREGISTERED family name would
-/// panic at layout, so unknowns fall back to the default face.
+/// panic at layout, so unknowns fall back to the default face. The pool
+/// lookup itself lives in ColdLight (`cl::family_for`); this crate must not
+/// carry a second copy of it, or the residency plane would land in one and
+/// not the other.
 pub(super) fn family_of(id: &str) -> egui::FontFamily {
-    if cl::FONTS.iter().any(|f| f.id == id) {
-        cl::font_family(id)
-    } else {
-        egui::FontFamily::Proportional
-    }
+    cl::family_for(cl::TypeRole::Ui, Some(id))
 }
 
 pub(super) fn ambient_of(name: &str) -> Option<Ambient> {
@@ -48,7 +47,7 @@ pub(super) fn plate(ui: &Ui, rect: Rect, message: &str) {
         rect.center(),
         egui::Align2::CENTER_CENTER,
         message,
-        egui::FontId::monospace(12.0),
+        cl::type_id(cl::TypeRole::Mono, 12.0),
         cl::ink::SUBTLE,
     );
 }

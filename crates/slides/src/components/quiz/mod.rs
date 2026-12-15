@@ -6,7 +6,7 @@
 //! doctrine. Every phase is a rest state.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 use serde::{Deserialize, Serialize};
 
 use crate::elements::eyebrow::tracked;
@@ -103,7 +103,7 @@ impl SlideTemplate for QuizPanel {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             &self.prompt,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -129,11 +129,7 @@ impl SlideTemplate for QuizPanel {
                 if choice.correct {
                     (self.tone.wash(), Some(self.tone.color()), cl::ink::STRONG)
                 } else if picked {
-                    (
-                        egui::Color32::from_rgba_unmultiplied(0x11, 0x14, 0x1d, 90),
-                        None,
-                        cl::ink::SUBTLE,
-                    )
+                    (cl::alpha(cl::surface::RAISED, 90), None, cl::ink::SUBTLE)
                 } else {
                     (cl::surface::RAISED, None, cl::ink::MUTED)
                 }
@@ -171,7 +167,7 @@ impl SlideTemplate for QuizPanel {
                 egui::pos2(mark.x + fluid.sp_5(), plate.center().y),
                 Align2::LEFT_CENTER,
                 &choice.label,
-                FontId::proportional(fluid.fs_h4()),
+                cl::type_id(cl::TypeRole::Ui, fluid.fs_h4()),
                 ink,
             );
         }
@@ -191,7 +187,7 @@ impl SlideTemplate for QuizPanel {
                 };
                 let galley = painter.layout_no_wrap(
                     tracked(label),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     cl::surface::WELL,
                 );
                 let btn = Rect::from_center_size(
@@ -235,15 +231,7 @@ impl SlideTemplate for QuizPanel {
                         painter.circle_stroke(
                             foot_center,
                             fluid.sp_8() * (0.4 + pulse),
-                            egui::Stroke::new(
-                                2.0,
-                                egui::Color32::from_rgba_unmultiplied(
-                                    c.r(),
-                                    c.g(),
-                                    c.b(),
-                                    (120.0 * (1.0 - pulse)) as u8,
-                                ),
-                            ),
+                            egui::Stroke::new(2.0, cl::alpha(c, (120.0 * (1.0 - pulse)) as u8)),
                         );
                     }
                 }
@@ -251,7 +239,7 @@ impl SlideTemplate for QuizPanel {
                     egui::pos2(foot_center.x, foot_center.y - fluid.fs_h4() * 0.8),
                     Align2::CENTER_CENTER,
                     tracked(if right { "Called it" } else { "Not quite" }),
-                    FontId::monospace(fluid.fs_eyebrow()),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                     if right {
                         self.tone.color()
                     } else {
@@ -263,7 +251,7 @@ impl SlideTemplate for QuizPanel {
                     egui::pos2(foot_center.x, foot_center.y + fluid.fs_body() * 0.6),
                     Align2::CENTER_CENTER,
                     &self.explanation,
-                    FontId::proportional(fluid.fs_body_lg()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_body_lg()),
                     cl::ink::BASE.gamma_multiply(p),
                 );
             }

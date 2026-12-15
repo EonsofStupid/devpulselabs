@@ -58,12 +58,13 @@ pub(crate) enum Tab {
 
 impl Tab {
     const ALL: [Tab; 4] = [Tab::Img, Tab::Video, Tab::Session, Tab::Steps];
+    /// The registry icon id (tokens/icons.json) — painted Lucide (M2).
     fn icon(self) -> &'static str {
         match self {
-            Tab::Img => cl::icon::IMG,
-            Tab::Video => cl::icon::VIDEO,
-            Tab::Session => cl::icon::SESSION,
-            Tab::Steps => cl::icon::STEPS,
+            Tab::Img => "img",
+            Tab::Video => "video",
+            Tab::Session => "session",
+            Tab::Steps => "steps",
         }
     }
     fn label(self) -> &'static str {
@@ -178,21 +179,14 @@ pub(crate) fn palette(
     } = *view;
     // Title row: identity + close.
     ui.horizontal(|ui| {
-        ui.label(RichText::new(cl::icon::SNIP).color(TONE.color()).size(14.0));
+        let _ = cl::icon_label(ui, "snip", 14.0, TONE.color());
         let title = ui.label(RichText::new("ViziWiz").strong().color(cl::ink::STRONG));
         ui.pilot_track(
             &title,
             NodeMetadata::new(PALETTE_TITLE, PilotRole::Heading, "ViziWiz"),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if pilot_chip(
-                ui,
-                PALETTE_CLOSE,
-                cl::icon::CLOSE,
-                "",
-                TONE,
-                "Close the palette",
-            ) {
+            if pilot_chip(ui, PALETTE_CLOSE, "close", "", TONE, "Close the palette") {
                 actions.close = true;
             }
         });
@@ -202,19 +196,21 @@ pub(crate) fn palette(
     ui.horizontal(|ui| {
         for t in Tab::ALL {
             let active = t == tab;
-            let text = format!("{} {}", t.icon(), t.label());
-            let rich = if active {
-                RichText::new(text).color(TONE.color())
-            } else {
-                RichText::new(text).color(cl::ink::MUTED)
-            };
+            let ink = if active { TONE.color() } else { cl::ink::MUTED };
             let tab_tip = match t {
                 Tab::Img => "Snap still pictures of your screen",
                 Tab::Video => "Record your screen as video",
                 Tab::Session => "Record the screen and the app's own events together",
                 Tab::Steps => "Turn your clicks into a step-by-step guide",
             };
-            let response = cl::tip(ui.selectable_label(active, rich), tab_tip);
+            let response = ui
+                .scope(|ui| {
+                    ui.spacing_mut().item_spacing.x = 5.0;
+                    let _ = cl::icon_label(ui, t.icon(), 14.0, ink);
+                    ui.selectable_label(active, RichText::new(t.label()).color(ink))
+                })
+                .inner;
+            let response = cl::tip(response, tab_tip);
             let mut metadata =
                 NodeMetadata::new(t.pilot_id(), PilotRole::Tab, t.label().to_string());
             metadata.selected = Some(active);
@@ -249,27 +245,20 @@ pub(crate) fn palette(
                     if pilot_chip(
                         ui,
                         REGION_OPEN,
-                        cl::icon::REGION,
+                        "region",
                         "Region",
                         TONE,
                         "Draw a box around the part of the screen you want",
                     ) {
                         actions.begin_region = true;
                     }
-                    if pilot_chip(
-                        ui,
-                        SNAP_FULL,
-                        cl::icon::FULL,
-                        "Full",
-                        TONE,
-                        "Snap the whole screen",
-                    ) {
+                    if pilot_chip(ui, SNAP_FULL, "full", "Full", TONE, "Snap the whole screen") {
                         actions.snap_full = true;
                     }
                     if pilot_chip(
                         ui,
                         FREEFORM,
-                        cl::icon::FREE,
+                        "free",
                         "Free",
                         TONE,
                         "Draw any shape around what you want",
@@ -305,7 +294,7 @@ pub(crate) fn palette(
                 });
                 ui.add_space(cl::space::S2);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(cl::icon::WINDOW).color(cl::ink::MUTED));
+                    let _ = cl::icon_label(ui, "window", 15.0, cl::ink::MUTED);
                     let current = windows
                         .get(picked)
                         .cloned()
@@ -323,7 +312,7 @@ pub(crate) fn palette(
                     if pilot_chip(
                         ui,
                         SNAP_WINDOW,
-                        cl::icon::SNIP,
+                        "snip",
                         "Snap",
                         TONE,
                         "Snap just the chosen window",
@@ -350,11 +339,7 @@ pub(crate) fn palette(
             Tab::Video => match video_elapsed {
                 Some(secs) => {
                     ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(cl::icon::REC)
-                                .color(Tone::Coral.color())
-                                .size(15.0),
-                        );
+                        let _ = cl::icon_label(ui, "rec", 15.0, Tone::Coral.color());
                         ui.label(
                             RichText::new(format!("REC {:02}:{:02}", secs / 60, secs % 60))
                                 .monospace()
@@ -363,7 +348,7 @@ pub(crate) fn palette(
                         if pilot_chip(
                             ui,
                             VIDEO_STOP,
-                            cl::icon::STOP,
+                            "stop",
                             "Stop",
                             TONE,
                             "Stop and save the recording",
@@ -448,7 +433,7 @@ pub(crate) fn palette(
                         if pilot_chip(
                             ui,
                             VIDEO_START,
-                            cl::icon::REC,
+                            "rec",
                             "Record",
                             TONE,
                             "Start recording with the settings above",
@@ -468,11 +453,7 @@ pub(crate) fn palette(
             Tab::Session => match session_state {
                 Some((secs, events)) => {
                     ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(cl::icon::REC)
-                                .color(Tone::Coral.color())
-                                .size(15.0),
-                        );
+                        let _ = cl::icon_label(ui, "rec", 15.0, Tone::Coral.color());
                         ui.label(
                             RichText::new(format!("REC {:02}:{:02}", secs / 60, secs % 60))
                                 .monospace()
@@ -486,7 +467,7 @@ pub(crate) fn palette(
                         if pilot_chip(
                             ui,
                             SESSION_STOP,
-                            cl::icon::STOP,
+                            "stop",
                             "Stop",
                             TONE,
                             "Stop and save the session",
@@ -500,7 +481,7 @@ pub(crate) fn palette(
                         if pilot_chip(
                             ui,
                             SESSION_START,
-                            cl::icon::REC,
+                            "rec",
                             "Record session",
                             TONE,
                             "Record the screen AND what the app does, together",
@@ -522,7 +503,7 @@ pub(crate) fn palette(
                     if pilot_chip(
                         ui,
                         STEPS_START,
-                        cl::icon::REC,
+                        "rec",
                         "Start guide",
                         TONE,
                         "Every click you make becomes a step-by-step picture guide",
@@ -768,10 +749,11 @@ pub(crate) fn rec_pill(ui: &mut egui::Ui, count: u32, actions: &mut PaletteActio
         let p = cl::motion::HOTSPOT_PULSE.at(t, 0.0, 0);
         let alpha = 140 + (110.0 * (1.0 - p)) as u8;
         let c = Tone::Coral.color();
-        ui.label(
-            RichText::new(cl::icon::REC)
-                .size(16.0)
-                .color(Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), alpha)),
+        let _ = cl::icon_label(
+            ui,
+            "rec",
+            16.0,
+            Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), alpha),
         );
         ui.label(
             RichText::new(format!("REC · {count}"))
@@ -781,7 +763,7 @@ pub(crate) fn rec_pill(ui: &mut egui::Ui, count: u32, actions: &mut PaletteActio
         if pilot_chip(
             ui,
             STEPS_MARK,
-            cl::icon::MARK,
+            "mark",
             "Mark",
             TONE,
             "Keep THIS moment as a step (Ctrl+Shift+X from anywhere)",
@@ -791,7 +773,7 @@ pub(crate) fn rec_pill(ui: &mut egui::Ui, count: u32, actions: &mut PaletteActio
         if pilot_chip(
             ui,
             STEPS_STOP,
-            cl::icon::STOP,
+            "stop",
             "Stop",
             TONE,
             "Stop recording and name your guide",
@@ -813,21 +795,21 @@ pub(crate) fn rec_pill(ui: &mut egui::Ui, count: u32, actions: &mut PaletteActio
 fn pilot_chip(
     ui: &mut egui::Ui,
     id: impl Into<egui_pilot_ai::PilotPath>,
-    glyph: &str,
+    icon: &str,
     label: &str,
     tone: Tone,
     tip: &str,
 ) -> bool {
-    let text = if label.is_empty() {
-        glyph.to_string()
-    } else {
-        format!("{glyph} {label}")
-    };
-    let galley =
+    // The chip's face: a painted registry icon, then the label (M2 — the
+    // glyph used to ride inside the text; now icon and word are separate).
+    const ICON: f32 = 14.0;
+    const GAP: f32 = 5.0;
+    let galley = (!label.is_empty()).then(|| {
         ui.painter()
-            .layout_no_wrap(text.clone(), FontId::proportional(13.0), cl::ink::BASE);
-    let (slot, resp) =
-        ui.allocate_exact_size(egui::vec2(galley.size().x + 24.0, 30.0), Sense::click());
+            .layout_no_wrap(label.to_string(), FontId::proportional(13.0), cl::ink::BASE)
+    });
+    let content_w = ICON + galley.as_ref().map_or(0.0, |g| GAP + g.size().x);
+    let (slot, resp) = ui.allocate_exact_size(egui::vec2(content_w + 24.0, 30.0), Sense::click());
     let state = if resp.is_pointer_button_down_on() {
         cl::TraitState::Active
     } else if resp.hovered() {
@@ -851,19 +833,31 @@ fn pilot_chip(
     if style.edge.width > 0.0 {
         painter.rect_stroke(slot, cr, style.edge, StrokeKind::Inside);
     }
-    painter.text(
-        slot.center(),
-        Align2::CENTER_CENTER,
-        text,
-        FontId::proportional(13.0),
+    let start_x = slot.center().x - content_w / 2.0;
+    cl::draw_icon(
+        painter,
+        icon,
+        egui::Rect::from_center_size(
+            egui::pos2(start_x + ICON / 2.0, slot.center().y),
+            egui::vec2(ICON, ICON),
+        ),
         style.ink,
     );
+    if !label.is_empty() {
+        painter.text(
+            egui::pos2(start_x + ICON + GAP, slot.center().y),
+            Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(13.0),
+            style.ink,
+        );
+    }
     ui.pilot_track(
         &resp,
         NodeMetadata::new(
             id,
             PilotRole::Button,
-            if label.is_empty() { glyph } else { label },
+            if label.is_empty() { icon } else { label },
         ),
     );
     cl::tip(resp, tip).clicked()

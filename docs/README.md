@@ -145,6 +145,7 @@ and its proof folder are preserved historical evidence, not current acceptance.
 | [`plans/coach-seam-adr.md`](plans/coach-seam-adr.md) | **The** coach seam ADR (ratified 2026-08-08). |
 | [`plans/coach-overlay-adr.md`](plans/coach-overlay-adr.md) | The overlay process exception. |
 | [`plans/coach-operator-verb-catalog-adr.md`](plans/coach-operator-verb-catalog-adr.md) | The verb catalog. |
+| [`plans/coldlight-resource-matrix.md`](plans/coldlight-resource-matrix.md) | The ColdLight Resource Matrix: every font, icon and embedded asset in one open, residency-managed catalog (owed). Its seam (`cl::TypeRole`, `type_id`) and the drift ratchet landed with retired merge 9 (2026-12-15). |
 | [`plans/coach-teacher-dev.md`](plans/coach-teacher-dev.md) | Teacher-dev: the coach teaches from runtime events (draft program). T0, the runtime-event vocabulary on the seam ledger, landed 2026-12-14 (retired merge 2). |
 | [`plans/operator-coach-a2ui.md`](plans/operator-coach-a2ui.md) | The C-series map (out-of-app half moved to the seam ADR). **P2**. |
 | [`research/coach/README.md`](research/coach/README.md) · [`seam-real-world-challenge.md`](research/coach/seam-real-world-challenge.md) | Coach research. |

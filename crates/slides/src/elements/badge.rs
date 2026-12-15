@@ -8,7 +8,7 @@ use super::eyebrow::tracked;
 
 /// Draw the chip. `live: Some(tone)` = the on-air variant; `None` = neutral.
 pub fn badge(ui: &mut Ui, fluid: &Fluid, text: &str, live: Option<Tone>) {
-    let font = egui::FontId::monospace(fluid.fs_eyebrow());
+    let font = cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow());
     let label = tracked(text);
     let galley = ui.painter().layout_no_wrap(
         label,

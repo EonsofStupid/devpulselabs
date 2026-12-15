@@ -89,26 +89,18 @@ impl Tone {
 
 /// Surfaces — the dark stack. The WELL is the recessed content plane; chrome
 /// plates (bars, rails) sit on RAISED above it and cast diffusion into it.
+/// Each one is a `{hue, step}` ref into the ladder (`tokens/slots.json`),
+/// never a hand-typed color.
 pub mod surface {
     use egui::Color32;
-    /// The recessed content plane — everything is framed against this.
-    pub const WELL: Color32 = Color32::from_rgb(0x07, 0x09, 0x0e);
-    pub const BASE: Color32 = Color32::from_rgb(0x0a, 0x0c, 0x12);
-    pub const RAISED: Color32 = Color32::from_rgb(0x11, 0x14, 0x1d);
-    pub const OVERLAY: Color32 = Color32::from_rgb(0x18, 0x1c, 0x27);
-    pub const HAIRLINE: Color32 = Color32::from_rgb(0x23, 0x28, 0x36);
+    include!(concat!(env!("OUT_DIR"), "/slots_surface_gen.rs"));
 }
 
-/// Ink — the text stack.
+/// Ink — the text stack, read over the surfaces. Each one is a `{hue, step}`
+/// ref into the ladder (`tokens/slots.json`), never a hand-typed color.
 pub mod ink {
     use egui::Color32;
-    pub const STRONG: Color32 = Color32::from_rgb(0xee, 0xf2, 0xf9);
-    pub const BASE: Color32 = Color32::from_rgb(0xc2, 0xc9, 0xd6);
-    pub const MUTED: Color32 = Color32::from_rgb(0x8a, 0x93, 0xa6);
-    pub const SUBTLE: Color32 = Color32::from_rgb(0x5b, 0x64, 0x78);
-    /// The stream-annotation stroke (D3) — the old `--ink-annotate`
-    /// fallback's warm near-white, visible over every mood.
-    pub const ANNOTATE: Color32 = Color32::from_rgb(0xf8, 0xf1, 0xdd);
+    include!(concat!(env!("OUT_DIR"), "/slots_ink_gen.rs"));
 
     /// A semantic ink by name: strong | base | muted | subtle | tone, where
     /// `tone` paints `accent` (a line's own colour, else the background's).
@@ -123,6 +115,15 @@ pub mod ink {
             _ => BASE,
         }
     }
+}
+
+/// Re-alpha a resolved color, keeping its RGB. The ONE sanctioned way to
+/// vary a token's opacity — a call site that hand-rebuilds
+/// `Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), a)` is doing this
+/// by hand and drifts the moment premultiplication or the alpha curve
+/// changes.
+pub fn alpha(color: Color32, a: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
 }
 
 /// Spacing steps. Fluid ramps (viewport-aware fns) arrive in P1;
@@ -172,6 +173,51 @@ include!(concat!(env!("OUT_DIR"), "/fonts_gen.rs"));
 /// The egui family for a pool font: `FontId::new(size, cl::font_family("orbitron"))`.
 pub fn font_family(id: &str) -> egui::FontFamily {
     egui::FontFamily::Name(id.into())
+}
+
+/// What a run of text is FOR. Painters name a ROLE; ColdLight owns the
+/// family. No surface names `FontFamily::Proportional`/`Monospace` itself —
+/// that is what kept the trait `font` axis dead while every call site
+/// hardcoded a stock egui family.
+///
+/// This enum is also the SEAM the font-residency plane lands behind
+/// (`docs/plans/coldlight-resource-matrix.md`): today a role resolves to the
+/// family registered at boot; when faces become lazily resident, only
+/// `family_for` changes and not one call site moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypeRole {
+    /// Body copy, labels, chrome.
+    Ui,
+    /// Code, data, eyebrows — anything that wants even advance widths.
+    Mono,
+    /// Headlines and hero type.
+    Display,
+}
+
+/// The family for a role, honoring a pool font id when one is named. A
+/// `font` outside the pool degrades to the role default rather than
+/// panicking — unknown ref → fallback, the same law every registry uses.
+pub fn family_for(role: TypeRole, font: Option<&str>) -> egui::FontFamily {
+    match font {
+        Some(id) if FONTS.iter().any(|f| f.id == id) => font_family(id),
+        _ => match role {
+            TypeRole::Mono => egui::FontFamily::Monospace,
+            TypeRole::Ui | TypeRole::Display => egui::FontFamily::Proportional,
+        },
+    }
+}
+
+/// A `FontId` for a role at a (fluid) size — THE painter-facing call.
+pub fn type_id(role: TypeRole, size: f32) -> egui::FontId {
+    egui::FontId::new(size, family_for(role, None))
+}
+
+/// A `FontId` honoring a composed style's `font` axis — the axis authored
+/// in `tokens/traits.json`, resolved by [`compose`], and until now dropped
+/// on the floor by every painter. This is what lets a trait restyle a
+/// surface's typeface by DATA alone.
+pub fn styled_type_id(style: &ResolvedStyle, role: TypeRole, size: f32) -> egui::FontId {
+    egui::FontId::new(size, family_for(role, style.font))
 }
 
 /// A registry icon: Lucide geometry tessellated at BUILD time from the
@@ -1192,42 +1238,10 @@ pub fn apply_theme(ctx: &egui::Context) {
     ctx.set_style_of(egui::Theme::Dark, style);
 }
 
-/// The icon vocabulary — Phosphor glyphs under the OLD lucide inventory's
-/// semantic names, so call sites read like the old shell. Codepoints are
-/// vendored from egui-phosphor 0.12 (regular variant) alongside the TTF in
-/// `assets/` — the crate itself would drag a second egui into the graph.
-/// One const per MEANING; adding an icon is one line here and nothing else.
-pub mod icon {
-    // The rail (old NAV rows).
-    pub const HOME: &str = "\u{E2C2}"; // house
-    pub const WORKBENCH: &str = "\u{E80E}"; // hammer
-    pub const LIBRARY: &str = "\u{E464}"; // squares-four
-    pub const WIREDFRONT: &str = "\u{E8C2}"; // film-slate
-    pub const SHOWS: &str = "\u{E464}"; // squares-four — the operator's content, by category
-    pub const BOT: &str = "\u{E762}"; // robot
-    pub const PRESENT: &str = "\u{E58C}"; // monitor-play — the show machine
-
-    // The footer + chrome.
-    pub const SNIP: &str = "\u{E10E}"; // camera
-    pub const DOCK: &str = "\u{E13C}"; // caret-up
-    pub const FULLBLEED: &str = "\u{E0A2}"; // arrows-out
-    pub const FULLBLEED_EXIT: &str = "\u{E09A}"; // arrows-in
-    pub const CLOSE: &str = "\u{E4F6}"; // x
-    pub const BACK: &str = "\u{E138}"; // caret-left
-
-    // The capture surface (old palette tabs + modes + recording).
-    pub const IMG: &str = "\u{E10E}"; // camera
-    pub const VIDEO: &str = "\u{E4DA}"; // video-camera
-    pub const SESSION: &str = "\u{E58C}"; // monitor-play
-    pub const STEPS: &str = "\u{EA88}"; // footprints
-    pub const REC: &str = "\u{E3EE}"; // record
-    pub const STOP: &str = "\u{E45E}"; // square
-    pub const MARK: &str = "\u{EA88}"; // footprints
-    pub const REGION: &str = "\u{EBB6}"; // scan
-    pub const WINDOW: &str = "\u{E5DA}"; // app-window
-    pub const FULL: &str = "\u{E32E}"; // monitor
-    pub const FREE: &str = "\u{EDC6}"; // lasso
-}
+// The Phosphor glyph consts (`pub mod icon`) retired here (M2, ADR-015):
+// every consumer now paints registry icons (tokens/icons.json → Lucide
+// meshes). Phosphor.ttf itself remains registered for now — retiring the
+// FONT is its own cleanup once a census proves zero glyph users anywhere.
 
 /// The scatter card: solid raised fill, crisp hairline edge, and the black
 /// diffusion — a dark shadow bleeding down and out. This is the house theme.
@@ -2634,7 +2648,7 @@ fn quad(painter: &egui::Painter, rect: Rect, c: [Color32; 4]) {
 /// The gradient tint a chrome plate wears: a faint sheen from its top edge,
 /// dying out by the midline. Solid color + gradient tint — the sprite theme.
 pub fn sheen(painter: &egui::Painter, rect: Rect) {
-    let lit = Color32::from_rgba_unmultiplied(0xff, 0xff, 0xff, 7);
+    let lit = alpha(Color32::WHITE, 7);
     let band = Rect::from_min_max(
         rect.min,
         egui::pos2(rect.max.x, rect.min.y + (rect.height() * 0.5).min(28.0)),
@@ -2666,13 +2680,10 @@ pub fn diffusion(painter: &egui::Painter, strip: Rect, edge: Edge, max_alpha: u8
 /// topbar seam answers the active hub's tone).
 pub fn seam(painter: &egui::Painter, content: Rect, edge: Edge, accent: Option<Tone>) {
     let lit = match accent {
-        Some(t) => {
-            let c = t.color();
-            Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 64)
-        }
-        None => Color32::from_rgba_unmultiplied(0xff, 0xff, 0xff, 12),
+        Some(t) => alpha(t.color(), 64),
+        None => alpha(Color32::WHITE, 12),
     };
-    let cut = Color32::from_rgb(0x02, 0x03, 0x05);
+    let cut = surface::CUT;
     let (lit_rect, cut_rect) = match edge {
         Edge::Top => (
             Rect::from_min_max(

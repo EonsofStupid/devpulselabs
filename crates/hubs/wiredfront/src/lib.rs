@@ -25,7 +25,7 @@ pub const SESSIONS: SubId = SubId("sessions");
 static SPEC: HubSpec = HubSpec {
     id: HUB,
     label: "wiredFRONT",
-    icon: cl::icon::WIREDFRONT,
+    icon: "wiredfront",
     tone: Tone::Magenta,
     subroutes: &[
         // The EDITOR leads — it is the product (the operator's After

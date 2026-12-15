@@ -4,7 +4,7 @@
 use crate::elements::eyebrow::tracked;
 use crate::render::body::{item_id, words, Body};
 use dpl_coldlight as cl;
-use egui::{Align2, Color32, FontId, Rect};
+use egui::{Align2, Rect};
 
 pub fn paint(body: &Body) -> Vec<(String, Rect)> {
     let items = body.items("items");
@@ -42,16 +42,12 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
         // The tone number chip on the left.
         let chip_w = row_h;
         let chip = Rect::from_min_size(row.min, egui::vec2(chip_w, row_h));
-        painter.rect_filled(
-            chip,
-            radius,
-            Color32::from_rgba_unmultiplied(tone.r(), tone.g(), tone.b(), (200.0 * alpha) as u8),
-        );
+        painter.rect_filled(chip, radius, cl::alpha(tone, (200.0 * alpha) as u8));
         painter.text(
             chip.center(),
             Align2::CENTER_CENTER,
             format!("{:02}", i + 1),
-            FontId::monospace(fluid.fs_h3().min(chip_w * 0.5)),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_h3().min(chip_w * 0.5)),
             cl::surface::WELL.gamma_multiply(alpha),
         );
 
@@ -60,14 +56,14 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
             egui::pos2(tx, row.center().y - fluid.fs_body() * 0.75 * k),
             Align2::LEFT_TOP,
             words(item, "title"),
-            FontId::proportional(fluid.fs_h4() * k),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h4() * k),
             cl::ink::STRONG.gamma_multiply(alpha),
         );
         painter.text(
             egui::pos2(tx, row.center().y + fluid.fs_body() * 0.5 * k),
             Align2::LEFT_TOP,
             tracked(words(item, "sub")),
-            FontId::monospace(fluid.fs_eyebrow() * k),
+            cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow() * k),
             cl::ink::MUTED.gamma_multiply(alpha),
         );
         rows.push((item_id("items", i), row));

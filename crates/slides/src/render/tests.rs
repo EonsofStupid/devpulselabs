@@ -25,7 +25,10 @@ fn every_documented_size_ref_resolves_and_unknowns_degrade() {
         assert!(size_of(&fluid, name).is_some(), "size {name} must resolve");
     }
     assert!(size_of(&fluid, "gigantic").is_none());
-    assert_eq!(family_of("not-in-the-pool"), egui::FontFamily::Proportional);
+    assert_eq!(
+        family_of("not-in-the-pool"),
+        cl::family_for(cl::TypeRole::Ui, None)
+    );
     assert_eq!(cl::ink::named("chartreuse", Color32::RED), cl::ink::BASE);
 }
 

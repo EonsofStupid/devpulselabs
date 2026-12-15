@@ -592,18 +592,12 @@ impl DeckHost {
             egui::pos2(bar.min.x + pad + btn * 0.5, bar.center().y),
             egui::vec2(btn, btn),
         );
-        if tool_button(ui, home, cl::icon::HOME, "deck_home", "Leave the show") {
+        if tool_button(ui, home, "home", "deck_home", "Leave the show") {
             exit = true;
         }
         self.track_button(ui, home, "home", "Leave the show");
         let navi = home.translate(egui::vec2(btn + cl::space::S2, 0.0));
-        if tool_button(
-            ui,
-            navi,
-            cl::icon::LIBRARY,
-            "deck_navigator",
-            "All slides (G)",
-        ) {
+        if tool_button(ui, navi, "library", "deck_navigator", "All slides (G)") {
             self.navigator_open = !self.navigator_open;
         }
         self.track_button(ui, navi, "navigator", "All slides");
@@ -624,13 +618,7 @@ impl DeckHost {
             egui::pos2(bar.max.x - pad - btn * 0.5, bar.center().y),
             egui::vec2(btn, btn),
         );
-        if tool_button(
-            ui,
-            eye,
-            cl::icon::FULLBLEED,
-            "deck_chrome",
-            "Hide controls (H)",
-        ) {
+        if tool_button(ui, eye, "fullbleed", "deck_chrome", "Hide controls (H)") {
             self.chrome_hidden = true;
         }
         self.track_button(ui, eye, "chrome", "Hide controls");
@@ -704,7 +692,7 @@ impl DeckHost {
             ),
             egui::vec2(34.0, 30.0),
         );
-        if tool_button(ui, close, cl::icon::CLOSE, "deck_nav_close", "Close (G)") {
+        if tool_button(ui, close, "close", "deck_nav_close", "Close (G)") {
             self.navigator_open = false;
         }
 
@@ -798,8 +786,11 @@ fn chevron(ui: &Ui, zone: Rect, glyph: &str, enabled: bool, right: bool) {
     );
 }
 
-/// A quiet icon button on the deck chrome. Returns clicked.
-fn tool_button(ui: &mut Ui, rect: Rect, glyph: &str, salt: &str, tip: &str) -> bool {
+/// A quiet icon button on the deck chrome. `face` is a registry icon id
+/// (tokens/icons.json → painted Lucide mesh) or, for the deck's word
+/// buttons ("Ink", "Cue"), plain text — the registry lookup decides,
+/// honestly. Returns clicked.
+fn tool_button(ui: &mut Ui, rect: Rect, face: &str, salt: &str, tip: &str) -> bool {
     let resp = ui.interact(rect, ui.id().with(salt), Sense::click());
     let painter = ui.painter().clone();
     painter.rect_filled(
@@ -811,17 +802,27 @@ fn tool_button(ui: &mut Ui, rect: Rect, glyph: &str, salt: &str, tip: &str) -> b
             cl::surface::RAISED
         },
     );
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        glyph,
-        FontId::proportional(16.0),
-        if resp.hovered() {
-            cl::ink::STRONG
-        } else {
-            cl::ink::BASE
-        },
-    );
+    let ink = if resp.hovered() {
+        cl::ink::STRONG
+    } else {
+        cl::ink::BASE
+    };
+    if cl::icon_def(face).is_some() {
+        cl::draw_icon(
+            &painter,
+            face,
+            Rect::from_center_size(rect.center(), egui::vec2(16.0, 16.0)),
+            ink,
+        );
+    } else {
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            face,
+            FontId::proportional(16.0),
+            ink,
+        );
+    }
     resp.clone().on_hover_text(tip);
     resp.clicked()
 }
@@ -839,11 +840,10 @@ fn home_dot(ui: &mut Ui, rect: Rect) -> bool {
         22.0,
         Color32::from_black_alpha(if strong { 200 } else { 90 }),
     );
-    painter.text(
-        c,
-        Align2::CENTER_CENTER,
-        cl::icon::HOME,
-        FontId::proportional(17.0),
+    cl::draw_icon(
+        &painter,
+        "home",
+        Rect::from_center_size(c, egui::vec2(17.0, 17.0)),
         if strong {
             cl::ink::STRONG
         } else {

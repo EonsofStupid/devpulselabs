@@ -6,7 +6,7 @@
 //! staggered layer-fade.
 
 use dpl_coldlight::{self as cl, Tone};
-use egui::{Align2, FontId, Rect, Sense, Ui};
+use egui::{Align2, Rect, Sense, Ui};
 use serde::{Deserialize, Serialize};
 
 use crate::elements::eyebrow::tracked;
@@ -89,7 +89,7 @@ impl SlideTemplate for StatsGrid {
             egui::pos2(stage.rect.center().x, stage.rect.min.y),
             Align2::CENTER_TOP,
             &self.title,
-            FontId::proportional(fluid.fs_h2()),
+            cl::type_id(cl::TypeRole::Ui, fluid.fs_h2()),
             cl::ink::STRONG,
         );
 
@@ -143,14 +143,14 @@ impl SlideTemplate for StatsGrid {
                     egui::pos2(card.center().x, card.center().y - fluid.fs_h2() * 0.35),
                     Align2::CENTER_CENTER,
                     &stat.value,
-                    FontId::proportional(fluid.fs_h1()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_h1()),
                     tone.color().gamma_multiply(a),
                 );
                 painter.text(
                     egui::pos2(card.center().x, card.center().y + fluid.fs_h2() * 0.75),
                     Align2::CENTER_CENTER,
                     &stat.label,
-                    FontId::proportional(fluid.fs_body()),
+                    cl::type_id(cl::TypeRole::Ui, fluid.fs_body()),
                     cl::ink::BASE.gamma_multiply(a),
                 );
             }
@@ -160,7 +160,7 @@ impl SlideTemplate for StatsGrid {
                         card.center(),
                         Align2::CENTER_CENTER,
                         detail,
-                        FontId::proportional(fluid.fs_body_lg()),
+                        cl::type_id(cl::TypeRole::Ui, fluid.fs_body_lg()),
                         cl::ink::STRONG.gamma_multiply(entered * back_a),
                     );
                 }
@@ -170,7 +170,7 @@ impl SlideTemplate for StatsGrid {
                     egui::pos2(card.max.x - fluid.sp_3(), card.max.y - fluid.sp_2()),
                     Align2::RIGHT_BOTTOM,
                     tracked(if flipped { "back" } else { "flip" }),
-                    FontId::monospace(fluid.fs_eyebrow() * 0.85),
+                    cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow() * 0.85),
                     cl::ink::SUBTLE.gamma_multiply(entered),
                 );
             }

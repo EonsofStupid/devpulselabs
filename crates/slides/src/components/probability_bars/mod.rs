@@ -6,7 +6,7 @@
 //! falloff, no blur); the joke tail keeps its magenta.
 
 use dpl_coldlight::{self as cl, Fluid, Tone};
-use egui::{Align2, FontId, Rect, Ui};
+use egui::{Align2, Rect, Ui};
 use serde::{Deserialize, Serialize};
 
 use crate::elements::eyebrow::tracked;
@@ -75,7 +75,7 @@ impl SlideTemplate for ProbabilityBars {
         // The prompt, with the blank in the slide's tone.
         let mut cursor = area.min;
         let parts: Vec<&str> = self.prompt.splitn(2, "___").collect();
-        let font = FontId::monospace(prompt_size);
+        let font = cl::type_id(cl::TypeRole::Mono, prompt_size);
         let lead = painter.layout_no_wrap(parts[0].to_string(), font.clone(), cl::ink::STRONG);
         painter.galley(cursor, lead.clone(), cl::ink::STRONG);
         painter.text(
@@ -112,7 +112,7 @@ impl SlideTemplate for ProbabilityBars {
                 egui::pos2(area.min.x + token_w, y + row_h * 0.5),
                 Align2::RIGHT_CENTER,
                 &p.token,
-                FontId::monospace(fluid.fs_body()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_body()),
                 ink,
             );
 
@@ -122,11 +122,7 @@ impl SlideTemplate for ProbabilityBars {
             );
             let radius = track.height() * 0.5;
             // The wash track.
-            painter.rect_filled(
-                track,
-                radius,
-                egui::Color32::from_rgba_unmultiplied(paint.r(), paint.g(), paint.b(), 26),
-            );
+            painter.rect_filled(track, radius, cl::alpha(paint, 26));
             // The fill, grown in with the ported stagger.
             let grow = grow_fx.at(now, t0, i);
             let frac = ((p.pct / top).max(0.015)) * grow;
@@ -138,12 +134,7 @@ impl SlideTemplate for ProbabilityBars {
                     painter.rect_filled(
                         fill.expand(grow_px),
                         radius + grow_px,
-                        egui::Color32::from_rgba_unmultiplied(
-                            paint.r(),
-                            paint.g(),
-                            paint.b(),
-                            alpha,
-                        ),
+                        cl::alpha(paint, alpha),
                     );
                 }
             }
@@ -158,7 +149,7 @@ impl SlideTemplate for ProbabilityBars {
                 egui::pos2(area.max.x, y + row_h * 0.5),
                 Align2::RIGHT_CENTER,
                 tracked(&pct_text),
-                FontId::monospace(fluid.fs_eyebrow()),
+                cl::type_id(cl::TypeRole::Mono, fluid.fs_eyebrow()),
                 cl::ink::MUTED,
             );
             cursor.y += row_h + gap;

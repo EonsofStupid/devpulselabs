@@ -150,7 +150,7 @@ impl ShowsHub {
         let spec: &'static HubSpec = Box::leak(Box::new(HubSpec {
             id: HUB,
             label: "Shows",
-            icon: cl::icon::SHOWS,
+            icon: "shows",
             tone: Tone::Violet,
             subroutes: subs,
         }));
@@ -195,11 +195,7 @@ impl ShowsHub {
             .collect();
 
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(cl::icon::SHOWS)
-                    .size(22.0)
-                    .color(self.spec.tone.color()),
-            );
+            let _ = cl::icon_label(ui, "shows", 22.0, self.spec.tone.color());
             ui.label(RichText::new(label).heading().color(cl::ink::STRONG));
             ui.label(
                 RichText::new(format!(
