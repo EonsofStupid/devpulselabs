@@ -245,10 +245,7 @@ fn idle(state: &Shared) -> bool {
         && state.seam_permissions.is_empty()
         && state.grok_permissions.is_empty()
         && !state.imagine.in_flight()
-        && !state
-            .brainstorm
-            .as_ref()
-            .is_some_and(|board| board.assist.is_some())
+        && !state.brainstorm.busy()
         && state
             .window
             .project_provider_views()
@@ -1246,20 +1243,14 @@ pub(in crate::chat) mod tests {
         let scaffold = dpl_workflows::brainstorm_scaffolds().remove(0);
         let mut doc = dpl_workflows::mint_brainstorm(&scaffold, "git-lesson");
         doc.seed = "How a Git branch moves".into();
-        state.brainstorm = Some(BrainstormSession {
-            dir: dir.clone(),
-            doc,
-            undo: Vec::new(),
-            redo: Vec::new(),
-            status: None,
-            assist: None,
-        });
-        promote_brainstorm(&mut state, &ctx);
+        state.brainstorm.board = Some(super::brainstorm::Board::new(dir.clone(), doc, None));
+        super::brainstorm::promote(&mut state, &ctx);
         assert!(received.try_recv().is_err());
         assert!(!dir.exists());
 
-        state.brainstorm.as_mut().unwrap().doc.phase = dpl_workflows::BrainstormPhase::Converge;
-        promote_brainstorm(&mut state, &ctx);
+        state.brainstorm.board.as_mut().unwrap().doc.phase =
+            dpl_workflows::BrainstormPhase::Converge;
+        super::brainstorm::promote(&mut state, &ctx);
         let dpl_fabric::WorkflowRequest::OpenIntakeSource(path) = received.try_recv().unwrap()
         else {
             panic!("expected the promoted board's intake document");

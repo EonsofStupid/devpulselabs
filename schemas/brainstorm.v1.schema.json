@@ -35,7 +35,11 @@
         "text": { "type": "string", "minLength": 1 },
         "parent": { "$ref": "#/$defs/kebab" },
         "cluster": { "$ref": "#/$defs/kebab" },
-        "origin": { "enum": ["operator", "assist"] }
+        "origin": { "enum": ["operator", "assist"] },
+        "proposer": {
+          "$ref": "#/$defs/kebab",
+          "description": "Which AI proposed an assist item: its provider id, or imagine. Absent on the operator's items."
+        }
       }
     },
     "cluster": {

@@ -268,6 +268,22 @@ pub const CHAT_ENDPOINT: &str = "https://api.x.ai/v1/chat/completions";
 const MAX_SUGGESTIONS: usize = 6;
 
 pub fn suggest_request_json(seed: &str, existing: &[String]) -> serde_json::Value {
+    serde_json::json!({
+        "model": SUGGEST_MODEL,
+        "messages": [{
+            "role": "user",
+            // The same words every proposing AI is given: `suggest_prompt`.
+            "content": suggest_prompt(seed, existing),
+        }],
+    })
+}
+
+/// The instruction every proposing AI is given, by API or through its own
+/// runtime (retired merge 10c, from `c0e9e8a0`). One wording, read back
+/// through one parser ([`ideas_from_lines`]): asking two ways would bring
+/// back the drift that sharing the parser removed. "One per line, no
+/// numbering, no prose" is what makes a coding agent's answer parseable.
+pub fn suggest_prompt(seed: &str, existing: &[String]) -> String {
     let taken = if existing.is_empty() {
         String::new()
     } else {
@@ -276,17 +292,11 @@ pub fn suggest_request_json(seed: &str, existing: &[String]) -> serde_json::Valu
             existing.join("; ")
         )
     };
-    serde_json::json!({
-        "model": SUGGEST_MODEL,
-        "messages": [{
-            "role": "user",
-            "content": format!(
-                "Brainstorm concrete angles for an explainer video about: {seed}.{taken} \
-                 Answer with up to {MAX_SUGGESTIONS} short idea lines, one per line, \
-                 no numbering, no prose."
-            ),
-        }],
-    })
+    format!(
+        "Brainstorm concrete angles for an explainer video about: {seed}.{taken} \
+         Answer with up to {MAX_SUGGESTIONS} short idea lines, one per line, \
+         no numbering, no prose."
+    )
 }
 
 pub fn parse_suggest_response(body: &str, existing: &[String]) -> Result<Vec<String>, String> {
@@ -299,6 +309,21 @@ pub fn parse_suggest_response(body: &str, existing: &[String]) -> Result<Vec<Str
         .and_then(|message| message.get("content"))
         .and_then(|content| content.as_str())
         .ok_or_else(|| "the suggestion response carried no text".to_owned())?;
+    ideas_from_lines(content, existing)
+}
+
+/// The longest a line can be and still be an idea rather than a paragraph.
+/// Codex and Grok are coding agents: asked to brainstorm they may narrate,
+/// ask a question or answer in paragraphs, and shredding that on newlines
+/// fills the board with work to undo.
+pub const MAX_IDEA_LEN: usize = 140;
+
+/// Read idea lines out of a plain-text reply (retired merge 10c, from
+/// `30f5924c`). Shared by every AI that proposes, so the API path and an
+/// AI's own runtime cannot drift into two notions of an idea line. Strips
+/// list bullets, drops what is already on the board (ignoring case),
+/// refuses paragraphs and lead-ins, and caps at [`MAX_SUGGESTIONS`].
+pub fn ideas_from_lines(content: &str, existing: &[String]) -> Result<Vec<String>, String> {
     let mut seen: Vec<String> = existing.to_vec();
     let mut ideas = Vec::new();
     for line in content.lines() {
@@ -307,7 +332,14 @@ pub fn parse_suggest_response(body: &str, existing: &[String]) -> Result<Vec<Str
             .trim_start_matches(['-', '*', '•'])
             .trim()
             .to_owned();
-        if line.is_empty() || seen.iter().any(|s| s.eq_ignore_ascii_case(&line)) {
+        // A line that introduces a list is not an item in it: "Here are some
+        // angles:" passes a length check, so the colon marks it. A heuristic
+        // (a chatty AI can still slip a short sentence through); what it
+        // must never do is let a paragraph through.
+        if line.is_empty() || line.chars().count() > MAX_IDEA_LEN || line.ends_with(':') {
+            continue;
+        }
+        if seen.iter().any(|s| s.eq_ignore_ascii_case(&line)) {
             continue;
         }
         seen.push(line.clone());
@@ -317,7 +349,7 @@ pub fn parse_suggest_response(body: &str, existing: &[String]) -> Result<Vec<Str
         }
     }
     if ideas.is_empty() {
-        return Err("the suggestion response held no usable idea lines".to_owned());
+        return Err("the reply held no usable idea lines".to_owned());
     }
     Ok(ideas)
 }
@@ -388,6 +420,88 @@ impl ImagineClient for SystemImagineClient {
 
 #[cfg(test)]
 mod tests {
+    /// Asked to brainstorm, a coding agent may answer in a paragraph; that
+    /// is refused, not shredded into items.
+    #[test]
+    fn prose_is_refused_rather_than_shredded_into_items() {
+        let paragraph = "I'll help you brainstorm angles for this explainer. \
+                         Before I start, it would be useful to know who the \
+                         audience is and roughly how long the video should run, \
+                         because the framing changes a great deal between a \
+                         thirty-second teaser and a five-minute walkthrough.";
+        assert!(
+            ideas_from_lines(paragraph, &[]).is_err(),
+            "one long paragraph is not a list of ideas"
+        );
+    }
+
+    /// The guard is per line, so a real list survives a chatty preamble.
+    #[test]
+    fn a_list_survives_a_preamble_that_does_not() {
+        let reply = "Sure — here are some angles I think could work well for \
+                     this, based on what you have on the board already:\n\
+                     - Open on the failure\n\
+                     - Show the fix in one take\n\
+                     * Close on the cost saved";
+        let ideas = ideas_from_lines(reply, &[]).expect("the list is there");
+        assert_eq!(
+            ideas,
+            [
+                "Open on the failure",
+                "Show the fix in one take",
+                "Close on the cost saved"
+            ]
+        );
+        let lead_in = "Here are some angles:\n- One\n- Two";
+        assert_eq!(
+            ideas_from_lines(lead_in, &[]).expect("parsed"),
+            ["One", "Two"],
+            "a short lead-in ending in a colon is not an idea"
+        );
+    }
+
+    #[test]
+    fn what_is_already_on_the_board_is_not_proposed_again() {
+        let reply = "Open on the failure\nSomething new\nOPEN ON THE FAILURE";
+        let ideas =
+            ideas_from_lines(reply, &["open on the failure".to_owned()]).expect("one new idea");
+        assert_eq!(
+            ideas,
+            ["Something new"],
+            "case-insensitive, both directions"
+        );
+    }
+
+    #[test]
+    fn the_cap_is_the_cap() {
+        let many = (1..=20)
+            .map(|n| format!("idea {n}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(
+            ideas_from_lines(&many, &[]).expect("some").len(),
+            MAX_SUGGESTIONS
+        );
+    }
+
+    /// Both paths read lines the same way, and ask the same way.
+    #[test]
+    fn the_api_path_and_the_line_parser_agree() {
+        let body = serde_json::json!({
+            "choices": [{ "message": { "content": "- One\n- Two" } }]
+        })
+        .to_string();
+        assert_eq!(
+            parse_suggest_response(&body, &[]).expect("parsed"),
+            ideas_from_lines("- One\n- Two", &[]).expect("parsed")
+        );
+        let request = suggest_request_json("a launch", &["Open".to_owned()]);
+        assert_eq!(
+            request["messages"][0]["content"],
+            suggest_prompt("a launch", &["Open".to_owned()])
+        );
+    }
+
     use super::*;
 
     fn temp_cache(name: &str) -> ImagineCache {

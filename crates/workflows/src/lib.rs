@@ -613,6 +613,12 @@ pub struct BrainstormItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cluster: Option<String>,
     pub origin: BrainstormOrigin,
+    /// Which AI proposed an assist item: its provider id (`codex`), or
+    /// `imagine`. `None` on the operator's items, and on assist items from
+    /// a board saved before proposers were named, which a surface shows as
+    /// "an AI" (retired merge 10c, from `1831ea90`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposer: Option<String>,
 }
 
 /// One named group the Cluster phase sorts items into.
@@ -754,9 +760,12 @@ pub enum BrainstormOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
         origin: BrainstormOrigin,
+        /// Which AI proposed it; only an assist item has one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        proposer: Option<String>,
     },
     /// Rewrite an item's text. An operator edit CLAIMS an assist item —
-    /// touched work is the operator's work.
+    /// touched work is the operator's work, so its proposer goes too.
     EditItem { id: String, text: String },
     /// Remove an item AND its whole breakdown subtree — nothing dangles.
     RemoveItem { id: String },
@@ -799,9 +808,25 @@ pub fn apply(doc: &mut BrainstormDoc, op: &BrainstormOp) -> Result<(), Vec<Issue
             text,
             parent,
             origin,
+            proposer,
         } => {
             if !kebab_ok(id) {
                 return refuse("id", format!("item id {id:?} is not kebab-case"));
+            }
+            match (origin, proposer) {
+                (BrainstormOrigin::Operator, Some(proposer)) => {
+                    return refuse(
+                        "proposer",
+                        format!("the operator's item cannot be proposed by {proposer:?}"),
+                    );
+                }
+                (_, Some(proposer)) if !kebab_ok(proposer) => {
+                    return refuse(
+                        "proposer",
+                        format!("proposer {proposer:?} is not kebab-case"),
+                    );
+                }
+                _ => {}
             }
             if doc.items.iter().any(|i| &i.id == id) {
                 return refuse("id", format!("item {id:?} already exists"));
@@ -820,6 +845,7 @@ pub fn apply(doc: &mut BrainstormDoc, op: &BrainstormOp) -> Result<(), Vec<Issue
                 parent: parent.clone(),
                 cluster: None,
                 origin: *origin,
+                proposer: proposer.clone(),
             });
         }
         BrainstormOp::EditItem { id, text } => {
@@ -831,6 +857,7 @@ pub fn apply(doc: &mut BrainstormDoc, op: &BrainstormOp) -> Result<(), Vec<Issue
             };
             item.text = text.trim().to_owned();
             item.origin = BrainstormOrigin::Operator;
+            item.proposer = None;
         }
         BrainstormOp::RemoveItem { id } => {
             if !doc.items.iter().any(|i| &i.id == id) {
@@ -2071,18 +2098,21 @@ mod tests {
                 text: "Name the pain".into(),
                 parent: None,
                 origin: BrainstormOrigin::Operator,
+                proposer: None,
             },
             BrainstormOp::AddItem {
                 id: "demo".into(),
                 text: "Show it working".into(),
                 parent: None,
                 origin: BrainstormOrigin::Assist,
+                proposer: None,
             },
             BrainstormOp::AddItem {
                 id: "demo-fail".into(),
                 text: "Show the old way failing first".into(),
                 parent: Some("demo".into()),
                 origin: BrainstormOrigin::Assist,
+                proposer: None,
             },
             BrainstormOp::AdvancePhase,
             BrainstormOp::AddCluster {
@@ -2170,6 +2200,7 @@ mod tests {
             text: format!("idea {id}"),
             parent: None,
             origin: BrainstormOrigin::Operator,
+            proposer: None,
         };
         apply(&mut doc, &add("one")).unwrap();
         assert!(apply(&mut doc, &add("one")).is_err(), "duplicate id");
@@ -2180,6 +2211,7 @@ mod tests {
                 text: "x".into(),
                 parent: Some("ghost".into()),
                 origin: BrainstormOrigin::Operator,
+                proposer: None,
             }
         )
         .is_err());
@@ -2244,6 +2276,111 @@ mod tests {
             doc.items.iter().find(|i| i.id == "demo").unwrap().origin,
             BrainstormOrigin::Operator,
             "touched work is the operator's work"
+        );
+    }
+
+    /// Several AIs work one board, and each idea says whose it was
+    /// (retired merge 10c, from `1831ea90`).
+    #[test]
+    fn several_ais_can_work_one_board_and_each_idea_names_its_proposer() {
+        let scaffold = brainstorm_scaffold("breakdown").expect("registered");
+        let mut doc = mint_brainstorm(&scaffold, "proposers");
+        apply(
+            &mut doc,
+            &BrainstormOp::Seed {
+                seed: "a launch".into(),
+            },
+        )
+        .expect("seed");
+        for (id, who) in [("a", "codex"), ("b", "grok"), ("c", "imagine")] {
+            apply(
+                &mut doc,
+                &BrainstormOp::AddItem {
+                    id: id.into(),
+                    text: format!("idea from {who}"),
+                    parent: None,
+                    origin: BrainstormOrigin::Assist,
+                    proposer: Some(who.into()),
+                },
+            )
+            .unwrap_or_else(|e| panic!("{who}: {e:?}"));
+        }
+        let named: Vec<_> = doc.items.iter().map(|i| i.proposer.as_deref()).collect();
+        assert_eq!(named, [Some("codex"), Some("grok"), Some("imagine")]);
+        let back: BrainstormDoc =
+            serde_json::from_str(&serde_json::to_string(&doc).unwrap()).unwrap();
+        assert_eq!(back, doc, "the proposer survives the round trip");
+    }
+
+    #[test]
+    fn the_operators_item_cannot_name_a_proposer() {
+        let mut doc = worked_board();
+        let before = doc.clone();
+        let refused = apply(
+            &mut doc,
+            &BrainstormOp::AddItem {
+                id: "mine".into(),
+                text: "my idea".into(),
+                parent: None,
+                origin: BrainstormOrigin::Operator,
+                proposer: Some("codex".into()),
+            },
+        )
+        .expect_err("an operator item has no proposer");
+        assert_eq!(refused[0].path, "proposer");
+        assert_eq!(doc, before, "a refused op mutates nothing");
+        let refused = apply(
+            &mut doc,
+            &BrainstormOp::AddItem {
+                id: "theirs".into(),
+                text: "an idea".into(),
+                parent: None,
+                origin: BrainstormOrigin::Assist,
+                proposer: Some("Not Kebab".into()),
+            },
+        )
+        .expect_err("a proposer is a kebab id");
+        assert_eq!(refused[0].path, "proposer");
+    }
+
+    #[test]
+    fn an_operator_edit_claims_the_proposer_as_well_as_the_origin() {
+        let mut doc = worked_board();
+        apply(
+            &mut doc,
+            &BrainstormOp::AddItem {
+                id: "counter".into(),
+                text: "Lead with the cost".into(),
+                parent: None,
+                origin: BrainstormOrigin::Assist,
+                proposer: Some("codex".into()),
+            },
+        )
+        .unwrap();
+        apply(
+            &mut doc,
+            &BrainstormOp::EditItem {
+                id: "counter".into(),
+                text: "Lead with the time saved".into(),
+            },
+        )
+        .unwrap();
+        let item = doc.items.iter().find(|i| i.id == "counter").unwrap();
+        assert_eq!(item.origin, BrainstormOrigin::Operator);
+        assert_eq!(item.proposer, None, "touched work is the operator's alone");
+    }
+
+    /// A board saved before proposers were named still loads, and claims
+    /// no author it never had.
+    #[test]
+    fn a_board_without_proposers_still_loads_and_claims_no_author() {
+        let old = r#"{"v":1,"id":"old","template":"breakdown","seed":"s","phase":"diverge",
+            "items":[{"id":"a","text":"an idea","origin":"assist"}],"clusters":[]}"#;
+        let doc: BrainstormDoc = serde_json::from_str(old).expect("an old board loads");
+        assert_eq!(doc.items[0].proposer, None);
+        assert!(
+            !serde_json::to_string(&doc).unwrap().contains("proposer"),
+            "no proposer is written where none was known"
         );
     }
 
@@ -2619,6 +2756,7 @@ mod schema_pin {
                     parent: None,
                     cluster: Some("open".into()),
                     origin: BrainstormOrigin::Operator,
+                    proposer: None,
                 },
                 BrainstormItem {
                     id: "demo-fail".into(),
@@ -2626,6 +2764,7 @@ mod schema_pin {
                     parent: Some("pain".into()),
                     cluster: None,
                     origin: BrainstormOrigin::Assist,
+                    proposer: Some("codex".into()),
                 },
             ],
             clusters: vec![BrainstormCluster {
@@ -2676,6 +2815,10 @@ mod schema_pin {
         let mut doc = good.clone();
         doc["items"][0]["text"] = serde_json::json!("");
         assert!(!v.is_valid(&doc), "an empty item text must be refused");
+
+        let mut doc = good.clone();
+        doc["items"][1]["proposer"] = serde_json::json!("Not Kebab");
+        assert!(!v.is_valid(&doc), "a proposer is a kebab id");
 
         let mut doc = good;
         doc["v"] = serde_json::json!(2);
