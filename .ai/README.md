@@ -15,7 +15,7 @@ repo root; this folder holds the tools that carry it out.
 | `.claude-plugin/` | yes | `plugin.json` and `marketplace.json`: the plugin `devpulse`, in a marketplace of the same name. |
 | `skills/<name>/SKILL.md` | yes | Every skill, once. Its frontmatter names its ledger group (`metadata.group`). |
 | `agents/<name>.md` | yes | `grounder`, `gap-closer`, `executor`, once. |
-| `hooks/hooks.json` | yes | Claude Code's hooks. Each runs `cargo xtask ai hook`, except the permission card (below). |
+| `hooks/hooks.json` | yes | Claude Code's hooks, written by `cargo xtask ai sync`. Each runs the built `xtask ai hook` (The hooks, below), except the permission card. |
 | `.mcp.json` | yes | Claude Code's two servers: the approval card (`fold`) and app control (`drive`). |
 | `cursor.json` | yes | What only Cursor needs: each agent's Cursor model. |
 | `ledger/README.md`, `ledger/groups.json` | yes | The event shape, the vocabulary, and the groups as data. |
@@ -48,15 +48,38 @@ code writes:
   frontmatter, plus one line naming the file here to follow.
   `cargo xtask ai sync` writes them; the `structure` phase of `cargo green`
   fails when one drifts. Never edit them by hand.
-- `.cursor/hooks.json` runs the same `cargo xtask ai hook` as Claude, with
-  `--host cursor`.
+- `.cursor/hooks.json` runs the same hooks as Claude, with `--host cursor`.
 - `.cursor/rules/` holds two short rules that point at the docs.
 - `.cursor/mcp.json` starts the same two servers, with `--host cursor`.
 
+**Codex** reads `AGENTS.md` itself, and its hooks from `.codex/hooks.json`,
+which `cargo xtask ai sync` writes like the others.
+- Codex loads a project's `.codex/` only once the project is trusted
+  (`d:\projects\devpulselabs` was trusted on 2026-12-14), and asks once to
+  trust each new or changed hook.
+- On Windows, Codex runs each hook in Windows PowerShell, which takes about
+  half a second to start. That cost is Codex's; the hook itself is fast.
+
 ## The hooks
 
-Every hook is one deterministic command, `cargo xtask ai hook <event>
---host claude|cursor` (`crates/xtask/src/ai/`). No AI is called.
+Every hook is one deterministic program, `xtask ai hook <event> --host
+claude|cursor|codex` (`crates/xtask/src/ai/`). No AI is called.
+- **Each host has its own hook file,** written by `cargo xtask ai sync`
+  from one table (`crates/xtask/src/ai/hook.rs`): `.ai/hooks/hooks.json`
+  (Claude Code, its terminal and VS Code alike), `.cursor/hooks.json` and
+  `.codex/hooks.json`. Never edit them by hand; `cargo green` fails when
+  one drifts.
+- **Each hook runs the built `target/debug/xtask` directly:** about 50 ms in
+  Claude Code, against about 670 ms through cargo (measured 2026-12-14).
+  - When a source is newer than the program, it hands the same input to
+    `cargo -q xtask` once, which rebuilds it and answers. It is never
+    stale, only slow once.
+  - On Windows it first moves itself aside, because a running program
+    cannot be replaced. The leftover `xtask.stale-<pid>.exe` in
+    `target/debug/` is removed at the next stale run.
+  - With no program yet (a fresh clone), the command runs cargo.
+- The permission card's hook stays on cargo: a prompt is rare, and the card
+  must never be stale.
 
 | Event | What it does |
 |---|---|

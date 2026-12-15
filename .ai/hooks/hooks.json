@@ -1,12 +1,12 @@
 {
   "hooks": {
-    "SessionStart": [
+    "PermissionRequest": [
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "cargo -q xtask ai hook session-start --host claude",
-            "timeout": 300
+            "command": "cargo -q run -q -p dpl-dev-fold -- permission",
+            "timeout": 1800,
+            "type": "command"
           }
         ]
       }
@@ -15,20 +15,43 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "cargo -q xtask ai hook pre-compact --host claude",
-            "timeout": 60
+            "command": "x=\"${CLAUDE_PROJECT_DIR:-.}/target/debug/xtask\"; { [ -x \"$x\" ] || [ -x \"$x.exe\" ]; } && exec \"$x\" ai hook pre-compact --host claude || exec cargo -q xtask ai hook pre-compact --host claude",
+            "timeout": 60,
+            "type": "command"
           }
         ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "x=\"${CLAUDE_PROJECT_DIR:-.}/target/debug/xtask\"; { [ -x \"$x\" ] || [ -x \"$x.exe\" ]; } && exec \"$x\" ai hook pre-tool-use --host claude || exec cargo -q xtask ai hook pre-tool-use --host claude",
+            "timeout": 60,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"
       }
     ],
     "SessionEnd": [
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "cargo -q xtask ai hook session-end --host claude",
-            "timeout": 30
+            "command": "x=\"${CLAUDE_PROJECT_DIR:-.}/target/debug/xtask\"; { [ -x \"$x\" ] || [ -x \"$x.exe\" ]; } && exec \"$x\" ai hook session-end --host claude || exec cargo -q xtask ai hook session-end --host claude",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "x=\"${CLAUDE_PROJECT_DIR:-.}/target/debug/xtask\"; { [ -x \"$x\" ] || [ -x \"$x.exe\" ]; } && exec \"$x\" ai hook session-start --host claude || exec cargo -q xtask ai hook session-start --host claude",
+            "timeout": 300,
+            "type": "command"
           }
         ]
       }
@@ -37,32 +60,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "cargo -q xtask ai hook subagent-stop --host claude",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cargo -q run -q -p dpl-dev-fold -- permission",
-            "timeout": 1800
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cargo -q xtask ai hook pre-tool-use --host claude",
-            "timeout": 60
+            "command": "x=\"${CLAUDE_PROJECT_DIR:-.}/target/debug/xtask\"; { [ -x \"$x\" ] || [ -x \"$x.exe\" ]; } && exec \"$x\" ai hook subagent-stop --host claude || exec cargo -q xtask ai hook subagent-stop --host claude",
+            "timeout": 30,
+            "type": "command"
           }
         ]
       }

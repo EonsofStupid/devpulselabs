@@ -1,8 +1,10 @@
-//! `cargo xtask ai`: the coding AIs' hooks, their ledgers, their saved chats
-//! and Cursor's pointers into `.ai/` (`.ai/README.md`). Every path here is
-//! deterministic code: no AI is called, so none of it costs a token.
+//! `cargo xtask ai`: the coding AIs' hooks, their ledgers, their saved chats,
+//! Cursor's pointers into `.ai/`, and each host's hook file (`.ai/README.md`).
+//! Every path here is deterministic code: no AI is called, so none of it
+//! costs a token.
 
 mod chat;
+mod fresh;
 mod guard;
 mod hook;
 mod ledger;
@@ -12,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const USAGE: &str = "usage:
-  cargo xtask ai hook <session-start|pre-compact|stop|session-end|subagent-stop|pre-tool-use> --host <claude|cursor>
+  cargo xtask ai hook <session-start|pre-compact|stop|session-end|subagent-stop|pre-tool-use> --host <claude|cursor|codex>
   cargo xtask ai emit <group> <event> <milestone> [detail…] [--host <h>] [--session <id>] [--actor <a>] [--to <a>]
   cargo xtask ai sync [--check]";
 

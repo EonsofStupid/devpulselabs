@@ -31,7 +31,11 @@ pub(super) enum Verdict {
 
 /// The tools that write a file, by host. Claude's names, and Cursor's.
 const WRITE_TOOLS: &[&str] = &["Edit", "Write", "MultiEdit", "NotebookEdit"];
+/// Claude's, Cursor's and Codex's shell tools (Codex names its shell `Bash`).
 const SHELL_TOOLS: &[&str] = &["Bash", "PowerShell", "Shell"];
+/// Codex's file edits: `tool_input.command` is a patch (recorded from a live
+/// run 2026-12-14).
+const PATCH_TOOL: &str = "apply_patch";
 /// The path fields a write tool's input may carry, in the order tried.
 const PATH_FIELDS: &[&str] = &["file_path", "path", "target_file", "filePath"];
 /// The commands a shell may run on the requirements: read and commit only.
@@ -79,22 +83,10 @@ fn added_lines(
             .filter(|line| !line.is_empty())
             .collect()
     };
-    let minus = |new: Vec<String>, old: &[String]| -> Vec<String> {
-        let mut old = old.to_vec();
-        new.into_iter()
-            .filter(|line| match old.iter().position(|o| o == line) {
-                Some(at) => {
-                    old.swap_remove(at);
-                    false
-                }
-                None => true,
-            })
-            .collect()
-    };
     let pair = |edit: &Value| -> Option<Vec<String>> {
         let new = text(edit, "new_string")?;
         let old = text(edit, "old_string").unwrap_or_default();
-        Some(minus(lines(new), &lines(old)))
+        Some(net_added(lines(new), &lines(old)))
     };
     if let Some(edits) = input.get("edits").and_then(Value::as_array) {
         let mut added = Vec::new();
@@ -108,13 +100,98 @@ fn added_lines(
     }
     for key in ["content", "contents"] {
         if let Some(new) = text(input, key) {
-            return Ok(minus(lines(new), &lines(&current(path))));
+            return Ok(net_added(lines(new), &lines(&current(path))));
         }
     }
     Err(format!(
         "{tool} on {path}: its input has none of the fields the guard reads \
          (`new_string`, `edits`, `content`, `contents`)"
     ))
+}
+
+/// The lines in `new` that `old` does not account for, each old line
+/// matching at most once.
+fn net_added(new: Vec<String>, old: &[String]) -> Vec<String> {
+    let mut old = old.to_vec();
+    new.into_iter()
+        .filter(|line| match old.iter().position(|o| o == line) {
+            Some(at) => {
+                old.swap_remove(at);
+                false
+            }
+            None => true,
+        })
+        .collect()
+}
+
+/// What a Codex patch does to one file.
+#[derive(Debug, PartialEq, Eq)]
+enum Patched {
+    /// Added or updated: the non-blank lines it adds, net of those it
+    /// removes.
+    Lines(Vec<String>),
+    /// Deleted, or moved away to another path.
+    Gone,
+}
+
+/// The files a Codex `apply_patch` touches, in order. The patch is
+/// `*** Begin Patch`, then per file `*** Add File: <path>`,
+/// `*** Update File: <path>` (optionally `*** Move to: <path>`) or
+/// `*** Delete File: <path>`, with `+` and `-` lines, then `*** End Patch`.
+fn patch_files(patch: &str) -> Result<Vec<(String, Patched)>, String> {
+    if !patch.trim_start().starts_with("*** Begin Patch") {
+        return Err("apply_patch: its `command` does not begin `*** Begin Patch`".into());
+    }
+    /// Closes the file being read: its lines, net of those it removes.
+    fn flush(
+        current: &mut Option<String>,
+        added: &mut Vec<String>,
+        removed: &mut Vec<String>,
+        files: &mut Vec<(String, Patched)>,
+    ) {
+        if let Some(path) = current.take() {
+            files.push((
+                path,
+                Patched::Lines(net_added(std::mem::take(added), removed)),
+            ));
+        }
+        added.clear();
+        removed.clear();
+    }
+    let mut files = Vec::new();
+    let mut current: Option<String> = None;
+    let mut added: Vec<String> = Vec::new();
+    let mut removed: Vec<String> = Vec::new();
+    for line in patch.lines() {
+        let header = |prefix: &str| line.strip_prefix(prefix).map(|path| path.trim().to_owned());
+        if let Some(path) = header("*** Add File: ").or_else(|| header("*** Update File: ")) {
+            flush(&mut current, &mut added, &mut removed, &mut files);
+            current = Some(path);
+        } else if let Some(path) = header("*** Delete File: ") {
+            flush(&mut current, &mut added, &mut removed, &mut files);
+            files.push((path, Patched::Gone));
+        } else if let Some(to) = header("*** Move to: ") {
+            // The updated file leaves its old path; its lines land at `to`.
+            if let Some(from) = current.replace(to) {
+                files.push((from, Patched::Gone));
+            }
+        } else if line.starts_with("***") || line.starts_with("@@") {
+            continue;
+        } else if current.is_some() {
+            if let Some(text) = line.strip_prefix('+') {
+                added.push(text.trim_end().to_owned());
+            } else if let Some(text) = line.strip_prefix('-') {
+                removed.push(text.trim_end().to_owned());
+            }
+        }
+    }
+    flush(&mut current, &mut added, &mut removed, &mut files);
+    for (_, patched) in &mut files {
+        if let Patched::Lines(lines) = patched {
+            lines.retain(|line| !line.is_empty());
+        }
+    }
+    Ok(files)
 }
 
 /// Whether a shell command only reads or commits the requirements.
@@ -186,6 +263,43 @@ pub(super) fn decide(
             SHELL_READS.join(", ")
         ));
     }
+    if tool == PATCH_TOOL {
+        let Some(patch) = text(&input, "command") else {
+            return Verdict::Refused(
+                "apply_patch: its input has no `command` patch, the field the requirements \
+                 guard reads. Fix the guard for this input shape (crates/xtask/src/ai/guard.rs)."
+                    .into(),
+            );
+        };
+        let files = match patch_files(patch) {
+            Ok(files) => files,
+            Err(error) => {
+                return Verdict::Refused(format!("{error}. Fix the guard for this shape."))
+            }
+        };
+        let mut added = Vec::new();
+        let mut first = None;
+        for (path, patched) in files {
+            if !is_requirements(&path) {
+                continue;
+            }
+            match patched {
+                Patched::Gone => {
+                    return Verdict::Refused(format!(
+                        "This patch deletes or moves {path}. The requirements are never removed."
+                    ))
+                }
+                Patched::Lines(lines) => {
+                    added.extend(lines);
+                    first.get_or_insert(path);
+                }
+            }
+        }
+        return match first {
+            Some(path) if !added.is_empty() => prove(&path, &added, rounds),
+            _ => Verdict::Pass,
+        };
+    }
     if !WRITE_TOOLS.contains(&tool) && tool != "Write" {
         return Verdict::Pass;
     }
@@ -207,6 +321,12 @@ pub(super) fn decide(
     if added.is_empty() {
         return Verdict::Pass;
     }
+    prove(path, &added, rounds)
+}
+
+/// Proven when one approved, unused requirement round carries every added
+/// line; refused otherwise, naming the first lines it lacks.
+fn prove(path: &str, added: &[String], rounds: &[(PathBuf, FoldRound)]) -> Verdict {
     for (round, lines) in proofs(rounds) {
         if added.iter().all(|line| lines.contains(line)) {
             return Verdict::Proven {
@@ -453,5 +573,80 @@ mod tests {
         assert!(is_requirements("D:\\Repo\\Docs\\Requirements.md"));
         assert!(!is_requirements("docs/requirements-old.md"));
         assert!(!is_requirements("docs/plans/requirements.md"));
+    }
+
+    /// Codex's `apply_patch`, as a live run sent it on 2026-12-14.
+    fn patch(body: &str) -> Value {
+        json!({"tool_name": "apply_patch", "tool_input": {
+            "command": format!("*** Begin Patch\n{body}*** End Patch"),
+        }})
+    }
+
+    #[test]
+    fn a_codex_patch_reads_each_file_and_its_net_added_lines() {
+        let files = patch_files(
+            "*** Begin Patch\n*** Add File: target/probe.txt\n+probe\n\
+             *** Update File: docs/requirements.md\n@@ ### R316\n ### R316 · 2026-11-30\n-old\n+old\n+new line\n\
+             *** Delete File: docs/stale.md\n*** End Patch",
+        )
+        .unwrap();
+        assert_eq!(
+            files,
+            vec![
+                (
+                    "target/probe.txt".to_owned(),
+                    Patched::Lines(vec!["probe".to_owned()])
+                ),
+                (
+                    "docs/requirements.md".to_owned(),
+                    Patched::Lines(vec!["new line".to_owned()])
+                ),
+                ("docs/stale.md".to_owned(), Patched::Gone),
+            ]
+        );
+        assert!(patch_files("not a patch").is_err());
+    }
+
+    #[test]
+    fn a_codex_patch_to_the_requirements_needs_proof_like_any_edit() {
+        let adds = |text: &str| {
+            let plus: String = text.lines().map(|line| format!("+{line}\n")).collect();
+            patch(&format!(
+                "*** Update File: docs/requirements.md\n@@\n ### R316 · 2026-11-30\n{plus}"
+            ))
+        };
+        let Verdict::Refused(reason) = decide(&adds(TEXT), &[], &today) else {
+            panic!("an unproven patch is refused")
+        };
+        assert!(
+            reason.contains("no approved, unused requirement round"),
+            "{reason}"
+        );
+        assert_eq!(
+            decide(&adds(TEXT), &[round(FoldKind::Requirement, true)], &today),
+            Verdict::Proven {
+                round: "requirement-1-1".to_owned()
+            }
+        );
+        let elsewhere = patch("*** Add File: docs/plans/x.md\n+anything\n");
+        assert_eq!(decide(&elsewhere, &[], &today), Verdict::Pass);
+    }
+
+    #[test]
+    fn a_codex_patch_never_deletes_or_moves_the_requirements() {
+        for body in [
+            "*** Delete File: docs/requirements.md\n",
+            "*** Update File: docs/requirements.md\n*** Move to: docs/old.md\n",
+        ] {
+            let Verdict::Refused(reason) = decide(&patch(body), &[], &today) else {
+                panic!("refused: {body}")
+            };
+            assert!(reason.contains("never removed"), "{reason}");
+        }
+        let shapeless = json!({"tool_name": "apply_patch", "tool_input": {"patch": "x"}});
+        let Verdict::Refused(reason) = decide(&shapeless, &[], &today) else {
+            panic!("an unknown shape is refused")
+        };
+        assert!(reason.contains("Fix the guard"), "{reason}");
     }
 }
