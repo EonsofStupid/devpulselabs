@@ -14,6 +14,16 @@ rebuilt from `providers-carousel`. Measured 2026-12-14 against
 `origin/main` `883015c5` with `git merge-tree` (no branch touched): every tag
 conflicts.
 
+Every closed, unmerged PR was checked the same day (`git cherry` against
+`main`, and the merged PRs that name it):
+- **On `main`, every commit identical:** #20–#27.
+- **Carried by a later PR:** #16 (#18), #92 (#93), #178 (#180), #222
+  (#277), #308 (#319), #315 and #316 (#317); #143's fix is on `main` another
+  way (`desktop-spike` builds X11 on Linux only).
+- **Not on `main`:** the fourteen tags, and **PR #209** (theme vocabulary,
+  N1, the C1 carousel): 6 of its 8 commits are in no merged PR and not in
+  `providers-carousel`. It is merge 12.
+
 ## 2. Goal and non-goals
 
 **Goal:** every tag's work is on `main`, each through its own PR, merged once
@@ -27,7 +37,7 @@ the local `cargo green` and all three hosted lanes pass.
 
 ## 3. Ground truth: the merge units
 
-The tags overlap, so 14 tags are 11 merges.
+The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
 
 | # | Unit (tags) | Holds | Conflicts with `main` |
 |---|---|---|---|
@@ -42,6 +52,7 @@ The tags overlap, so 14 tags are 11 merges.
 | 9 | `lucide-m2-migration` | generated ColdLight slots; the drift ratchet; Lucide icons | 31 |
 | 10 | `providers-carousel` | Codex modes and `model/list`; MCP connectors; brainstorm waves per seat; the cowork plan | 56 |
 | 11 | `codex-subprocess-lifecycle` | a process supervisor its own commit calls a placebo that fails the gate (parked by the operator 2026-10-10) | 4 |
+| 12 | PR #209 (`refs/pull/209/head`) | theme vocabulary, N1 `FramePatch`, the C1 providers carousel | 39 |
 
 ## 4. How each merge is done
 
@@ -60,8 +71,11 @@ The tags overlap, so 14 tags are 11 merges.
 4. Unit tests for every behaviour the tag adds; a real-exe drill or shot for
    every UI piece, at real window sizes.
 5. `cargo green` passes here → push → PR → all three hosted lanes pass →
-   `gh pr merge <n> --squash --delete-branch`. The PR body names the tag's
-   SHA.
+   `gh pr merge <n> --merge --delete-branch`. **A real merge commit, not a
+   squash** (operator, 2026-12-14, for these twelve PRs only; every other PR
+   keeps R304's squash): afterwards
+   `git merge-base --is-ancestor retired/<tag> main` proves the tag landed.
+   The PR body names the tag's SHA.
 6. Read `main`'s run. A red lane is the next work.
 
 Unit 11 cannot go green as written; it lands as a real supervisor (F5,
@@ -70,7 +84,8 @@ R276), so it is last and gets its own plan section when reached.
 ## 5. Order
 
 Smallest first, so work lands at once: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 →
-10 → 11. One PR open at a time.
+10 → 12 → 11. #209 follows `providers-carousel`, which shares two of its
+commits. One PR open at a time.
 
 ## 6. Proof
 

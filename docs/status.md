@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-13
-active_lane: chat
-dirty: false
+updated: 2026-12-14
+active_lane: retired-merges
+dirty: true
 ---
 
 # Status — where DevPULSE Labs is right now
@@ -11,7 +11,28 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-13)
+## Now (2026-12-14)
+
+**The retired merges (R300), [plan](plans/retired-merges.md).** Work that
+never reached `main` is being merged, one PR each, on green.
+- **Checked 2026-12-14** against `main` with `git cherry` and `git merge-tree`:
+  - not on `main`: all fourteen `retired/*` tags (twelve of them only on
+    this disk) and PR #209;
+  - on `main`, or carried by a later PR: every other closed PR.
+- **Twelve merges.** Each lands as a real merge commit (operator,
+  2026-12-14), so `git merge-base --is-ancestor` proves it.
+- **Merge 1, `rail-at-size`:**
+  - the chat-rail experiment, merged with its two arms;
+  - its finding on today's app: at 1440×900 and 1024×768 alike, Recent chats
+    sits below the rail's fold, and scrolling reaches it (known broken #21);
+  - gate: 1,657 tests passed, 0 failed.
+- **#365 merged** (video project handoff) on three green lanes, first, so
+  only one PR is open.
+- **R321 is approved but not written:** the operator's 2026-08-03 cowork
+  words and their 2026-12-14 sentence. The approval card's server timed
+  out at session start (its first build took 1m27s, and the limit is 30 s),
+  so the guard has no card to accept. It is built now and opens at the next
+  session.
 
 **Chat reconciliation.** All 206 working-tree entries in the retired checkout were compared with `709deff1` and its history. Of these, 145 match the same path on main, 22 match another path, 28 match earlier revisions, and 10 are absent on both sides. `CLAUDE.md` consists entirely of the two recorded conflict stages. All 18 chat-related entries match current files byte for byte. #332 already integrated the useful draft changes. The retired checkout remains available for inspection.
 
@@ -323,6 +344,10 @@ commit as the audit table.
     - The November review counted 60 plan files, and some marked implemented were never
       deleted: private-tool-depot, recorder-stop-save and coach-seam-s3b.
     - `plans/product-vision.md` has awaited the operator since 2026-07-30.
+21. **Recent chats sits below the chat rail's fold** at 1440×900 and at
+    1024×768 (the `chat-rail-at-size` experiment, 2026-12-14). Both arms fail
+    without scrolling, and a scrolled copy passes. The AI roster and
+    Clyffy's row push it down.
 
 **Fixed:**
 - an approval card staying open after its asker gave up, and reads waiting behind an open card (D1);
@@ -389,6 +414,9 @@ commit as the audit table.
 
 ## Next, in order
 
+0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
+   ahead of anything new** (R300; AGENTS.md, incomplete work first).
+   Merge 2 is `coach-teacher-dev-t0`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
