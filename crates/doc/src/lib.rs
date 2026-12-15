@@ -1620,11 +1620,11 @@ pub fn validate_episode(dir: &Path, ep: &Episode) -> Vec<Issue> {
     issues
 }
 
-// ── the LOOK tier (W3b) — the show's authored trait ─────────────────────
+// ── the THEME tier (W3b) — the show's authored styling ──────────────────
 
 const THEME_FILE: &str = "theme.json";
 
-/// The show-level styling trait — `<episode-dir>/theme.json`. Refs only,
+/// The show-level styling — `<episode-dir>/theme.json`. Refs only,
 /// like every document: a theme names registry ids, never values. Slides
 /// inherit these unless they carry an explicit override; [`resolve`] is
 /// the whole cascade (exactly two levels — this is the slide-master
@@ -3079,12 +3079,12 @@ mod tests {
     // ── the theme tier + cascade (W3b) ───────────────────────────────────
 
     #[test]
-    fn the_fallback_look_resolves_through_the_live_registries() {
+    fn the_fallback_theme_resolves_through_the_live_registries() {
         assert_eq!(validate_theme(&Theme::fallback()), Vec::new());
     }
 
     #[test]
-    fn look_round_trips_and_absent_look_is_ok_none() {
+    fn theme_round_trips_and_absent_theme_is_ok_none() {
         let dir = ep_scratch("theme");
         assert!(load_theme(&dir).unwrap().is_none(), "no folder yet");
         std::fs::create_dir_all(&dir).unwrap();
@@ -3267,8 +3267,8 @@ mod tests {
     }
 
     #[test]
-    fn a_bad_look_ref_is_named_via_the_episode_doctor() {
-        let dir = ep_scratch("badlook");
+    fn a_bad_theme_ref_is_named_via_the_episode_doctor() {
+        let dir = ep_scratch("badtheme");
         for s in ["a", "b", "c"] {
             write_ok_slide(&dir.join(s));
         }

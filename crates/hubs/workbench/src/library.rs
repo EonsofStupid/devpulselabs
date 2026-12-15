@@ -131,7 +131,7 @@ const TEMPLATE_CLASSES: [TemplateClass; 4] = [
     TemplateClass::Interactive,
 ];
 
-/// The LOOKS wall — every generated trait rendered LIVE through the
+/// The Themes wall — every generated trait rendered LIVE through the
 /// compositor (moved here from the WiredFRONT composer under the
 /// two-libraries law: ColdLight ingredients belong to WORKBENCH).
 ///
