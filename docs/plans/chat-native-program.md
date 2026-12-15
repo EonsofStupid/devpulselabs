@@ -650,6 +650,7 @@ Each is listed before it is relied on.
 | 4 | WezTerm as our TTY: portable build installed into the depot | **Yes** |
 | 5 | Where new vendor versions come from | This machine's installed copies first; official downloads per vendor with your OK |
 | 6 | Provider order | Codex → Claude Code → Grok → Gemini (Antigravity headless on the subscription, with the credit-funded API key as fallback; R281); then the room and the routines of §4.3.7, Council first (R33). **Amended 2026-10-18:** the operator approved the §4.3.7 design and ruled "Both, subscription first" for Gemini. |
+| 7 | Provider tabs (C2b: `SelectProviderTab`, `connected_tabs`, `PROVIDER_TAB_ID` in `crates/chat/window/src/lib.rs`) or the rail accordion of the 2026-08-03 cowork words and R102 | **Ruled 2026-12-15:** the rail, whatever C2b built; the top bar names the open chat (CS1, §4.8.5). The tabs are deleted in CS1. |
 
 ### 4.7 Machine awareness and portable project chat (R290, R292)
 
@@ -849,6 +850,66 @@ for the look.
 10. **A2UI1** — the component library through the renderer registry.
 
 Each pass gets its own pass plan and the operator's OK before code.
+
+#### 4.8.5 Chat as the platform's cowork space (retired merges 7 and 10d)
+
+Carried from `retired/providers-carousel`'s `docs/plans/chat-as-coworkspace.md`
+and the old clone's C4a (`retired/old-clone-uncommitted`,
+`docs/plans/chat-native-program.md:295`), both readable at their tags.
+Their basis is the operator's 2026-08-03 cowork words (R321, approved; its
+card is owed) and their 2026-10-18 words on sharing state between AIs (card
+owed). Each is one pass, after §4.8.4's.
+
+| Pass | What | Done when |
+|---|---|---|
+| **CS1** | **The window's layout**, ruled 2026-12-15 (§4.6, decision 7; designed below). `accordion` is lifted out of the shell rail (`crates/shell/src/lib.rs`) into `cl::patterns`. | As in the design below. |
+| **CS2** | **The project axis.** Sessions group as General, then per project, from `IndexedSession.workspace`. A project is its git repository root, never the working-directory string. | Two projects and General each list only their own sessions. |
+| **CS3** | **The context boundary.** A session carries a `ContextScope` (`General` or `Project(id)`), the only way to address stored context. General cannot reach a project, and a project cannot reach another. Lands before any context is written. | A test that addresses across scopes is refused. |
+| **CS4** | **Platform AI.** The first consumer of `providers_that_can` (`crates/fabric/src/lib.rs`) outside chat: a hub asks for a capability and runs a turn. This is pass C4's proof. | A non-chat surface runs a real turn. |
+| **CS5** | **The chat cache.** Moka (already in the workspace, `crates/estate`) in `chat/store`, bounded and timed, keyed by scope, after CS2 and CS3. Its dependency ceiling is amended on purpose. | A cached read never crosses a scope. |
+| **CS6** | **API keys as first-class.** An active API profile behaves like an active subscription: it is in the rail and unfolds its sessions. Keys stay `${VAR}` references. | An API profile's sessions open like a subscription's. |
+| **C4a** | **Shared conversation context.** The operator previews selected saved context and continues it with a named second AI. Each AI keeps its own native session; DevPULSE links the two ids and sends a bounded snapshot through the destination's normal turn. Earlier tool output is context, never a tool request; a changed workspace or revision needs a fresh preview; too large or unsupported is refused visibly. | A real Codex → Claude continuation uses the selected context; switching tabs alone sends nothing; a restart keeps both ends and the handoff's provenance. |
+
+**CS1, the window's layout (ruled by the operator 2026-12-15; their words
+await a requirement card).** Anyone, technical or not, sees where they are
+and reaches anything in one glance, and the window never offers what
+cannot be used.
+- **The top bar is the open chat:** its title, then the AI or AIs in it
+  (accent dot and name), its project and its state (Ready, Thinking…). The
+  title can be renamed in place. There are no tabs.
+- **The left rail holds everything else,** top to bottom:
+  - Find a chat, and New chat;
+  - General (Clyffy), pinned;
+  - each **activated** AI as one row: accent dot, name, state, and how many
+    of its chats are running or unread. Clicking it unfolds its chats in
+    place: General first, then per project (CS2), newest first; a long list
+    shows the latest five and "Show all". Several AIs can be open at once,
+    the rail remembers which, and the open chat's AI is always open;
+  - **Add an AI**, which opens the providers carousel. An AI that is not
+    activated is never in the rail;
+  - **People** and **Content** as icons. Hovering shows their counts
+    (conversations and unread; episodes and lessons), and clicking opens
+    an overlay;
+  - the rail's other entries (Rooms & roles, Interaction Library, Settings)
+    stay where they are.
+- **At the narrow width** (the presence rail), only icons show, each with a
+  tooltip; an AI's icon opens its chats as a flyout.
+- **Done when:**
+  - shots of the real window at 1100×700, 1440×900 and the 720×560
+    minimum;
+  - a pilot scenario opens two AIs' chats and switches between them, and
+    the top bar follows;
+  - it opens the People and Content overlays;
+  - no tab row remains, and every control has a tooltip and a pilot id;
+  - the operator approves the real window before it merges.
+- **Asked and answered (2026-12-15):**
+  - the channel name is the open chat's title;
+  - People and Content are rail icons, with counts on hover and an overlay
+    on click;
+  - AIs that are not activated sit behind "Add an AI";
+  - several AIs open at once, remembered.
+- **Not in CS1:** where project grouping is stored (CS2), and the context
+  boundary (CS3).
 
 ## 5. Wiring
 
