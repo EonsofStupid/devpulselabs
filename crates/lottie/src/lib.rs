@@ -145,12 +145,9 @@ impl Player {
             .and_then(|_| {
                 parse_ready(&header).ok_or_else(|| format!("bad READY header: {header:?}"))
             });
-        let (width, height, fps, total) = match ready {
-            Ok(parsed) => parsed,
-            // The helper is already running; dropping `child` stops it, so
-            // a bad start never leaves an orphan behind.
-            Err(e) => return Err(e),
-        };
+        // On a bad start the helper is already running: returning drops
+        // `child`, which stops it, so it never leaves an orphan behind.
+        let (width, height, fps, total) = ready?;
 
         Ok(Self {
             child,
