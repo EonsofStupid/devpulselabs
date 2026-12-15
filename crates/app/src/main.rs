@@ -478,7 +478,7 @@ fn main() -> eframe::Result {
     fn run_brainstorm_drill(
         scaffold: &dpl_workflows::BrainstormScaffold,
     ) -> Result<String, String> {
-        use dpl_workflows::{BrainstormOp as Op, BrainstormOrigin as Origin};
+        use dpl_workflows::{BrainstormOp, BrainstormOrigin};
         let inbox = dpl_roots::content_root().join("inbox");
         let dir = dpl_workflows::fresh_dir(&inbox, "brainstorm");
         let stem = dir
@@ -487,45 +487,48 @@ fn main() -> eframe::Result {
             .unwrap_or_else(|| "brainstorm".to_owned());
         let mut doc = dpl_workflows::mint_brainstorm(scaffold, &stem);
         let ops = [
-            Op::Seed {
+            BrainstormOp::Seed {
                 seed: "Drill: one video that explains the product".into(),
             },
-            Op::AddItem {
+            BrainstormOp::AddItem {
                 id: "pain".into(),
                 text: "Name the pain".into(),
                 parent: None,
-                origin: Origin::Operator,
+                origin: BrainstormOrigin::Operator,
+                proposer: None,
             },
-            Op::AddItem {
+            BrainstormOp::AddItem {
                 id: "demo".into(),
                 text: "Show it working".into(),
                 parent: None,
-                origin: Origin::Assist,
+                origin: BrainstormOrigin::Assist,
+                proposer: Some("codex".into()),
             },
-            Op::AddItem {
+            BrainstormOp::AddItem {
                 id: "demo-fail".into(),
                 text: "Show the old way failing first".into(),
                 parent: Some("demo".into()),
-                origin: Origin::Assist,
+                origin: BrainstormOrigin::Assist,
+                proposer: Some("imagine".into()),
             },
-            Op::AdvancePhase,
-            Op::AddCluster {
+            BrainstormOp::AdvancePhase,
+            BrainstormOp::AddCluster {
                 id: "open".into(),
                 label: "The opening".into(),
             },
-            Op::AddCluster {
+            BrainstormOp::AddCluster {
                 id: "proof".into(),
                 label: "The proof".into(),
             },
-            Op::AssignCluster {
+            BrainstormOp::AssignCluster {
                 id: "pain".into(),
                 cluster: Some("open".into()),
             },
-            Op::AssignCluster {
+            BrainstormOp::AssignCluster {
                 id: "demo".into(),
                 cluster: Some("proof".into()),
             },
-            Op::AdvancePhase,
+            BrainstormOp::AdvancePhase,
         ];
         for op in &ops {
             dpl_workflows::apply(&mut doc, op)

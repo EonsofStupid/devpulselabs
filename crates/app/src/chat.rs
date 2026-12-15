@@ -1,3 +1,4 @@
+mod brainstorm;
 mod connectors;
 mod native;
 pub(super) mod project;
@@ -244,48 +245,11 @@ struct Shared {
     /// The session's determinism gate — slash mint site and UI channel
     /// share one state machine (determinism-intent-gate plan).
     determinism: dpl_intent::DeterminismGate,
-    /// The live brainstorm board, if one is open (BS1). Host-owned: the
-    /// document, its folder, and the undo reach all live here; the
-    /// window gets a projection and sends typed ops back.
-    brainstorm: Option<BrainstormSession>,
+    /// The brainstorm board and the AIs' sessions on it (BS1, merge 10c).
+    /// Host-owned: the window gets a projection and sends typed ops back.
+    brainstorm: brainstorm::State,
     #[cfg(feature = "eguipilotai-devtools")]
     pilot_runtime: Option<Arc<Mutex<PilotRuntime>>>,
-}
-
-/// One open brainstorm board and its undo reach (the composer
-/// checkpoint shape: snapshots, dedupe at the call site, redo cleared
-/// by any new edit).
-struct BrainstormSession {
-    dir: std::path::PathBuf,
-    doc: dpl_workflows::BrainstormDoc,
-    undo: Vec<dpl_workflows::BrainstormDoc>,
-    redo: Vec<dpl_workflows::BrainstormDoc>,
-    /// The last honest status line (a refusal's issues, a promote note).
-    status: Option<String>,
-    /// The in-flight suggestion call, if any (the imagine correlation
-    /// shape: job minted at dispatch, one terminal transition).
-    assist: Option<BrainstormAssistCall>,
-}
-
-struct BrainstormAssistCall {
-    job: dpl_fabric::JobId,
-    rx: std::sync::mpsc::Receiver<Result<Vec<String>, String>>,
-}
-
-const BRAINSTORM_UNDO_CAP: usize = 100;
-
-impl BrainstormSession {
-    /// Snapshot before an edit — dedupe, cap, and clear redo (the
-    /// composer `checkpoint` contract).
-    fn checkpoint(&mut self) {
-        if self.undo.last() != Some(&self.doc) {
-            if self.undo.len() >= BRAINSTORM_UNDO_CAP {
-                self.undo.remove(0);
-            }
-            self.undo.push(self.doc.clone());
-        }
-        self.redo.clear();
-    }
 }
 
 struct PendingGrokPermission {
@@ -1051,29 +1015,31 @@ impl ChatWindowCoordinator {
                     let scaffold = dpl_workflows::brainstorm_scaffold("breakdown")
                         .expect("the scaffold census ships breakdown");
                     let mut doc = dpl_workflows::mint_brainstorm(&scaffold, "authored-proof");
-                    use dpl_workflows::{BrainstormOp as Op, BrainstormOrigin as Origin};
+                    use dpl_workflows::{BrainstormOp, BrainstormOrigin};
                     for op in [
-                        Op::Seed {
+                        BrainstormOp::Seed {
                             seed: "One video that explains the whole product".into(),
                         },
-                        Op::AddItem {
+                        BrainstormOp::AddItem {
                             id: "pain".into(),
                             text: "Name the pain".into(),
                             parent: None,
-                            origin: Origin::Operator,
+                            origin: BrainstormOrigin::Operator,
+                            proposer: None,
                         },
-                        Op::AddItem {
+                        BrainstormOp::AddItem {
                             id: "demo".into(),
                             text: "Show it working".into(),
                             parent: None,
-                            origin: Origin::Assist,
+                            origin: BrainstormOrigin::Assist,
+                            proposer: Some("codex".into()),
                         },
-                        Op::AdvancePhase,
-                        Op::AddCluster {
+                        BrainstormOp::AdvancePhase,
+                        BrainstormOp::AddCluster {
                             id: "open".into(),
                             label: "The opening".into(),
                         },
-                        Op::AssignCluster {
+                        BrainstormOp::AssignCluster {
                             id: "pain".into(),
                             cluster: Some("open".into()),
                         },
@@ -1262,7 +1228,7 @@ impl ChatWindowCoordinator {
             found_apps: std::collections::BTreeMap::new(),
             estate,
             determinism: dpl_intent::DeterminismGate::default(),
-            brainstorm: None,
+            brainstorm: brainstorm::State::default(),
             #[cfg(feature = "eguipilotai-devtools")]
             pilot_runtime: None,
         };
@@ -1565,7 +1531,7 @@ impl ChatWindowCoordinator {
                             | drive_codex_runtime(&mut state)
                             | poll_imagine(&mut state)
                             | stores::poll(&mut state)
-                            | poll_brainstorm_assist(&mut state));
+                            | brainstorm::poll(&mut state));
                     let provider_runtime_live = state.grok_runtime.is_some()
                         || state.grok_runtime_retry_at.is_some()
                         || !state.runtimes.is_empty();
@@ -2322,32 +2288,32 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
         }
         HostIntent::StartBrainstorm => {
             let mut state = lock(shared);
-            start_brainstorm(&mut state);
+            brainstorm::start(&mut state);
             ctx.request_repaint();
         }
         HostIntent::Brainstorm(op) => {
             let mut state = lock(shared);
-            apply_brainstorm_op(&mut state, &op);
+            brainstorm::apply_op(&mut state, &op);
             ctx.request_repaint();
         }
         HostIntent::BrainstormUndo => {
             let mut state = lock(shared);
-            brainstorm_history_jump(&mut state, true);
+            brainstorm::history_jump(&mut state, true);
             ctx.request_repaint();
         }
         HostIntent::BrainstormRedo => {
             let mut state = lock(shared);
-            brainstorm_history_jump(&mut state, false);
+            brainstorm::history_jump(&mut state, false);
             ctx.request_repaint();
         }
         HostIntent::BrainstormAssist => {
             let mut state = lock(shared);
-            brainstorm_assist(&mut state);
+            brainstorm::assist(&mut state);
             ctx.request_repaint();
         }
         HostIntent::PromoteBrainstorm => {
             let mut state = lock(shared);
-            promote_brainstorm(&mut state, ctx);
+            brainstorm::promote(&mut state, ctx);
             ctx.request_repaint();
         }
         HostIntent::ToggleAssist { enable } => {
@@ -3221,7 +3187,7 @@ fn dispatch_command(
         "brainstorm" => {
             // The trigger rides the SAME refusal + validation ladder
             // as every command — no special-cased side door.
-            start_brainstorm(state);
+            brainstorm::start(state);
         }
         other => {
             tracing::warn!(slug = %other, "recognized command with no dispatch arm");
@@ -3243,234 +3209,6 @@ fn clear_ai_draft(state: &mut Shared) {
             tracing::warn!(%error, "the dispatched command's draft could not be cleared");
         }
     }
-}
-
-// ── the brainstorm session (BS1: the board lives host-side) ─────────────
-
-/// Push the session's current truth into the window — after EVERY
-/// mutation, refusal included, so the surface never renders stale state.
-fn project_brainstorm(state: &mut Shared) {
-    let view = match &state.brainstorm {
-        Some(session) => dpl_chat_window::BrainstormView {
-            doc: Some(session.doc.clone()),
-            status: session.status.clone(),
-            can_undo: !session.undo.is_empty(),
-            can_redo: !session.redo.is_empty(),
-        },
-        None => dpl_chat_window::BrainstormView::default(),
-    };
-    state.window.observe_brainstorm(view);
-}
-
-/// Mint a fresh board in the content inbox (no-clobber) and project it.
-/// One live board per chat session — retriggering while one is open
-/// just surfaces it (the operator's board is never silently replaced).
-fn start_brainstorm(state: &mut Shared) {
-    if let Some(session) = &mut state.brainstorm {
-        session.status = Some("The board is already open — right here.".to_owned());
-        project_brainstorm(state);
-        return;
-    }
-    let scaffold = dpl_workflows::brainstorm_scaffolds()
-        .into_iter()
-        .next()
-        .expect("the scaffold census is never empty");
-    let inbox = dpl_roots::content_root().join("inbox");
-    let dir = dpl_workflows::fresh_dir(&inbox, "brainstorm");
-    let stem = dir
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "brainstorm".to_owned());
-    let doc = dpl_workflows::mint_brainstorm(&scaffold, &stem);
-    let status = match dpl_workflows::save_brainstorm(&dir, &doc) {
-        Ok(()) => Some("Board opened — type the massive idea and add it.".to_owned()),
-        Err(error) => Some(format!(
-            "Board opened in memory only — save failed: {error}"
-        )),
-    };
-    state.brainstorm = Some(BrainstormSession {
-        dir,
-        doc,
-        undo: Vec::new(),
-        redo: Vec::new(),
-        status,
-        assist: None,
-    });
-    project_brainstorm(state);
-}
-
-/// Spawn the one-shot suggestion call (the imagine drive shape): guard
-/// honestly, mint the job BEFORE the worker, one terminal transition.
-fn brainstorm_assist(state: &mut Shared) {
-    if !state.assist.enabled {
-        if let Some(session) = &mut state.brainstorm {
-            session.status =
-                Some("Assist is off — the ⚡ chip by the composer turns it on.".to_owned());
-        }
-        project_brainstorm(state);
-        return;
-    }
-    let Some(session) = &mut state.brainstorm else {
-        return;
-    };
-    if session.assist.is_some() {
-        session.status = Some("The assist is already thinking…".to_owned());
-        project_brainstorm(state);
-        return;
-    }
-    if session.doc.seed.trim().is_empty() {
-        session.status = Some("Seed the board first — suggestions grow from the idea.".to_owned());
-        project_brainstorm(state);
-        return;
-    }
-    let Some(key) = dpl_ai_imagine::resolve_api_key() else {
-        session.status =
-            Some("No XAI_API_KEY in this session — suggestions stay off, honestly.".to_owned());
-        project_brainstorm(state);
-        return;
-    };
-    let seed = session.doc.seed.clone();
-    let existing: Vec<String> = session.doc.items.iter().map(|i| i.text.clone()).collect();
-    let job = state.fabric.mint_job();
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    let spawned = std::thread::Builder::new()
-        .name("devpulse-brainstorm-assist".into())
-        .spawn(move || {
-            use dpl_ai_imagine::SuggestClient as _;
-            let result = dpl_ai_imagine::SystemImagineClient.suggest_ideas(&key, &seed, &existing);
-            let _ = tx.send(result);
-        });
-    if spawned.is_err() {
-        session.status = Some("The suggestion worker could not start.".to_owned());
-        project_brainstorm(state);
-        return;
-    }
-    session.assist = Some(BrainstormAssistCall { job, rx });
-    session.status = Some("Assist is thinking…".to_owned());
-    state.fabric.publish_job(dpl_fabric::JobEvent::Queued {
-        job,
-        label: "brainstorm · populate".to_owned(),
-    });
-    project_brainstorm(state);
-}
-
-/// Drain the suggestion call: proposals land as Assist-origin items
-/// through the SAME `apply` path, one checkpoint for the whole batch
-/// (one undo step — a proposal wave is one gesture).
-fn poll_brainstorm_assist(state: &mut Shared) -> bool {
-    let Some(session) = &mut state.brainstorm else {
-        return false;
-    };
-    let Some(call) = &session.assist else {
-        return false;
-    };
-    let result = match call.rx.try_recv() {
-        Ok(result) => result,
-        Err(std::sync::mpsc::TryRecvError::Empty) => return false,
-        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-            Err("the suggestion worker vanished".to_owned())
-        }
-    };
-    let job = call.job;
-    session.assist = None;
-    match result {
-        Ok(ideas) => {
-            session.checkpoint();
-            let mut landed = 0usize;
-            for text in &ideas {
-                let id = (1..)
-                    .map(|n| format!("idea-{n}"))
-                    .find(|c| session.doc.items.iter().all(|i| &i.id != c))
-                    .expect("unbounded");
-                if dpl_workflows::apply(
-                    &mut session.doc,
-                    &dpl_workflows::BrainstormOp::AddItem {
-                        id,
-                        text: text.clone(),
-                        parent: None,
-                        origin: dpl_workflows::BrainstormOrigin::Assist,
-                    },
-                )
-                .is_ok()
-                {
-                    landed += 1;
-                }
-            }
-            session.status = Some(format!(
-                "Assist proposed {landed} ideas — yours to keep or cut."
-            ));
-            if let Err(error) = dpl_workflows::save_brainstorm(&session.dir, &session.doc) {
-                session.status = Some(format!("Proposals kept in memory — save failed: {error}"));
-            }
-            state.fabric.publish_job(dpl_fabric::JobEvent::Done {
-                job,
-                out: format!("{landed} ideas"),
-            });
-        }
-        Err(error) => {
-            session.status = Some(error.clone());
-            state
-                .fabric
-                .publish_job(dpl_fabric::JobEvent::Failed { job, error });
-        }
-    }
-    project_brainstorm(state);
-    true
-}
-
-/// The ONE write path: checkpoint → apply → save → project. A refused
-/// op rolls the checkpoint back and surfaces its issues honestly.
-fn apply_brainstorm_op(state: &mut Shared, op: &dpl_workflows::BrainstormOp) {
-    let Some(session) = &mut state.brainstorm else {
-        return;
-    };
-    session.checkpoint();
-    match dpl_workflows::apply(&mut session.doc, op) {
-        Ok(()) => {
-            session.status = None;
-            if let Err(error) = dpl_workflows::save_brainstorm(&session.dir, &session.doc) {
-                session.status = Some(format!("Edit kept in memory — save failed: {error}"));
-            }
-        }
-        Err(issues) => {
-            // The checkpoint pushed a snapshot equal to the (unmutated)
-            // doc; pop it so a refusal never pollutes the undo reach.
-            session.undo.pop();
-            let named = issues
-                .iter()
-                .map(|i| i.message.as_str())
-                .collect::<Vec<_>>()
-                .join(" · ");
-            session.status = Some(named);
-        }
-    }
-    project_brainstorm(state);
-}
-
-/// Undo/redo — the composer pop-swap shape, persisted like any edit.
-fn brainstorm_history_jump(state: &mut Shared, back: bool) {
-    let Some(session) = &mut state.brainstorm else {
-        return;
-    };
-    let (from, to) = if back {
-        (&mut session.undo, &mut session.redo)
-    } else {
-        (&mut session.redo, &mut session.undo)
-    };
-    if let Some(prev) = from.pop() {
-        to.push(std::mem::replace(&mut session.doc, prev));
-        session.status = None;
-        if let Err(error) = dpl_workflows::save_brainstorm(&session.dir, &session.doc) {
-            session.status = Some(format!("History jump unsaved — {error}"));
-        }
-    } else {
-        session.status = Some(if back {
-            "Nothing to undo.".to_owned()
-        } else {
-            "Nothing to redo.".to_owned()
-        });
-    }
-    project_brainstorm(state);
 }
 
 fn show_main(state: &mut Shared, ctx: &egui::Context) {
@@ -3499,57 +3237,6 @@ fn open_workflows(state: &mut Shared, ctx: &egui::Context, request: dpl_fabric::
         },
     });
     show_main(state, ctx);
-}
-
-/// Save the converged board's intake answers before asking the editor to open them.
-fn promote_brainstorm(state: &mut Shared, ctx: &egui::Context) {
-    let Some(session) = &mut state.brainstorm else {
-        return;
-    };
-    let announce = match dpl_workflows::distill(&session.doc) {
-        Ok(prefill) => match dpl_workflows::save_intake_prefill(&session.dir, &prefill) {
-            Ok(()) => {
-                session.status = Some(format!(
-                    "Promoted — {} intake answers staged in {}.",
-                    prefill.len(),
-                    session.dir.display()
-                ));
-                Some((prefill.len(), session.dir.clone()))
-            }
-            Err(error) => {
-                session.status = Some(format!("Promote failed to save: {error}"));
-                None
-            }
-        },
-        Err(issues) => {
-            let named = issues
-                .iter()
-                .map(|i| i.message.as_str())
-                .collect::<Vec<_>>()
-                .join(" · ");
-            session.status = Some(named);
-            None
-        }
-    };
-    // The promote is a durable transcript fact, not only a status line
-    // the next op overwrites. (Session borrow ends before the window.)
-    if let Some((answers, dir)) = announce {
-        let interaction = InteractionId(state.next_interaction_id);
-        state.next_interaction_id = state.next_interaction_id.saturating_add(1);
-        if let Err(error) = state.window.register_brainstorm_promoted(
-            interaction,
-            answers,
-            &dir.display().to_string(),
-        ) {
-            tracing::warn!(%error, "the promote announce could not register");
-        }
-        open_workflows(
-            state,
-            ctx,
-            dpl_fabric::WorkflowRequest::OpenIntakeSource(dir.join(dpl_workflows::PREFILL_FILE)),
-        );
-    }
-    project_brainstorm(state);
 }
 
 fn poll_provider_activations(state: &mut Shared) -> bool {
@@ -4726,6 +4413,7 @@ fn take_seam_event(state: &mut Shared, provider: ProviderId) -> Option<RuntimeEv
             tracing::warn!(%provider, %error, "provider runtime channel closed");
             native::stopped(state, provider);
             connectors::stopped(state, provider);
+            brainstorm::stopped(state, provider);
             state.runtimes.remove(&provider);
             None
         }
@@ -4888,6 +4576,11 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
             provider_session_id,
             is_new,
         } => {
+            // A session the board asked for is the board's, claimed before
+            // any projection so it never flickers into the operator's chats.
+            if brainstorm::session_ready(state, provider, &provider_session_id) {
+                return;
+            }
             let session = seam_chat_session_id(state, provider, &provider_session_id);
             let summary = SessionSummary {
                 id: session,
@@ -4947,6 +4640,11 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
         RuntimeEvent::PermissionRequested {
             request_id,
             provider_session_id,
+            ..
+        } if brainstorm::permission(state, provider, &provider_session_id, request_id) => {}
+        RuntimeEvent::PermissionRequested {
+            request_id,
+            provider_session_id,
             summary,
             options,
         } => project_seam_permission(
@@ -4961,6 +4659,9 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
             provider_session_id,
             stop_reason: _,
         } => {
+            if brainstorm::turn_finished(state, provider, &provider_session_id) {
+                return;
+            }
             append_seam_event(
                 state,
                 provider,
@@ -4972,6 +4673,9 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
             state.seam_turns.remove(&(provider, provider_session_id));
         }
         RuntimeEvent::Failure(failure) => {
+            if brainstorm::failure(state, provider, &failure) {
+                return;
+            }
             state.window.chat_creation_failed(provider, &failure.reason);
             if native::failure(state, provider, &failure) {
                 return;
@@ -5031,6 +4735,7 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
                 .chat_creation_failed(provider, "AI connection stopped. Your task is kept.");
             native::stopped(state, provider);
             connectors::stopped(state, provider);
+            brainstorm::stopped(state, provider);
             state.runtimes.remove(&provider);
         }
     }
@@ -5049,6 +4754,11 @@ fn project_seam_update(
             // a successful enqueue.
         }
         RuntimeUpdate::AssistantText(chunk) => {
+            // A board session's words belong to the board. Branch first: this
+            // is ordinary chat's hot path.
+            if brainstorm::text(state, provider, provider_session_id, &chunk) {
+                return;
+            }
             ai_first_token(state, provider_session_id);
             let Some(session) = state.seam_sessions.get(&key).copied() else {
                 return;

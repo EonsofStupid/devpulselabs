@@ -5611,8 +5611,7 @@ impl ChatWindow {
             ui.horizontal(|ui| {
                 ui.add_space(16.0 * depth as f32);
                 if item.origin == BrainstormOrigin::Assist {
-                    let mark = ui.label(RichText::new("assist").small().color(Tone::Cyan.color()));
-                    cl::tip(mark, "Proposed by assist — edit it and it becomes yours.");
+                    proposer_badge(ui, item);
                 }
                 let draft = self
                     .brainstorm_item_drafts
@@ -5655,6 +5654,7 @@ impl ChatWindow {
                             text: "…".into(),
                             parent: Some(item.id.clone()),
                             origin: BrainstormOrigin::Operator,
+                            proposer: None,
                         }));
                     }
                 }
@@ -5690,6 +5690,7 @@ impl ChatWindow {
                         text: std::mem::take(&mut self.brainstorm_add_draft),
                         parent: None,
                         origin: BrainstormOrigin::Operator,
+                        proposer: None,
                     }));
                 }
             });
@@ -5718,9 +5719,7 @@ impl ChatWindow {
             for item in unsorted {
                 ui.horizontal(|ui| {
                     if item.origin == dpl_workflows::BrainstormOrigin::Assist {
-                        let mark =
-                            ui.label(RichText::new("assist").small().color(Tone::Cyan.color()));
-                        cl::tip(mark, "Proposed by assist — edit it and it becomes yours.");
+                        proposer_badge(ui, item);
                     }
                     ui.label(RichText::new(&item.text).color(cl::ink::STRONG));
                     for cluster in &doc.clusters {
@@ -8016,6 +8015,40 @@ fn icon_word_button(
     laid.response
 }
 
+/// The badge on an AI's idea: which AI proposed it (retired merge 10c), so
+/// a board several AIs worked stays legible. An idea saved before
+/// proposers were named says "AI".
+fn proposer_badge(ui: &mut egui::Ui, item: &dpl_workflows::BrainstormItem) {
+    let name = proposer_name(item.proposer.as_deref());
+    let mark = ui.label(RichText::new(&name).small().color(Tone::Cyan.color()));
+    let who = if item.proposer.is_some() {
+        name
+    } else {
+        "an AI".to_owned()
+    };
+    let _ = cl::tip(
+        mark,
+        &format!("Proposed by {who} — edit it and it becomes yours."),
+    );
+}
+
+/// The name for a proposer id: the AI's short label from the catalog,
+/// Imagine, or the id itself for an AI this build does not know.
+fn proposer_name(proposer: Option<&str>) -> String {
+    match proposer {
+        None => "AI".to_owned(),
+        Some("imagine") => "Imagine".to_owned(),
+        Some(id) => dpl_ai_core::catalog::catalog()
+            .entries
+            .iter()
+            .find(|entry| entry.manifest.descriptor.id.0 == id)
+            .map_or_else(
+                || id.to_owned(),
+                |entry| entry.manifest.descriptor.short_label.to_owned(),
+            ),
+    }
+}
+
 /// The pilot id a `+` entry answers to. The four the composer has always
 /// had keep their ids, so a scenario that drove them still finds them.
 fn menu_entry_id(slug: &str) -> PilotPath {
@@ -9968,6 +10001,15 @@ mod tests {
                 .expect("ok"),
             Some(HostIntent::PromoteBrainstorm)
         );
+    }
+
+    /// The badge names whose idea it was (retired merge 10c).
+    #[test]
+    fn a_proposer_badge_names_the_ai() {
+        assert_eq!(proposer_name(Some("codex")), "Codex");
+        assert_eq!(proposer_name(Some("imagine")), "Imagine");
+        assert_eq!(proposer_name(None), "AI", "an idea saved before proposers");
+        assert_eq!(proposer_name(Some("someday-ai")), "someday-ai");
     }
 
     #[test]
