@@ -125,4 +125,42 @@ on the local gate (R304). The PR waits its turn behind the R300 merge queue
 
 ## 8. Evidence
 
-(Filled as the work lands.)
+- **The migration, 2026-12-15** (`feat/egui-038`, on `main` `325465f8`):
+  - 83 `Id::new` calls renamed by script (`Id::unique`, the same hash);
+    24 `WidgetType` uses became `Role`; 19 "Renamed to" deprecations were
+    applied at the compiler's own spots; the rest were fixed by hand
+    (screenshot callback, `IdSalt` atoms, `ColorImage::resolution`,
+    `clamped_offset`, `align(LEFT_CENTER)`, the wheel's `source`).
+  - `cargo clippy --workspace --all-targets -D warnings`: clean.
+- **Fonts, found by the gate:**
+  - The first gate's 25 chat-window kittests panicked on "↗": egui 0.38's
+    emoji fonts are opt-in. With them on, 21 panicked on "●".
+  - egui's own font system, probed with the app's fonts, has no glyph for
+    → ← ● ◆ ◐ ↳ ✕ ✦ ✓ ─. Those drew as empty boxes on 0.36 as well.
+  - The fix:
+    - JetBrains Mono, already vendored, is the last fallback
+      (`install_fonts`);
+    - the board's ↳ ✕ ✦ buttons draw registry icons, with `idea-split` new;
+    - Away is ◑;
+    - the chat window's 23 test harnesses install the app's fonts.
+  - The catalog test now steps until the catalog is there: egui lays a new
+    area out a frame later (it appears on the third step, not the second).
+- **The gate:** `cargo green` on Windows, with a private Postgres on port
+  57491, so that no other checkout's gate could stop it. 1,724 passed,
+  0 failed, 6 ignored, with the drift ratchet unchanged (242 → 242), the
+  release build and smoke.
+- **The design pass,** 12 routes × 1280×800 and 1100×700, before (0.36,
+  `main` `c6c0ed95`) and after (0.38), one run at a time on fresh scratch
+  libraries:
+  - every pair differs: text rows are about 2–3 px taller, so stacked cards
+    shift down (home: 5 cards, about 14 px in all; changed pixels 0.2–9%
+    per route);
+  - nothing truncates or clips on any route, except **one regression,
+    fixed**: the WiredFRONT editor's comp-name field cut its hint to
+    "name this co…". The field is now as wide as its hint at its font,
+    never narrower than before; the re-shot shows the hint whole at both
+    sizes;
+  - Test Lab's tabs and the text fields have a little more padding;
+  - the footer's build stamp, a tooltip and a hover-only scrollbar differ
+    between runs, from the build and the mouse pointer, not egui;
+  - the shots are kept in the session's scratch folder, not committed.

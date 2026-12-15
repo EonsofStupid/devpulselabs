@@ -5354,9 +5354,22 @@ impl Composer {
             {
                 *act = Some(Act::Save);
             }
+            // As wide as its hint at the field's own font, never narrower
+            // than before: a fixed 120 clipped "name this comp" to
+            // "name this co…" once egui 0.38 padded text fields.
+            let hint = "name this comp";
+            let hint_width = ui
+                .painter()
+                .layout_no_wrap(
+                    hint.to_owned(),
+                    egui::TextStyle::Body.resolve(ui.style()),
+                    egui::Color32::WHITE,
+                )
+                .size()
+                .x;
             let field = egui::TextEdit::singleline(&mut self.save_name)
-                .hint_text("name this comp")
-                .desired_width(120.0);
+                .hint_text(hint)
+                .desired_width(hint_width.max(120.0) + 2.0 * ui.spacing().button_padding.x);
             cl::tip(
                 ui.add(field),
                 "Names the comp folder on Save (kebab-cased); blank uses comp-N",
