@@ -1,36 +1,36 @@
 {
-  "version": 1,
   "hooks": {
-    "sessionStart": [
-      {
-        "command": "cargo -q xtask ai hook session-start --host cursor"
-      }
-    ],
     "preCompact": [
       {
-        "command": "cargo -q xtask ai hook pre-compact --host cursor"
-      }
-    ],
-    "stop": [
-      {
-        "command": "cargo -q xtask ai hook stop --host cursor",
-        "loop_limit": 1
-      }
-    ],
-    "sessionEnd": [
-      {
-        "command": "cargo -q xtask ai hook session-end --host cursor"
-      }
-    ],
-    "subagentStop": [
-      {
-        "command": "cargo -q xtask ai hook subagent-stop --host cursor"
+        "command": "target/debug/xtask ai hook pre-compact --host cursor"
       }
     ],
     "preToolUse": [
       {
-        "command": "cargo -q xtask ai hook pre-tool-use --host cursor"
+        "command": "target/debug/xtask ai hook pre-tool-use --host cursor"
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "target/debug/xtask ai hook session-end --host cursor"
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "target/debug/xtask ai hook session-start --host cursor"
+      }
+    ],
+    "stop": [
+      {
+        "command": "target/debug/xtask ai hook stop --host cursor",
+        "loop_limit": 1
+      }
+    ],
+    "subagentStop": [
+      {
+        "command": "target/debug/xtask ai hook subagent-stop --host cursor"
       }
     ]
-  }
+  },
+  "version": 1
 }

@@ -54,7 +54,8 @@ subject.
 One loop, every host: the skill `milestone-loop`. Its skills, agents, hooks
 and ledgers live once in `.ai/` (`.ai/README.md`). Claude Code loads `.ai/`
 as the plugin `devpulse`; Cursor reads the pointers `cargo xtask ai sync`
-writes into `.cursor/`.
+writes into `.cursor/`; Codex reads this file and the hooks `sync` writes
+into `.codex/`.
 
 Journal at about 75–85% context or at the end of a cut. After a compact or
 clear, trust `status.md` and the newest journal over chat memory. The ops

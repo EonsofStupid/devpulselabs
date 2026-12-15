@@ -351,21 +351,45 @@ server never connected that session.
      of itself and its path dependencies. If a source is newer, it hands the
      same stdin to `cargo -q xtask` and exits with that result, so it is
      never wrong, only slow once.
-   - The same rule covers `dpl-dev-fold` (the permission card) and the two
-     MCP servers in `.ai/.mcp.json`.
-   - `cargo xtask ai sync` and the dev run build all three, so the first
-     session after a change starts warm.
-2. **The shell each host uses on Windows is measured first,** by a probe
-   hook per host. Only then are the command strings written (Codex has
-   `commandWindows`; Claude Code and Cursor have one command each).
+   - On Windows a running program cannot be replaced, so a stale one moves
+     itself aside (`xtask.stale-<pid>.exe`) before cargo rebuilds it.
+   - The program knows its sources from cargo's own dependency file
+     (`target/debug/xtask.d`, 146 files across 17 crates, read in about
+     5 ms).
+   - **Amended while building:** the permission card's hook and the two MCP
+     servers in `.ai/.mcp.json` stay on `cargo run`. A permission prompt is
+     rare, and the card must never be stale.
+2. **The shell each host uses on Windows, measured 2026-12-14** with probe
+   hooks in headless runs (`claude -p`, `codex exec`):
+   - **Claude Code runs a hook in Git Bash** (`$0` = `/usr/bin/bash`), even
+     when PowerShell is the session's shell. Its command is a bash line that
+     runs the program, or cargo when the program is missing; about 100 ms.
+   - **Codex runs a hook in Windows PowerShell 5.1** (`$PSHOME`), from the
+     repo root, with the hook's JSON on the program's stdin. That PowerShell
+     alone takes 460–650 ms to start, a cost the repo cannot remove. Its
+     `commandWindows` runs the program directly; `command` (Linux) is the
+     bash line.
+   - **Cursor is not measured** (no Cursor CLI here). Its command is the
+     program's plain path, which bash and PowerShell both run. The live
+     Cursor check is owed by the operator.
+   - **Codex trusted only `d:\localdev\devpulselabs`** (the retired clone).
+     With the operator's yes, `codex exec --trust` added
+     `d:\projects\devpulselabs` on 2026-12-14.
 3. **Codex is `Host::Codex`** in `crates/xtask/src/ai/hook.rs`:
    - stdin by `hook_event_name`, `session_id` and `transcript_path`;
    - stdout as Codex's JSON:
      `{"continue": true, "hookSpecificOutput": {"hookEventName", "additionalContext"}}`;
      a Stop that blocks returns `{"decision": "block", "reason"}`;
-   - the guard's refusal in Codex's PreToolUse shape, checked against
-     Codex's own docs before it is written. An unknown shape is a loud
-     refusal, as for the others (§4.6).
+   - **Codex's inputs, recorded from a live run:** every event sends
+     `session_id`, `transcript_path` (its rollout file in
+     `~/.codex/sessions/`) and `cwd`. Its shell tool is `Bash`, with
+     Claude's input shape, `{"command": …}`. Its file edits are
+     `apply_patch`, whose `command` is a patch: `*** Add File:`,
+     `*** Update File:` and `*** Delete File:` name the files, and `+` lines
+     are the added text. The guard reads that patch.
+   - **A refusal is exit code 2 with the reason on stderr,** as for Claude.
+     Codex reported a probe's refusal as "Command blocked by PreToolUse
+     hook: …". An unknown shape is a loud refusal, as for the others (§4.6).
    - Codex's sessions are saved to `.ai/chat/codex/`, and its events go to
      the same ledgers with `host: codex`.
 4. **One generator.** `cargo xtask ai sync` writes `.ai/hooks/hooks.json`,

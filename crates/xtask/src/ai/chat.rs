@@ -110,8 +110,10 @@ fn first_words(text: &str) -> String {
 
 /// The text a person typed, if this entry is a prompt. Claude Code writes
 /// `{"type":"user","message":{"content":…}}`; host notes (`isMeta`) and
-/// compaction summaries are not prompts, nor are tool results. Other hosts:
-/// `{"role":"user","content"|"text":"…"}`.
+/// compaction summaries are not prompts, nor are tool results. Codex writes
+/// `{"type":"response_item","payload":{"role":"user","content":[{"type":
+/// "input_text",…}]}}`, and its first one is the AGENTS.md text Codex adds
+/// itself. Other hosts: `{"role":"user","content"|"text":"…"}`.
 fn prompt_text(entry: &Value) -> Option<String> {
     let flagged = |key: &str| entry.get(key).and_then(Value::as_bool) == Some(true);
     if flagged("isMeta") || flagged("isCompactSummary") || flagged("isSidechain") {
@@ -119,6 +121,14 @@ fn prompt_text(entry: &Value) -> Option<String> {
     }
     if entry.get("type").and_then(Value::as_str) == Some("user") {
         return content_text(entry.get("message")?.get("content")?);
+    }
+    if entry.get("type").and_then(Value::as_str) == Some("response_item") {
+        let payload = entry.get("payload")?;
+        if payload.get("role").and_then(Value::as_str) != Some("user") {
+            return None;
+        }
+        let text = content_text(payload.get("content")?)?;
+        return (!text.starts_with("# AGENTS.md instructions")).then_some(text);
     }
     if entry.get("role").and_then(Value::as_str) == Some("user") {
         return content_text(entry.get("content").or_else(|| entry.get("text"))?);
@@ -132,7 +142,12 @@ fn content_text(content: &Value) -> Option<String> {
         Value::Array(parts) => {
             let text: Vec<&str> = parts
                 .iter()
-                .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
+                .filter(|part| {
+                    matches!(
+                        part.get("type").and_then(Value::as_str),
+                        Some("text" | "input_text")
+                    )
+                })
                 .filter_map(|part| part.get("text").and_then(Value::as_str))
                 .collect();
             (!text.is_empty()).then(|| text.join(" "))
@@ -247,5 +262,19 @@ mod tests {
         assert_eq!(strip_tags("x <br> y"), "x  y");
         let other_host = r#"{"role":"user","content":"Plan the ledger view"}"#;
         assert_eq!(first_words(other_host), "plan-the-ledger-view");
+    }
+
+    #[test]
+    fn a_codex_chat_is_named_from_the_first_prompt_after_its_agents_text() {
+        // The lines a live `codex exec` wrote on 2026-12-14, shortened.
+        let codex = [
+            r#"{"timestamp":"2026-12-15T02:49:21Z","type":"session_meta","payload":{"id":"01a2779a"}}"#,
+            r##"{"timestamp":"2026-12-15T02:49:21Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for D:\\repo\n\n<INSTRUCTIONS>\n# The contract\n</INSTRUCTIONS>"}]}}"##,
+            r#"{"timestamp":"2026-12-15T02:49:21Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"sandbox"}]}}"#,
+            r#"{"timestamp":"2026-12-15T02:49:22Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>cwd</environment_context>"},{"type":"input_text","text":"Merge the next retired tag, please"}]}}"#,
+        ]
+        .join("\n");
+        assert_eq!(first_words(&codex), "merge-the-next-retired-tag-please");
+        assert_eq!(first_date(&codex).as_deref(), Some("2026-12-15"));
     }
 }

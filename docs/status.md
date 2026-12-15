@@ -13,6 +13,26 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-14)
 
+**A1b, on branch `fix/a1b-hooks`
+([plan](plans/ai-folder.md) §4.2c):** every hook runs the built program
+directly, and Codex is the third host.
+- **Speed, measured as each host runs it:**
+  - Claude Code (Git Bash): about 50 ms a hook, against about 670 ms through
+    cargo;
+  - Codex (Windows PowerShell): about 575 ms, almost all of it PowerShell
+    starting, which is Codex's own cost.
+- **Each host has its own hook file,** written by `cargo xtask ai sync` from
+  one table: `.ai/hooks/hooks.json` (Claude Code, terminal and VS Code),
+  `.cursor/hooks.json`, and the new `.codex/hooks.json`.
+- **A stale program rebuilds itself through cargo once** (5.7 s), then is
+  fast again.
+- **A live `codex exec` in this repo:**
+  - quoted the session-start feed;
+  - had its `apply_patch` to the requirements blocked by the guard;
+  - wrote its ledger rows and saved its chat.
+- **Codex trusts this checkout** (the operator's yes, 2026-12-14). Before
+  that it trusted only the retired `d:\localdev\devpulselabs`.
+
 **The retired merges (R300), [plan](plans/retired-merges.md).** Work that
 never reached `main` is being merged, one PR each, on green.
 - **Checked 2026-12-14** against `main` with `git cherry` and `git merge-tree`:
@@ -364,10 +384,14 @@ commit as the audit table.
 ## Waiting on the operator
 
 **Owed on the operator's own setup:**
-- **A1 and A2 in Cursor:** open Cursor once in this repo. There should be
-  one `milestone-loop` skill (no `session-os`), one ledger row per event in
+- **A1, A2 and A1b in Cursor:** open Cursor once in this repo. There should
+  be one `milestone-loop` skill (no `session-os`), one ledger row per event in
   `.ai/ledger/`, no doubled baseline run, and the `devpulse-fold` MCP server
-  connected.
+  connected. Cursor's hook shell is not measured: its hooks run
+  `target/debug/xtask` by plain path, which bash and PowerShell run but
+  `cmd` does not.
+- **A1b in Codex:** at the next Codex session in this repo, trust its four
+  new hooks once (Codex asks).
 - **The keep-up timer on platinum.** Auto mode blocked my install twice. The
   script is in the runbook ("Forge CI"); run it, or allow it once in the
   default permission mode.
@@ -414,9 +438,10 @@ commit as the audit table.
 
 ## Next, in order
 
-0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
-   ahead of anything new** (R300; AGENTS.md, incomplete work first).
-   Merge 2 is `coach-teacher-dev-t0`.
+0. **A1b lands** (its PR), then **the retired merges, in
+   [the plan](plans/retired-merges.md)'s order, ahead of anything new**
+   (R300; AGENTS.md, incomplete work first). Merge 2 is
+   `coach-teacher-dev-t0`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.

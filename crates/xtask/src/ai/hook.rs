@@ -1,7 +1,9 @@
-//! `cargo xtask ai hook <event> --host claude|cursor`: the one entry point for
-//! every hook of both hosts. It reads the host's JSON on stdin and writes the
-//! host's output shape: plain text for Claude, JSON for Cursor. Each event is
-//! recorded in the ledgers, and each chat is saved, by code alone.
+//! `cargo xtask ai hook <event> --host claude|cursor|codex`: the one entry
+//! point for every hook of every host. Each host runs the built program
+//! directly (`fresh.rs`). It reads the host's JSON on stdin and writes the
+//! host's output shape: plain text for Claude, JSON for Cursor and for
+//! Codex. Each event is recorded in the ledgers, and each chat is saved, by
+//! code alone.
 
 use super::chat;
 use super::guard::{self, Verdict};
@@ -17,27 +19,131 @@ use std::process::Command;
 const TAIL_ENTRIES: usize = 500;
 const TAIL_CHARS: usize = 12_000;
 
+/// The coding AIs whose hooks this answers. Claude Code's terminal and its
+/// VS Code extension are one host: they load the same plugin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Host {
+pub(super) enum Host {
     Claude,
     Cursor,
+    Codex,
 }
 
 impl Host {
+    pub(super) const ALL: [Self; 3] = [Self::Claude, Self::Cursor, Self::Codex];
+
     fn parse(name: &str) -> Result<Self, String> {
-        match name {
-            "claude" => Ok(Self::Claude),
-            "cursor" => Ok(Self::Cursor),
-            other => Err(format!("hook: unknown host \"{other}\" (claude or cursor)")),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|host| host.id() == name)
+            .ok_or_else(|| format!("hook: unknown host \"{name}\" (claude, cursor or codex)"))
     }
 
-    fn id(self) -> &'static str {
+    pub(super) fn id(self) -> &'static str {
         match self {
             Self::Claude => "claude",
             Self::Cursor => "cursor",
+            Self::Codex => "codex",
         }
     }
+
+    /// The file this host reads its hooks from, from the repo root.
+    /// `cargo xtask ai sync` writes it (`sync.rs`).
+    pub(super) fn hook_file(self) -> &'static str {
+        match self {
+            Self::Claude => ".ai/hooks/hooks.json",
+            Self::Cursor => ".cursor/hooks.json",
+            Self::Codex => ".codex/hooks.json",
+        }
+    }
+
+    /// Each hook this host runs, under the host's own event names.
+    pub(super) fn hooks(self) -> &'static [HostHook] {
+        match self {
+            Self::Claude => CLAUDE_HOOKS,
+            Self::Cursor => CURSOR_HOOKS,
+            Self::Codex => CODEX_HOOKS,
+        }
+    }
+}
+
+/// A hook with no matcher and no limits.
+const fn at(event: &'static str, hook: &'static str) -> HostHook {
+    HostHook {
+        event,
+        hook,
+        matcher: None,
+        timeout: None,
+        loop_limit: None,
+    }
+}
+
+const CLAUDE_HOOKS: &[HostHook] = &[
+    HostHook {
+        timeout: Some(300),
+        ..at("SessionStart", "session-start")
+    },
+    HostHook {
+        timeout: Some(60),
+        ..at("PreCompact", "pre-compact")
+    },
+    HostHook {
+        timeout: Some(30),
+        ..at("SessionEnd", "session-end")
+    },
+    HostHook {
+        timeout: Some(30),
+        ..at("SubagentStop", "subagent-stop")
+    },
+    HostHook {
+        matcher: Some("Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"),
+        timeout: Some(60),
+        ..at("PreToolUse", "pre-tool-use")
+    },
+];
+
+const CURSOR_HOOKS: &[HostHook] = &[
+    at("sessionStart", "session-start"),
+    at("preCompact", "pre-compact"),
+    HostHook {
+        loop_limit: Some(1),
+        ..at("stop", "stop")
+    },
+    at("sessionEnd", "session-end"),
+    at("subagentStop", "subagent-stop"),
+    at("preToolUse", "pre-tool-use"),
+];
+
+/// The events a live `codex exec` sent on 2026-12-14. Each one starts
+/// Windows PowerShell first (460-650 ms, Codex's cost).
+const CODEX_HOOKS: &[HostHook] = &[
+    HostHook {
+        matcher: Some("startup|resume|clear|compact"),
+        timeout: Some(300),
+        ..at("SessionStart", "session-start")
+    },
+    HostHook {
+        timeout: Some(60),
+        ..at("PreCompact", "pre-compact")
+    },
+    HostHook {
+        timeout: Some(60),
+        ..at("Stop", "stop")
+    },
+    HostHook {
+        timeout: Some(60),
+        ..at("PreToolUse", "pre-tool-use")
+    },
+];
+
+/// One hook a host runs: the host's event name, the `ai hook` event that
+/// answers it, and the host's limits for it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct HostHook {
+    pub(super) event: &'static str,
+    pub(super) hook: &'static str,
+    pub(super) matcher: Option<&'static str>,
+    pub(super) timeout: Option<u32>,
+    pub(super) loop_limit: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +183,8 @@ struct Input {
     trigger: String,
     reason: String,
     loop_count: u64,
+    /// Codex's `stop_hook_active`: this stop follows one the hook blocked.
+    stop_active: bool,
     agent: String,
     agent_transcript: Option<PathBuf>,
     status: String,
@@ -109,6 +217,10 @@ impl Input {
             trigger: text(&["trigger"]),
             reason: text(&["reason"]),
             loop_count: value.get("loop_count").and_then(Value::as_u64).unwrap_or(0),
+            stop_active: value
+                .get("stop_hook_active")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             agent: text(&["agent_type", "subagent_type"]),
             agent_transcript: path("agent_transcript_path"),
             status: text(&["status"]),
@@ -120,7 +232,7 @@ impl Input {
 
 pub(super) fn run(root: &Path, args: &[String]) -> Result<(), String> {
     let [event, flag, host] = args else {
-        return Err("usage: cargo xtask ai hook <event> --host claude|cursor".into());
+        return Err("usage: cargo xtask ai hook <event> --host claude|cursor|codex".into());
     };
     if flag != "--host" {
         return Err(format!("hook: expected --host, found {flag}"));
@@ -130,6 +242,14 @@ pub(super) fn run(root: &Path, args: &[String]) -> Result<(), String> {
     std::io::stdin()
         .read_to_string(&mut raw)
         .map_err(|error| format!("hook: stdin: {error}"))?;
+    let forwarded: Vec<String> = ["ai", "hook"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain(args.iter().cloned())
+        .collect();
+    if let Some(code) = super::fresh::through_cargo_if_stale(root, &forwarded, &raw)? {
+        std::process::exit(code);
+    }
     if event == "pre-tool-use" {
         return pre_tool_use(root, host, &raw);
     }
@@ -198,7 +318,7 @@ fn pre_tool_use(root: &Path, host: Host, raw: &str) -> Result<(), String> {
         Verdict::Proven { round } => {
             record(format!("proven round={round}"))?;
             match host {
-                Host::Claude => print!(
+                Host::Claude | Host::Codex => print!(
                     "{}",
                     json!({"hookSpecificOutput": {
                         "hookEventName": "PreToolUse",
@@ -215,7 +335,9 @@ fn pre_tool_use(root: &Path, host: Host, raw: &str) -> Result<(), String> {
         Verdict::Refused(reason) => {
             record(format!("refused: {reason}"))?;
             match host {
-                Host::Claude => eprintln!("{reason}"),
+                // Codex, like Claude, refuses on exit code 2 with the reason
+                // on stderr ("Command blocked by PreToolUse hook: …").
+                Host::Claude | Host::Codex => eprintln!("{reason}"),
                 Host::Cursor => print!(
                     "{}",
                     json!({"permission": "deny", "user_message": reason, "agent_message": reason})
@@ -280,6 +402,14 @@ fn respond(
                     "additional_context": feed,
                 })
                 .to_string(),
+                Host::Codex => json!({
+                    "continue": true,
+                    "hookSpecificOutput": {
+                        "hookEventName": "SessionStart",
+                        "additionalContext": feed,
+                    },
+                })
+                .to_string(),
             }
         }
         Hook::PreCompact => {
@@ -297,22 +427,31 @@ fn respond(
             match host {
                 Host::Claude => reminder,
                 Host::Cursor => json!({ "user_message": reminder }).to_string(),
+                Host::Codex => json!({ "continue": true, "systemMessage": reminder }).to_string(),
             }
         }
         Hook::Stop => {
             if host == Host::Claude {
                 return Err(
-                    "hook: stop is Cursor's; Claude Code saves its chat at session-end".into(),
+                    "hook: stop is Cursor's and Codex's; Claude Code saves its chat at session-end"
+                        .into(),
                 );
             }
             let mut ignored = event("session.turn");
             save_chat(&mut ignored);
             let dirty = fs::read_to_string(root.join("docs/status.md"))
                 .is_ok_and(|status| status_is_dirty(&status));
-            if dirty && input.loop_count < 1 {
-                json!({ "followup_message": "docs/status.md says dirty: true. Before stopping, rewrite docs/status.md (now / known broken / next), write the journal if one is due, record it with `cargo xtask ai emit <group> journal.written <milestone> path=<journal> --host cursor`, and set dirty: false." }).to_string()
-            } else {
-                "{}".into()
+            let first = match host {
+                Host::Codex => !input.stop_active,
+                _ => input.loop_count < 1,
+            };
+            match (host, dirty && first) {
+                (Host::Codex, true) => {
+                    json!({ "decision": "block", "reason": status_reminder(host) }).to_string()
+                }
+                (Host::Codex, false) => String::new(),
+                (_, true) => json!({ "followup_message": status_reminder(host) }).to_string(),
+                (_, false) => "{}".into(),
             }
         }
         Hook::SessionEnd => {
@@ -431,12 +570,20 @@ fn or_unknown(value: &str) -> &str {
     }
 }
 
-/// Claude Code reads nothing from these hooks; Cursor wants JSON.
+/// Claude Code and Codex read nothing from these hooks; Cursor wants JSON.
 fn quiet(host: Host) -> String {
     match host {
-        Host::Claude => String::new(),
+        Host::Claude | Host::Codex => String::new(),
         Host::Cursor => "{}".into(),
     }
+}
+
+/// The end-of-turn ask while `docs/status.md` says `dirty: true`.
+fn status_reminder(host: Host) -> String {
+    format!(
+        "docs/status.md says dirty: true. Before stopping, rewrite docs/status.md (now / known broken / next), write the journal if one is due, record it with `cargo xtask ai emit <group> journal.written <milestone> path=<journal> --host {}`, and set dirty: false.",
+        host.id()
+    )
 }
 
 fn journal_reminder(trigger: &str, group: &str, milestone: &str) -> String {
@@ -621,7 +768,7 @@ mod tests {
         let scratch = Scratch::new("blocked");
         let blocked =
             |_: &Path| -> Result<String, String> { Err("STOP: behind or diverged".into()) };
-        for host in [Host::Claude, Host::Cursor] {
+        for host in Host::ALL {
             let reply = respond(
                 &scratch.0,
                 Hook::SessionStart,
@@ -634,6 +781,11 @@ mod tests {
                 Host::Claude => reply.stdout,
                 Host::Cursor => serde_json::from_str::<Value>(&reply.stdout).unwrap()
                     ["additional_context"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
+                Host::Codex => serde_json::from_str::<Value>(&reply.stdout).unwrap()
+                    ["hookSpecificOutput"]["additionalContext"]
                     .as_str()
                     .unwrap()
                     .to_owned(),
@@ -731,6 +883,81 @@ mod tests {
             &passing
         )
         .is_err());
+    }
+
+    #[test]
+    fn codex_gets_its_own_output_shapes() {
+        let scratch = Scratch::new("codex");
+        fs::create_dir_all(scratch.0.join("docs")).unwrap();
+        fs::write(
+            scratch.0.join("docs/status.md"),
+            "---\ndirty: true\n---\n# Status: A1b\n",
+        )
+        .unwrap();
+        // The fields a live `codex exec` sent on 2026-12-14.
+        let started = input(json!({
+            "session_id": "019d-codex", "hook_event_name": "SessionStart", "source": "startup",
+            "cwd": "D:\\projects\\devpulselabs", "model": "m", "permission_mode": "default",
+            "transcript_path": null
+        }));
+        let reply = respond(
+            &scratch.0,
+            Hook::SessionStart,
+            Host::Codex,
+            &started,
+            &passing,
+        )
+        .unwrap();
+        let start: Value = serde_json::from_str(&reply.stdout).unwrap();
+        assert_eq!(start["continue"], true);
+        assert_eq!(start["hookSpecificOutput"]["hookEventName"], "SessionStart");
+        assert!(start["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .unwrap()
+            .contains("# Status: A1b"));
+
+        let compact = respond(
+            &scratch.0,
+            Hook::PreCompact,
+            Host::Codex,
+            &Input::default(),
+            &passing,
+        )
+        .unwrap();
+        let compact: Value = serde_json::from_str(&compact.stdout).unwrap();
+        assert!(compact["systemMessage"]
+            .as_str()
+            .unwrap()
+            .contains("MILESTONE-LOOP"));
+
+        let stop = |active: bool| {
+            respond(
+                &scratch.0,
+                Hook::Stop,
+                Host::Codex,
+                &input(json!({"stop_hook_active": active})),
+                &passing,
+            )
+            .unwrap()
+            .stdout
+        };
+        let first: Value = serde_json::from_str(&stop(false)).unwrap();
+        assert_eq!(first["decision"], "block");
+        assert!(first["reason"].as_str().unwrap().contains("--host codex"));
+        assert_eq!(stop(true), "", "a stop after a blocked one goes through");
+        let ended = respond(
+            &scratch.0,
+            Hook::SessionEnd,
+            Host::Codex,
+            &Input::default(),
+            &passing,
+        )
+        .unwrap();
+        assert_eq!(ended.stdout, "");
+        assert!(scratch
+            .lines("overview")
+            .iter()
+            .any(|row| row["host"] == "codex"));
     }
 
     #[test]
