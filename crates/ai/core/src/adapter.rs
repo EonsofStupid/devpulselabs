@@ -169,7 +169,16 @@ pub enum RuntimeCommand {
     Prompt {
         provider_session_id: String,
         text: String,
+        /// The composer modes standing when this turn was sent, as canonical
+        /// slugs (`extended-thinking`, `style`, …), so each adapter maps ONE
+        /// vocabulary to its own wire and a mode it cannot carry can be named
+        /// back to the operator rather than dropped in silence. Empty sends
+        /// the turn exactly as before.
+        modes: Vec<String>,
     },
+    /// Ask what each model accepts. Until this answers, an adapter carries no
+    /// mode it has not verified (retired merge 10a, `model/list`).
+    ListModels,
     Cancel {
         provider_session_id: String,
     },
@@ -222,12 +231,39 @@ pub enum RuntimeEvent {
         provider_session_id: String,
         stop_reason: String,
     },
+    /// What each model accepts, as the provider's own catalogue says
+    /// (`model/list`). The default model decides what a mode may carry.
+    ModelsListed {
+        models: Vec<ModelCapabilities>,
+    },
     /// The account the provider's own CLI is signed in with, as the CLI
     /// reports it. `None` means signed out: nothing can be sent until the
     /// operator signs in, however healthy the process looks.
     Account(Option<AccountSummary>),
     Failure(RuntimeFailure),
     Stopped,
+}
+
+/// One model, as its provider's catalogue advertises it. Read strictly: a
+/// capability not advertised here is not assumed, so no mode field is put on
+/// a turn on the strength of a guess.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelCapabilities {
+    pub id: String,
+    pub display_name: String,
+    /// The one a turn uses when none is chosen.
+    pub is_default: bool,
+    /// The reasoning efforts this model accepts (an open, per-model set).
+    pub reasoning_efforts: Vec<String>,
+    pub default_reasoning_effort: Option<String>,
+    pub supports_personality: bool,
+}
+
+impl ModelCapabilities {
+    /// Whether this model advertises `effort`, exactly as named.
+    pub fn advertises_effort(&self, effort: &str) -> bool {
+        self.reasoning_efforts.iter().any(|e| e == effort)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

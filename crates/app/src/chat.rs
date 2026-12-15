@@ -168,6 +168,10 @@ struct Shared {
     /// and converging it is its own pass (codex-host-wiring §5). Everything
     /// else that gains a transport lands here and costs the host no new code.
     runtimes: BTreeMap<ProviderId, Box<dyn ProviderRuntime>>,
+    /// The default model each provider advertised (`model/list`). Absent
+    /// until it answers, read strictly: no composer mode rides a turn for a
+    /// provider that has not said what it accepts (retired merge 10a).
+    provider_models: BTreeMap<ProviderId, dpl_ai_core::adapter::ModelCapabilities>,
     /// Keyed by PROVIDER and session, because two providers can mint the same
     /// session string — an unkeyed map would splice two conversations into one
     /// transcript.
@@ -1201,6 +1205,7 @@ impl ChatWindowCoordinator {
             ai_calls: BTreeMap::new(),
             grok_permissions: BTreeMap::new(),
             runtimes: BTreeMap::new(),
+            provider_models: BTreeMap::new(),
             seam_sessions: BTreeMap::new(),
             seam_turns: BTreeMap::new(),
             seam_permissions: BTreeMap::new(),
@@ -2050,24 +2055,52 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
                 );
                 return;
             }
+            // What this AI's wire carries, against what its model advertised.
+            // Codex maps `thinking` to `effort` once `model/list` has said the
+            // model takes it; every other mode, and every other AI, is told
+            // back by name rather than sent doing nothing (retired merge 10a).
+            let honoured = if provider == dpl_ai_codex::PROVIDER {
+                dpl_ai_codex::runtime::honoured_for(state.provider_models.get(&provider))
+            } else {
+                Vec::new()
+            };
+            let (carried, refused) = modes.split(&honoured);
             if provider == dpl_ai_grok::PROVIDER {
                 send_grok_turn(&mut state, session, text);
             } else if state.runtimes.contains_key(&provider) {
-                send_seam_turn(&mut state, provider, session, text);
+                let slugs = carried.iter().map(|entry| entry.slug.to_owned()).collect();
+                send_seam_turn(&mut state, provider, session, text, slugs);
             } else {
                 tracing::warn!(%provider, "live turn runtime is not qualified");
                 return;
             }
-            // The modes rode the send this far. No AI's wire carries them yet
-            // (Codex's is pass A2b), so the turn went out exactly as before —
-            // and the operator is told, rather than left believing otherwise.
             if !modes.is_empty() {
-                tracing::info!(%provider, modes = ?modes.slugs(), "turn sent with composer modes");
-                let named: Vec<_> = modes.active().iter().map(|entry| entry.label).collect();
-                state.window.set_composer_status(format!(
-                    "Sent. {} — this AI doesn't take modes yet, so it gets your message as usual.",
-                    named.join(", ")
-                ));
+                tracing::info!(
+                    %provider,
+                    carried = ?carried.iter().map(|e| e.slug).collect::<Vec<_>>(),
+                    refused = ?refused.iter().map(|e| e.slug).collect::<Vec<_>>(),
+                    "turn sent with composer modes"
+                );
+                let names = |entries: &[&dpl_chat_core::composer::ComposerEntry]| {
+                    entries
+                        .iter()
+                        .map(|e| e.label)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let status = match (carried.is_empty(), refused.is_empty()) {
+                    (false, true) => format!("Sent with {}.", names(&carried)),
+                    (false, false) => format!(
+                        "Sent with {}. {} — this AI doesn't take that, so it got your message without it.",
+                        names(&carried),
+                        names(&refused)
+                    ),
+                    _ => format!(
+                        "Sent. {} — this AI doesn't take that, so it got your message without it.",
+                        names(&refused)
+                    ),
+                };
+                state.window.set_composer_status(status);
             }
             ctx.request_repaint();
         }
@@ -4713,6 +4746,12 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
                     .set_provider_permission_mode(provider, Some(mode));
                 send_seam_command(state, provider, RuntimeCommand::SetPermissionMode { mode });
             }
+            // Until the model catalogue answers, every composer mode is
+            // refused; ask the moment the runtime can hear. Codex is the one
+            // adapter whose wire carries a mode (retired merge 10a).
+            if provider == dpl_ai_codex::PROVIDER {
+                send_seam_command(state, provider, RuntimeCommand::ListModels);
+            }
             // A connection must not replace the restored, read-only chat.
             if native_qualified {
                 native::request_list(state, provider);
@@ -4723,6 +4762,25 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
             {
                 send_seam_command(state, provider, RuntimeCommand::NewSession);
             }
+        }
+        RuntimeEvent::ModelsListed { models } => {
+            // The default is the model a turn uses, so its advertisement
+            // decides what a mode may carry.
+            let Some(model) = models
+                .iter()
+                .find(|m| m.is_default)
+                .or_else(|| models.first())
+            else {
+                tracing::warn!(%provider, "model catalogue was empty; composer modes stay unverified");
+                return;
+            };
+            tracing::info!(
+                %provider,
+                model = %model.id,
+                efforts = ?model.reasoning_efforts,
+                "model catalogue read"
+            );
+            state.provider_models.insert(provider, model.clone());
         }
         RuntimeEvent::Account(account) => {
             // "Ready" is the ACCOUNT, not the process: a healthy app-server
@@ -5090,7 +5148,13 @@ fn send_seam_command(state: &mut Shared, provider: ProviderId, command: RuntimeC
     }
 }
 
-fn send_seam_turn(state: &mut Shared, provider: ProviderId, session: ChatSessionId, text: String) {
+fn send_seam_turn(
+    state: &mut Shared,
+    provider: ProviderId,
+    session: ChatSessionId,
+    text: String,
+    modes: Vec<String>,
+) {
     let Some(provider_session_id) = provider_session_id(state, provider, session) else {
         tracing::warn!(%provider, %session, "provider session binding is missing");
         return;
@@ -5110,6 +5174,7 @@ fn send_seam_turn(state: &mut Shared, provider: ProviderId, session: ChatSession
         RuntimeCommand::Prompt {
             provider_session_id: provider_session_id.clone(),
             text,
+            modes,
         },
     ) {
         return;

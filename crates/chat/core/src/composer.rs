@@ -313,11 +313,44 @@ impl ComposerModes {
         }
         dropped
     }
+
+    /// The standing modes split by what one AI's wire carries: `(carried,
+    /// refused)`, both in census order. A refused mode is NAMED back to the
+    /// operator, never sent doing nothing (retired merge 10a, from `78a67a7c`).
+    pub fn split(
+        &self,
+        honoured: &[&str],
+    ) -> (Vec<&'static ComposerEntry>, Vec<&'static ComposerEntry>) {
+        self.active()
+            .into_iter()
+            .partition(|entry| honoured.contains(&entry.slug))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standing_modes_split_into_carried_and_refused_by_name() {
+        let mut modes = ComposerModes::default();
+        modes.toggle("web-search").expect("a mode");
+        modes.toggle("thinking").expect("a mode");
+        let (carried, refused) = modes.split(&["thinking"]);
+        assert_eq!(
+            carried.iter().map(|e| e.slug).collect::<Vec<_>>(),
+            ["thinking"]
+        );
+        assert_eq!(
+            refused.iter().map(|e| e.slug).collect::<Vec<_>>(),
+            ["web-search"]
+        );
+        let (none, all) = modes.split(&[]);
+        assert!(
+            none.is_empty() && all.len() == 2,
+            "nothing verified, nothing carried"
+        );
+    }
 
     #[test]
     fn the_census_is_unambiguous() {
