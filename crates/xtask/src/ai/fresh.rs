@@ -91,6 +91,7 @@ pub(super) fn through_cargo_if_stale(
     if cfg!(windows) {
         set_aside(&exe);
     }
+    // spawn-audit: exempt(developer hook, never launched from production UI)
     let mut child = Command::new("cargo")
         .args(["-q", "xtask"])
         .args(args)
