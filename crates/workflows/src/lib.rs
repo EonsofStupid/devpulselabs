@@ -1484,9 +1484,9 @@ impl std::error::Error for DocError {}
 
 const BOARD_FILE: &str = "storyboard.json";
 const WORKFLOW_FILE: &str = "workflow.json";
-const BIBLE_FILE: &str = "bible.json";
+pub const BIBLE_FILE: &str = "bible.json";
 const BRAINSTORM_FILE: &str = "brainstorm.json";
-const PREFILL_FILE: &str = "intake-prefill.json";
+pub const PREFILL_FILE: &str = "intake-prefill.json";
 
 /// Load `<dir>/storyboard.json`, refusing a newer schema honestly.
 pub fn load_board(dir: &Path) -> Result<StoryboardDoc, DocError> {

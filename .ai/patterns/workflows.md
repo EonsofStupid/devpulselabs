@@ -46,6 +46,7 @@ dependency. Runners in higher layers, such as `crates/composer`, depend on
 - **Run output** goes into a fresh folder in the library's `content/inbox/`:
   `workflow-<id>[-<n>]/storyboard.json` and
   `brainstorm-<id>[-<n>]/brainstorm.json`.
+- **Guided explainer:** the editor reads a saved bible or a promoted board's intake answers. A tailored run keeps its `bible.json`, `workflow.json` and `storyboard.json` together in a fresh run folder.
 - **Persistence:** every write goes through the crate's one crash-safe
   writer, into `fresh_dir`.
 - **To add a workflow (the target):** drop a schema-valid workflow document
@@ -81,7 +82,6 @@ each item closes.
 | The built-in workflows are Rust functions, not seed documents loaded from data | unscheduled (its own plan, ai-folder §2) |
 | No stage calls an AI, drives the app or runs a tool | D4 (AI drives the app) |
 | The doctrine lists three schemas and two documents; there are four and five | unscheduled |
-| `load/save_workflow` and `load/save_bible` have no caller outside the crate | unscheduled |
 | The brainstorm run folder is `brainstorm[-n]`, not `brainstorm-<id>` | unscheduled |
 | No census for `StageKind` or `BrainstormOp` | unscheduled |
 | The integer `v` (see `documents.md`) | unscheduled |

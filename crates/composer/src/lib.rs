@@ -19,6 +19,7 @@
 
 mod browse;
 pub mod import;
+mod intake;
 mod mogrt;
 mod packs;
 mod player;
@@ -253,12 +254,14 @@ pub struct Composer {
     /// InboxChanged invalidates the project caches (refresh chips stop
     /// being load-bearing).
     capture_rx: dpl_fabric::CaptureReceiver,
+    workflow_rx: Option<dpl_fabric::WorkflowReceiver>,
     /// Ring-0 estate — dual-writes last-comp beside composer-state.json.
     /// None in tests/drills that never wired one.
     estate: Option<std::sync::Arc<dpl_estate::Estate>>,
     /// The WORKFLOWS tab's last run (WF1): report + minted storyboard +
     /// run folder. One run at a time; a rerun replaces it.
     wf_run: Option<WfRun>,
+    intake: Option<intake::Editor>,
     status: String,
 }
 
@@ -372,8 +375,10 @@ impl Default for Composer {
             export_job: None,
             fabric,
             capture_rx,
+            workflow_rx: None,
             estate: None,
             wf_run: None,
+            intake: None,
             status: "New composition — add footage from the Project panel.".into(),
         };
         // Proof/env override (the DPL_COMPOSER_TAB pattern): open the
@@ -392,6 +397,8 @@ enum Act {
     Render,
     /// Run a registered workflow by id (the Workflows tab's Run chip).
     RunWorkflow(String),
+    StartIntake(dpl_workflows::WorkflowDoc),
+    RunIntake,
     /// Dry-run a registered workflow (the Dry chip): every stage reports
     /// what it WOULD do — nothing touches disk, generation never spends.
     DryRunWorkflow(String),
@@ -2684,8 +2691,17 @@ impl Composer {
                 .join(", ");
             return Err(format!("unknown workflow {id:?} — registered: {all}"));
         };
-        let inbox = Self::content_root().join("inbox");
-        let dir = dpl_workflows::fresh_dir(&inbox, &format!("workflow-{id}"));
+        self.run_workflow_doc(&doc, None, &Self::content_root().join("inbox"))
+    }
+
+    fn run_workflow_doc(
+        &mut self,
+        doc: &dpl_workflows::WorkflowDoc,
+        bible: Option<(&dpl_workflows::BibleDoc, Option<&Path>)>,
+        inbox: &Path,
+    ) -> Result<String, String> {
+        let id = &doc.id;
+        let dir = intake::reserve_run(inbox, id)?;
         let rel = format!(
             "inbox/{}",
             dir.file_name().and_then(|n| n.to_str()).unwrap_or("run")
@@ -2700,7 +2716,7 @@ impl Composer {
         let fabric = self.fabric.clone();
         let mut pending: std::collections::HashMap<String, dpl_fabric::JobId> =
             std::collections::HashMap::new();
-        let (report, board) = dpl_workflows::execute(&doc, &mut runner, &mut |ev| {
+        let (report, board) = dpl_workflows::execute(doc, &mut runner, &mut |ev| {
             let f = &fabric;
             match ev {
                 dpl_workflows::StageEvent::Started(stage) => {
@@ -2739,6 +2755,10 @@ impl Composer {
         // The minted board is a DOCUMENT — crash-safe in the run folder so
         // chat/coach/seam read the same truth the panel paints.
         dpl_workflows::save_board(&dir, &board).map_err(|e| format!("save storyboard: {e}"))?;
+        if let Some((bible, source)) = bible {
+            intake::save_inputs(&dir, bible, source, doc)
+                .map_err(|e| format!("Saving production documents in {}: {e}", dir.display()))?;
+        }
         let verdict = report.verdict_line();
         let assembled = runner.assembled;
         self.status = verdict.clone();
@@ -2781,8 +2801,13 @@ impl Composer {
 
     /// Wire the signal fabric (called by the hub's own wire_fabric —
     /// ONE fabric end to end). Also opens this editor's capture ears.
-    pub fn wire_fabric(&mut self, fabric: &dpl_fabric::Fabric) {
+    pub fn wire_fabric(
+        &mut self,
+        fabric: &dpl_fabric::Fabric,
+        requests: dpl_fabric::WorkflowReceiver,
+    ) {
         self.capture_rx = fabric.subscribe_capture();
+        self.workflow_rx = Some(requests);
         self.fabric = fabric.clone();
     }
 
@@ -2808,6 +2833,14 @@ impl Composer {
     /// surface's — invalidates the project caches so FOOTAGE/renders/
     /// pickers reload lazily. Cheap: caches refill on next need.
     fn drain_signals(&mut self) {
+        while let Some(request) = self.workflow_rx.as_mut().and_then(|rx| rx.try_recv().ok()) {
+            match request {
+                dpl_fabric::WorkflowRequest::ShowWorkflows => self.tab = Tab::Workflows,
+                dpl_fabric::WorkflowRequest::OpenIntakeSource(path) => {
+                    self.open_intake_source(&path)
+                }
+            }
+        }
         let mut dirty = false;
         while let Ok(stamped) = self.capture_rx.try_recv() {
             dirty |= matches!(
@@ -3091,6 +3124,8 @@ impl Composer {
                     self.status = format!("Workflow refused: {e}");
                 }
             }
+            Some(Act::StartIntake(doc)) => self.start_intake(&doc),
+            Some(Act::RunIntake) => self.submit_intake(),
             Some(Act::DryRunWorkflow(id)) => {
                 if let Err(e) = self.dry_run_workflow(&id) {
                     self.status = format!("Workflow refused: {e}");
@@ -3383,7 +3418,15 @@ impl Composer {
     /// hardcoded), a Run chip each, and the last run's honest story —
     /// per-stage verdicts plus the slotted storyboard, every slot a
     /// semantic node so the agent reads exactly what the operator sees.
-    fn workflows_tab(&self, ui: &mut egui::Ui, act: &mut Option<Act>) {
+    fn workflows_tab(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>) {
+        if let Some(editor) = &mut self.intake {
+            if editor.open {
+                if editor.show(ui) {
+                    *act = Some(Act::RunIntake);
+                }
+                return;
+            }
+        }
         egui::ScrollArea::vertical().show(ui, |ui| {
             for wf in dpl_workflows::workflows() {
                 cl::dressed(SURFACE, cl::Intent::Quiet, Tone::Cyan, cl::TraitState::Idle).show(
@@ -3403,11 +3446,14 @@ impl Composer {
                                     ui,
                                     cl::Intent::Chrome,
                                     Tone::Lime,
-                                    "Run",
+                                    if wf.intake.is_some() { "Start explainer" } else { "Run" },
                                     ("wf-run", &wf.id),
                                 ),
-                                "Run this pipeline now — every step reports honestly below. \
-                             Nothing is ever generated or spent without a key you provisioned.",
+                                if wf.intake.is_some() {
+                                    "Write or open a production bible, then create its storyboard and slides."
+                                } else {
+                                    "Run this pipeline and see the outcome of each stage."
+                                },
                             );
                             ui.pilot_track(
                                 &run,
@@ -3420,7 +3466,11 @@ impl Composer {
                                 .value("ready"),
                             );
                             if run.clicked() {
-                                *act = Some(Act::RunWorkflow(wf.id.clone()));
+                                *act = Some(if wf.intake.is_some() {
+                                    Act::StartIntake(wf.clone())
+                                } else {
+                                    Act::RunWorkflow(wf.id.clone())
+                                });
                             }
                             let dry = cl::tip(
                                 chip(
@@ -3477,14 +3527,15 @@ impl Composer {
             cl::dressed(SURFACE, cl::Intent::Quiet, Tone::Cyan, cl::TraitState::Idle).show(
                 ui,
                 |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("Last run — {}", run.workflow)).heading());
-                        // Where the run landed — the operator can find it in Explorer.
-                        ui.label(
-                            RichText::new(run.dir.display().to_string())
-                                .small()
-                                .color(cl::ink::SUBTLE),
-                        );
+                    ui.label(RichText::new(format!("Last run — {}", run.workflow)).heading());
+                    ui.horizontal_wrapped(|ui| {
+                        let folder = run.dir.display().to_string();
+                        if ui.small_button("Copy path").on_hover_text("Copy the run folder path.").clicked() {
+                            ui.ctx().copy_text(folder.clone());
+                        }
+                        let name = run.dir.file_name().unwrap_or_default().to_string_lossy();
+                        let output = ui.label(RichText::new(format!("Saved in inbox/{name}")).small().color(cl::ink::SUBTLE)).on_hover_text(&folder);
+                        ui.pilot_track(&output, NodeMetadata::new(PilotId::new("composer.intake").child(&PilotKey::new("output")), Role::Label, "Output folder").value(&folder));
                     });
                     for row in &run.report.stages {
                         use dpl_workflows::StageVerdict as V;

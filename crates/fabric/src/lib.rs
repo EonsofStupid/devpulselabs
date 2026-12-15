@@ -109,6 +109,22 @@ pub enum DeckCommand {
 /// A deck-command subscription.
 pub type DeckCommandReceiver = broadcast::Receiver<DeckCommand>;
 
+/// Open the native workflow editor from Chat or with an existing intake document.
+#[derive(Debug)]
+pub enum WorkflowRequest {
+    ShowWorkflows,
+    OpenIntakeSource(std::path::PathBuf),
+}
+
+pub type WorkflowSender = tokio::sync::mpsc::Sender<WorkflowRequest>;
+pub type WorkflowReceiver = tokio::sync::mpsc::Receiver<WorkflowRequest>;
+
+/// One editor consumes the requests. The sender can report a full or closed
+/// channel to the operator without losing the saved document.
+pub fn workflow_channel() -> (WorkflowSender, WorkflowReceiver) {
+    tokio::sync::mpsc::channel(16)
+}
+
 /// Capture-domain signals (the signal doctrine, docs/design/
 /// signal-doctrine.md) — the original app's taxonomy, our index's
 /// field vocabulary. Clone (not Copy — Saved carries owned strings);

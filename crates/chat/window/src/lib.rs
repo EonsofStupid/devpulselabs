@@ -3897,7 +3897,15 @@ impl ChatWindow {
             // The saved transcript stays readable while the provider is
             // signed out, so the way back in rides above it rather than
             // replacing it with the connection card.
-            provider_sign_in_strip(ui, &provider, intents);
+            if matches!(
+                &provider.registration.activation,
+                ActivationState::AwaitingAuthorization(_)
+            ) {
+                self.provider_activation_action(ui, &provider, intents);
+                self.provider_activation_trace(ui, descriptor.id, intents);
+            } else {
+                provider_sign_in_strip(ui, &provider, intents);
+            }
             let status = self
                 .native_sessions
                 .get(&descriptor.id)
@@ -8889,7 +8897,10 @@ mod tests {
     }
 
     #[test]
-    fn a_signed_out_provider_keeps_its_saved_chat_and_offers_sign_in_above_it() {
+    fn a_saved_chat_stays_readable_through_sign_in_and_device_authorization() {
+        use dpl_ai_core::activation::{
+            DeviceAuthorizationPrompt, GuidedValue, GuidedValueSensitivity,
+        };
         use egui_kittest::kittest::Queryable;
         let mut window = window();
         window
@@ -8939,6 +8950,48 @@ mod tests {
             .state()
             .1
             .contains(&ChatWindowIntent::ActivateProvider(PROVIDER)));
+
+        let prompt = DeviceAuthorizationPrompt {
+            provider_id: PROVIDER,
+            verification_url: GuidedValue::provider_authoritative(
+                "https://example.invalid/device".into(),
+                false,
+                GuidedValueSensitivity::TransientSecret,
+            ),
+            user_code: GuidedValue::provider_authoritative(
+                "TEST-CODE".into(),
+                true,
+                GuidedValueSensitivity::TransientSecret,
+            ),
+        };
+        harness
+            .state_mut()
+            .0
+            .set_provider_activation(PROVIDER, ActivationState::AwaitingAuthorization(prompt))
+            .unwrap();
+        harness.run_steps(2);
+        harness.get_by_label("Archived answer remains readable");
+        harness.get_by_label("Saved project chat — read-only");
+        harness.get_by_label("Grok authorization code");
+        harness.get_by_label("Reopen Grok sign-in in system default browser");
+        harness.get_by_label("Copy Grok authorization code").click();
+        harness.run_steps(2);
+        assert!(harness
+            .state()
+            .1
+            .contains(&ChatWindowIntent::CopyProviderAuthorizationCode(PROVIDER)));
+
+        harness
+            .state_mut()
+            .0
+            .set_provider_activation(PROVIDER, ActivationState::Ready)
+            .unwrap();
+        harness.run_steps(2);
+        harness.get_by_label("Archived answer remains readable");
+        harness.get_by_label("Saved project chat — read-only");
+        assert!(harness
+            .query_by_label("Copy Grok authorization code")
+            .is_none());
     }
 
     #[test]

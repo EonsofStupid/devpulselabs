@@ -146,6 +146,11 @@ fn main() -> eframe::Result {
         .position(|a| a == "--screenshot")
         .and_then(|i| args.get(i + 1))
         .map(std::path::PathBuf::from);
+    let production_bible = args
+        .iter()
+        .position(|a| a == "--open-production-bible")
+        .and_then(|i| args.get(i + 1))
+        .map(|path| std::path::absolute(path).unwrap_or_else(|_| path.into()));
     // `--route hub/sub` — boot anywhere, so every surface can prove itself.
     let boot_route: Option<(String, String)> = args
         .iter()
@@ -154,6 +159,14 @@ fn main() -> eframe::Result {
         .and_then(|r| {
             r.split_once('/')
                 .map(|(h, s)| (h.to_string(), s.to_string()))
+        })
+        .or_else(|| {
+            production_bible.as_ref().map(|_| {
+                (
+                    dpl_hub_wiredfront::HUB.0.to_owned(),
+                    dpl_hub_wiredfront::EDITOR.0.to_owned(),
+                )
+            })
         });
     // `--preset <id>` — dress the ROUTED surface in an authored preset before
     // the first frame, so the picker's effect is provable headlessly. It goes
@@ -685,6 +698,7 @@ fn main() -> eframe::Result {
             let boot = Boot {
                 shot,
                 boot_route,
+                production_bible,
                 focus,
                 lib_section,
                 author_editor,
@@ -1044,6 +1058,7 @@ fn native_options() -> eframe::NativeOptions {
 struct Boot {
     shot: Option<std::path::PathBuf>,
     boot_route: Option<(String, String)>,
+    production_bible: Option<std::path::PathBuf>,
     focus: Option<String>,
     lib_section: Option<String>,
     author_editor: bool,
@@ -1171,6 +1186,7 @@ impl App {
         let Boot {
             shot,
             boot_route,
+            production_bible,
             focus,
             lib_section,
             author_editor,
@@ -1359,7 +1375,13 @@ impl App {
         // import/pin/save drills against an unwired hub, silently
         // emitting nothing.
         workbench.wire_fabric(&fabric);
-        wiredfront.wire_fabric(&fabric);
+        let (workflows, workflow_requests) = dpl_fabric::workflow_channel();
+        wiredfront.wire_fabric(&fabric, workflow_requests);
+        if let Some(path) = production_bible {
+            workflows
+                .try_send(dpl_fabric::WorkflowRequest::OpenIntakeSource(path))
+                .expect("the newly wired workflow editor has an empty request queue");
+        }
         if let Some(est) = &estate {
             wiredfront.wire_estate(std::sync::Arc::clone(est));
         }
@@ -1649,6 +1671,7 @@ impl App {
             &fabric,
             chat_runtime,
             chat::ChatWindowConfig {
+                workflows,
                 initial_route: shell.route(),
                 catalog: history_catalog,
                 routes: chat_routes,

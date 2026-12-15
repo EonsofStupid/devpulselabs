@@ -1021,9 +1021,13 @@ fn build_session_play(root: &std::path::Path, rel: &str, name: String) -> (Sessi
 }
 
 impl WiredfrontHub {
-    pub fn wire_fabric(&mut self, fabric: &dpl_fabric::Fabric) {
+    pub fn wire_fabric(
+        &mut self,
+        fabric: &dpl_fabric::Fabric,
+        requests: dpl_fabric::WorkflowReceiver,
+    ) {
         self.capture_rx = Some(fabric.subscribe_capture());
-        self.composer.wire_fabric(fabric);
+        self.composer.wire_fabric(fabric, requests);
         self.fabric = Some(fabric.clone());
     }
 
