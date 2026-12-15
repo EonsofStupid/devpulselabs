@@ -47,11 +47,20 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 2, `coach-teacher-dev-t0`, on branch
-  `merge/coach-teacher-dev-t0`:**
+- **Merge 3, `authoring-c-editor` with `authoring-b-gallery`, on branch
+  `merge/authoring-b-c`:** both tags enter `main`'s history, and no code is
+  taken.
+  - Passes B and C built the four-bucket gallery the operator red-penned
+    (R131).
+  - #136 replaced it with the shelf picker and the carousel; #141 salvaged
+    the overlay editor.
+  - Still open from #136's salvage map: the filmstrip, with its `DraftCard`.
+- **Merge 2, `coach-teacher-dev-t0`, landed (#368):**
   - Teacher-dev T0: the runtime-event vocabulary on the seam, the fabric
     and the ledger;
   - its five tests pass, alongside `main`'s in those crates;
+  - its Linux lane caught a race in the composer intake tests from #365,
+    fixed in the same PR;
   - its program plan, `plans/coach-teacher-dev.md`, is kept with its links
     fixed.
 - **#365 merged** (video project handoff) on three green lanes, first, so
@@ -451,8 +460,8 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   2 (`coach-teacher-dev-t0`) is in its gate; merge 3 is
-   `authoring-c-editor`.
+   3 (`authoring-c-editor`) is in its gate; merge 4 is
+   `stash-crate-consolidation-review`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
