@@ -188,6 +188,27 @@ ASSETS_ROOT = "target/chat-bots-proof/library/assets"
 USERDATA_ROOT = "target/chat-bots-proof/library/.userdata"
 DPL_BACKEND_HOME = "target/chat-bots-proof/backend"
 
+# The two arms of experiments/chat-rail-at-size: the same chat at a big and a
+# small real window. Scratch library and no backend.json, like chat-new, so a
+# drill never reads or writes the operator's library or records.
+[fixtures.chat-wide]
+arguments = ["--chat-open", "--window", "1440x900", "--mood", "0", "--no-seam"]
+
+[fixtures.chat-wide.environment]
+CONTENT_ROOT = "target/chat-rail-at-size/wide/library/content"
+ASSETS_ROOT = "target/chat-rail-at-size/wide/library/assets"
+USERDATA_ROOT = "target/chat-rail-at-size/wide/library/.userdata"
+DPL_BACKEND_HOME = "target/chat-rail-at-size/wide/backend"
+
+[fixtures.chat-narrow]
+arguments = ["--chat-open", "--window", "1024x768", "--mood", "0", "--no-seam"]
+
+[fixtures.chat-narrow.environment]
+CONTENT_ROOT = "target/chat-rail-at-size/narrow/library/content"
+ASSETS_ROOT = "target/chat-rail-at-size/narrow/library/assets"
+USERDATA_ROOT = "target/chat-rail-at-size/narrow/library/.userdata"
+DPL_BACKEND_HOME = "target/chat-rail-at-size/narrow/backend"
+
 [fixtures.chat-peer]
 arguments = ["--chat-open", "--mood", "0"]
 
