@@ -72,7 +72,11 @@ this plan records how each merge is resolved.
     servers in one page, one signed out; 974 tools on one server, 51 of
     them file, mail or issue searches and none a web search, so the
     markers are narrow (`web_search`, `search_web`, `search_the_web`).
-- Merge 10c (brainstorm) is on branch `merge/brainstorm` (§4b).
+- Merge 10c (brainstorm) landed in #378: every AI proposes to the board,
+  and each idea names its proposer.
+- Merge 10d (the record merge) is on branch
+  `merge/providers-carousel-record` (§4b). The chat window's layout was
+  ruled while planning it (CS1, chat program §4.8.5).
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -244,12 +248,27 @@ tag's commits; the tag's history is recorded last, so git's proof is honest:
   5. **The PR maps each tag commit to its path on `main`**, and lists what was
      not taken and why.
 
-- **10d, the record merge:** the tag's history with `main`'s tree, and its
-  docs:
-  - `chat-as-coworkspace.md` stays as owed work; its quotes go to R321;
-  - `chat-surface-map.md`, `coldlight-naming-and-the-pattern-library.md`,
-    `providers-carousel-and-the-matrix.md`, `kernel-boundary.md` and
-    `crate-consolidation.md` are each checked against `main`.
+- **10d, the record merge:** the tag's history with `main`'s tree (a
+  merge that takes no file), and its six plan docs, each checked against
+  `main` (no other plan was added on the tag):
+  - `chat-as-coworkspace.md`: owed work, folded into the one chat plan as
+    passes CS1–CS6, beside C4a (`chat-native-program.md` §4.8.5) rather than
+    a seventh chat file. Its 2026-08-03 words are R321's.
+  - `coldlight-naming-and-the-pattern-library.md`: §1 withdrew itself; §2's
+    owed rows (the slide-library census, the accordion, the selection
+    burst, the sporadic hover) are in `.ai/patterns/components.md`.
+  - `providers-carousel-and-the-matrix.md`: built as C2a and C2b; its two
+    unbuilt effects are the same owed rows.
+  - `chat-surface-map.md`: an August inventory, superseded by the chat
+    program §3.1, `.ai/patterns/chat.md` and architecture §1.
+  - `kernel-boundary.md`: K1–K3 done another way by A1 (#322, #323), ruled
+    out in the chat program; K5 is pass C4. K4, an egui-free editing engine,
+    has no plan on `main`; whether it is wanted is the operator's call.
+  - `crate-consolidation.md`: superseded three days later by
+    `crate-consolidation-review.md` (R258, on `main`); its open rows are in
+    `.ai/patterns/chat.md`'s exceptions owed.
+  - Its quotes that `requirements.md` lacks become requirement cards
+    (status).
 
 ## 5. Order
 
