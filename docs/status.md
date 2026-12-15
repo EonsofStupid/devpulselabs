@@ -47,8 +47,12 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 7, `old-clone-uncommitted` with both `wip-c1` tags, on branch
-  `merge/old-clone`:** no code is taken (an HTML chat mock, out by R271;
+- **Merge 8, `guided-workflow-snapshot`, on branch `merge/guided-workflow`:**
+  R300's "fold it all in" is met (the interop crate lives in
+  `dpl-workflows`). Not taken: the delivery bot (R300), and two unwired
+  drafts that would have taken the Coach out of the customer build.
+- **Merge 7, `old-clone-uncommitted` with both `wip-c1` tags, landed
+  (#373):** no code is taken (an HTML chat mock, out by R271;
   old journals and docs; `CLAUDE.md`, replaced by A1). It found two things
   `main` lost: two operator quotes (cards, below) and C4a, shared
   conversation context between providers, owed as a chat-program
@@ -99,6 +103,9 @@ never reached `main` is being merged, one PR each, on green.
     words on every provider in one chat with route awareness and tabs, and
     their 2026-10-18 words on signing in to subscriptions and sharing state
     between frontier AIs.
+  - to ask, from merge 8 (2026-12-15): the operator's words that the Coach is
+    built into the customer version, so the AI can demonstrate, work as the
+    user and teach.
 
 **Chat reconciliation.** All 206 working-tree entries in the retired checkout were compared with `709deff1` and its history. Of these, 145 match the same path on main, 22 match another path, 28 match earlier revisions, and 10 are absent on both sides. `CLAUDE.md` consists entirely of the two recorded conflict stages. All 18 chat-related entries match current files byte for byte. #332 already integrated the useful draft changes. The retired checkout remains available for inspection.
 
@@ -487,8 +494,8 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   7 (`old-clone-uncommitted`) is in its gate; merge 8 is
-   `guided-workflow-snapshot`.
+   8 (`guided-workflow-snapshot`) is in its gate; merge 9 is
+   `lucide-m2-migration`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
