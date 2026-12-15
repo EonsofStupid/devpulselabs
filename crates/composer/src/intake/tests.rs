@@ -6,10 +6,17 @@ fn editor() -> Editor {
 
 struct Scratch(PathBuf);
 
+/// Each test's own run name. Tests run in parallel in one process, and each
+/// removes its run when it ends. With one shared name, `reserve_run` could
+/// see a folder another test had just created and then removed, and fail
+/// ("File exists", Linux lane on #368).
+static NEXT_RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 impl Scratch {
     fn new() -> Self {
         let dir = std::env::temp_dir().join("dpl-composer-intake-tests");
-        Self(reserve_run(&dir, &format!("test-{}", std::process::id())).unwrap())
+        let run = NEXT_RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self(reserve_run(&dir, &format!("test-{}-{run}", std::process::id())).unwrap())
     }
 }
 
