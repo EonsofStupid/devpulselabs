@@ -47,8 +47,13 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 10d, the record merge of `providers-carousel`, on branch
-  `merge/providers-carousel-record`:** the tag's history with `main`'s tree,
+- **Merge 12, PR #209, on branch `merge/pr-209`:** recorded with `main`'s
+  tree; its carousel is already C2a, its N1 rename was withdrawn, and
+  "Looks → Themes" contradicts R286. Taken: the names that called a theme a
+  "look" (`theme_enter`). Two more tags were found (16, not 14): merges 13
+  (`stale-chat-draft`) and 14 (`old-clone-main`), then 11 (plan §3, §4c).
+- **Merge 10d, the record merge of `providers-carousel`, landed (#379):**
+  the tag's history with `main`'s tree,
   and its six plan docs checked one by one (plan §4b). The cowork plan's
   owed work is now chat-program passes CS1–CS6 beside C4a.
 - **The chat window's layout is ruled (2026-12-15; chat program §4.8.5,
@@ -144,6 +149,8 @@ never reached `main` is being merged, one PR each, on green.
     (their ruling that day: a requirement is written up as a senior
     developer would, and every assumption is asked): the chat window's
     layout, with its four answers (CS1, chat program §4.8.5);
+  - to ask, from merge 14 (`retired/old-clone-main`, `CLAUDE.md`,
+    2026-12-01): the operator's words on golden patterns per boundary;
   - to ask, from merge 10d (`retired/providers-carousel`): the 2026-08-02
     providers-carousel words (four), the 2026-08-03 pattern-library words,
     the 2026-08-04 kernel-boundary words, and the crate-merge words (one
@@ -551,8 +558,9 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   10a (#376), 10b (#377) and 10c (#378) landed; 10d (the record merge) is
-   in its gate; then #209 (merge 12) and merge 11.
+   10a–10d landed (#376–#379); merge 12 (#209) is in its gate; then merges
+   13 and 14 (two tags found 2026-12-15) and merge 11. Then the approval
+   card's multiple choice (the operator, 2026-12-15).
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.

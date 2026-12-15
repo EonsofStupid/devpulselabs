@@ -74,9 +74,14 @@ this plan records how each merge is resolved.
     markers are narrow (`web_search`, `search_web`, `search_the_web`).
 - Merge 10c (brainstorm) landed in #378: every AI proposes to the board,
   and each idea names its proposer.
-- Merge 10d (the record merge) is on branch
-  `merge/providers-carousel-record` (§4b). The chat window's layout was
-  ruled while planning it (CS1, chat program §4.8.5).
+- Merge 10d (the record merge) landed in #379 as a real merge commit, so
+  `retired/providers-carousel` is an ancestor of `main`. The chat window's
+  layout was ruled while planning it (CS1, chat program §4.8.5).
+- Two more tags were found on 2026-12-15 (`git tag -l 'retired/*'` lists 16,
+  the table had 14): `stale-chat-draft` and `old-clone-main`, merges 13 and
+  14 (§3).
+- Merge 12 (PR #209) is on branch `merge/pr-209`: a record merge, plus the
+  few correct parts (§4c).
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -123,7 +128,7 @@ the local `cargo green` and all three hosted lanes pass.
 
 ## 3. Ground truth: the merge units
 
-The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
+The tags overlap, so 16 tags are 13 merges; PR #209 is the twelfth.
 
 | # | Unit (tags) | Holds | Conflicts with `main` |
 |---|---|---|---|
@@ -138,7 +143,9 @@ The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
 | 9 | `lucide-m2-migration` | generated ColdLight slots; the drift ratchet; Lucide icons. **Ported** (2026-12-15). | 31 |
 | 10 | `providers-carousel` | Codex modes and `model/list`; MCP connectors; brainstorm waves per seat; the cowork plan | 56 |
 | 11 | `codex-subprocess-lifecycle` | a process supervisor its own commit calls a placebo that fails the gate (parked by the operator 2026-10-10) | 4 |
-| 12 | PR #209 (`refs/pull/209/head`) | theme vocabulary, N1 `FramePatch`, the C1 providers carousel | 39 |
+| 12 | PR #209 (`refs/pull/209/head`) | theme vocabulary, N1 `FramePatch`, the C1 providers carousel. **Recorded** (2026-12-15; §4c). | 39 |
+| 13 | `stale-chat-draft` (`2a7d0a5c`, 2026-11-22) | the stale checkout's chat draft, preserved before reconciliation. **Accounted for:** #332 reconciled it file by file (`main-reconciliation.md`, "Draft disposition"). | 33 files |
+| 14 | `old-clone-main` (`cf21602f`, 2026-12-01) | the old clone's first `.ai/` attempt (`.claude` and `.cursor` moved under `.ai`, an ops ledger committed). **Superseded** by A1 and A1b (#367). One line it added to `CLAUDE.md` holds the operator's words; its card is owed. | 35 files |
 
 ## 4. How each merge is done
 
@@ -270,11 +277,32 @@ tag's commits; the tag's history is recorded last, so git's proof is honest:
   - Its quotes that `requirements.md` lacks become requirement cards
     (status).
 
+### 4c Merge 12: PR #209, recorded
+
+PR #209 (8 commits, 61 files) was closed unmerged on 2026-08-03. Checked
+against `main` on 2026-12-15:
+- **The C1 providers carousel** landed as C2a and C2b, and has grown since
+  (`crates/coldlight/src/patterns.rs` holds more than the PR's copy). Two of
+  its commits are the same patches as `providers-carousel`'s.
+- **N1, `trait` → `FramePatch`,** was withdrawn by its own author
+  (`f076557c`, now in `main`'s history by merge 10d). It contradicts
+  `design-system.md` §0.6.1, which replaces traits instead of renaming
+  them.
+- **"Looks → Themes"** contradicts R286, which made "look" the product
+  noun. Its two new design docs and the skill edit are not taken.
+- **Taken:** the names that called a theme a "look":
+  - `DevEditor::look_enter` → `theme_enter` (it reads `styling.theme.enter`);
+  - the theme tier's comments and three theme tests in `dpl-doc`;
+  - the Themes wall's comment in the Workbench library.
+
+The merge keeps `main`'s tree and records the PR's commits, so
+`git merge-base --is-ancestor a7706148 origin/main` proves it.
+
 ## 5. Order
 
 Smallest first, so work lands at once: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 →
-10 → 12 → 11. #209 follows `providers-carousel`, which shares two of its
-commits. One PR open at a time.
+10 → 12 → 13 → 14 → 11. #209 follows `providers-carousel`, which shares two
+of its commits. One PR open at a time.
 
 ## 6. Proof
 
