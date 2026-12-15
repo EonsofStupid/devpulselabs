@@ -1251,10 +1251,13 @@ fn spawn_audit() -> Result<(), String> {
             }
             // `supervised::spawn`, `supervised::run` and `bounded_output`
             // apply `quiet` themselves (retired merge 11).
+            // Inside `dpl-proc`, which defines `quiet`, it is `crate::quiet`.
+            let in_proc = path.starts_with(Path::new("crates").join("proc"));
             let quiet = src.contains("dpl_proc::quiet")
                 || src.contains("dpl_proc::supervised")
                 || src.contains("dpl_proc::bounded_output")
-                || src.contains("pub fn quiet");
+                || src.contains("pub fn quiet")
+                || (in_proc && src.contains("crate::quiet"));
             let exempt = src.contains("spawn-audit: exempt");
             if !quiet && !exempt {
                 offenders.push(path.display().to_string());
