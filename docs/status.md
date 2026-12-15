@@ -47,12 +47,19 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 4, `stash-crate-consolidation-review`, on branch
-  `merge/stash-crate-consolidation`:** no code is taken, because it is all
-  on `main` already. #213 squash-merged its four commits on 2026-08-07, and
-  all nine files are byte-identical.
-- **The other eight, checked 2026-12-15** (plan §1): they hold work `main`
-  never had, from 0 of 52 changed files (Lucide M2) to 37 of 73 (guided
+- **Merge 5, `coach-seam-s3b-foundry`, on branch `merge/coach-s3b-foundry`:**
+  no code is taken, because #321 landed the Foundry inside `dpl-coach-pack`
+  on 2026-11-11.
+  - Checked file by file: the crate's files differ only by #321's import
+    and path updates.
+  - Of the lines the tag added to the shared files, `main` holds all but
+    the crate rename and one alias.
+  - Its pass plan, landed but never deleted, is deleted now.
+- **Merge 4, `stash-crate-consolidation-review`, landed (#370):** no code is
+  taken, because #213 squash-merged its four commits on 2026-08-07 (all
+  nine files byte-identical).
+- **The rest, checked 2026-12-15** (plan §1): they hold work `main` never
+  had, from 0 of 52 changed files (Lucide M2) to 37 of 73 (guided
   workflow).
 - **Merge 3, `authoring-c-editor` with `authoring-b-gallery`, landed
   (#369):** both tags are in `main`'s history, and no code was taken.
@@ -388,7 +395,8 @@ commit as the audit table.
     confirmed). The app has no audio anywhere.
 20. **Plans are not pruned.**
     - The November review counted 60 plan files, and some marked implemented were never
-      deleted: private-tool-depot, recorder-stop-save and coach-seam-s3b.
+      deleted: private-tool-depot and recorder-stop-save. (coach-seam-s3b
+      was deleted with retired merge 5.)
     - `plans/product-vision.md` has awaited the operator since 2026-07-30.
 21. **Recent chats sits below the chat rail's fold** at 1440×900 and at
     1024×768 (the `chat-rail-at-size` experiment, 2026-12-14). Both arms fail
@@ -466,8 +474,8 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   4 (`stash-crate-consolidation-review`) is in its gate; merge 5 is
-   `coach-seam-s3b-foundry`.
+   5 (`coach-seam-s3b-foundry`) is in its gate; merge 6 is
+   `estate-fjall-moka`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.

@@ -8,7 +8,7 @@
 //! Foundry builds pack cells with purge/remake; the Profile card reads
 //! the registry. Seeds come from packs (`[teaching] seed_control`) — the
 //! hardcoded seed table died in S3b.
-//! Plan for the Foundry: `coach-seam-s3b-foundry-v0.md`.
+//! Plan for the Foundry (landed by #321, deleted after): <https://github.com/EonsofStupid/devpulselabs/blob/b44b7f5e/docs/plans/coach-seam-s3b-foundry-v0.md>.
 
 #![forbid(unsafe_code)]
 

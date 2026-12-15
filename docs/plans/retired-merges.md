@@ -10,10 +10,13 @@ this plan records how each merge is resolved.
 - Merge 3 (`authoring-c-editor`, holding `authoring-b-gallery`) landed in
   #369. It takes no code, by the operator's ruling (R131): #136 replaced that
   design, and #141 salvaged the overlay editor.
-- Merge 4 (`stash-crate-consolidation-review`) is on branch
-  `merge/stash-crate-consolidation`. It takes no code: #213 squash-merged
-  its four commits on 2026-08-07 (all nine files byte-identical), and the
-  stash's one untracked plan is on `main`, newer.
+- Merge 4 (`stash-crate-consolidation-review`) landed in #370. It takes no
+  code: #213 squash-merged its four commits on 2026-08-07 (all nine files
+  byte-identical), and the stash's one untracked plan is on `main`, newer.
+- Merge 5 (`coach-seam-s3b-foundry`) is on branch `merge/coach-s3b-foundry`.
+  It takes no code: #321 landed the Foundry as `dpl-coach-pack::foundry` on
+  2026-11-11 (checked file by file). Its pass plan, landed but never
+  deleted, goes with it.
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -68,7 +71,7 @@ The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
 | 2 | `coach-teacher-dev-t0` | runtime-event vocabulary on the seam ledger | 1: `docs/research/coach/README.md` |
 | 3 | `authoring-c-editor` (contains `authoring-b-gallery`) | the four-bucket gallery, comp filmstrip, overlay editor | 2: `workbench/src/author.rs`, `docs/STATE.md` |
 | 4 | `stash-crate-consolidation-review` | a saved stash on four `feat/codex-host-wiring` commits: the host drives the seam, say when a provider becomes talkable, the live-UI witness. **All already on `main` via #213** (found 2026-12-15). | 3, all history: A1 moved the crate, one truth deleted the docs |
-| 5 | `coach-seam-s3b-foundry` | Foundry v0, the staged pack builder, the first clickable demo | 4: coach `Cargo.toml`, `lib.rs`, architecture, its plan |
+| 5 | `coach-seam-s3b-foundry` | Foundry v0, the staged pack builder, the first clickable demo. **Already on `main` via #321** (found 2026-12-15), as `dpl-coach-pack::foundry`. | 4: coach `Cargo.toml`, `lib.rs`, architecture, its plan |
 | 6 | `estate-fjall-moka` | per-project persistence (Fjall) and cache (Moka) | 4: `Cargo.toml`, `Cargo.lock`, `estate/src/lib.rs`, its design doc |
 | 7 | `old-clone-uncommitted` (contains `wip-c1-paused-final`, `wip-c1-paused`) | the old clone's uncommitted files; C0 close-out; paused C1 | 9, all docs `main` deleted or rewrote |
 | 8 | `guided-workflow-snapshot` | GF0, GF1a, GF1b (R300: "Fold it all in") | 18 |

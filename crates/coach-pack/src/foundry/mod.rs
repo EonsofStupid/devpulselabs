@@ -25,7 +25,7 @@
 //!   iteration loop the operator asked for.
 //!
 //! Module of `dpl-coach-pack`. Egui-free. Consumed by `dpl-hub-coach`; never a dep of `app` directly.
-//! Plan: `docs/plans/coach-seam-s3b-foundry-v0.md`.
+//! Plan (landed by #321, deleted after): <https://github.com/EonsofStupid/devpulselabs/blob/b44b7f5e/docs/plans/coach-seam-s3b-foundry-v0.md>.
 
 pub mod artifacts;
 pub mod job;
