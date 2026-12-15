@@ -82,8 +82,10 @@ this plan records how each merge is resolved.
   14 (§3).
 - Merge 12 (PR #209) landed in #380: a record merge, plus the names that
   called a theme a "look" (§4c).
-- Merge 13 (`stale-chat-draft`) is on branch `merge/stale-chat-draft`: a
-  record merge; #332 reconciled it file by file.
+- Merge 13 (`stale-chat-draft`) landed in #381: a record merge; #332
+  reconciled it file by file.
+- Merge 14 (`old-clone-main`) is on branch `merge/old-clone-main`: a record
+  merge; A1 and A1b superseded it.
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -147,7 +149,7 @@ The tags overlap, so 16 tags are 13 merges; PR #209 is the twelfth.
 | 11 | `codex-subprocess-lifecycle` | a process supervisor its own commit calls a placebo that fails the gate (parked by the operator 2026-10-10) | 4 |
 | 12 | PR #209 (`refs/pull/209/head`) | theme vocabulary, N1 `FramePatch`, the C1 providers carousel. **Recorded** (2026-12-15; §4c). | 39 |
 | 13 | `stale-chat-draft` (`2a7d0a5c`, 2026-11-22) | the stale checkout's chat draft, preserved before reconciliation. **Accounted for:** #332 reconciled it file by file (`main-reconciliation.md`, "Draft disposition"); recorded by merge 13. | 33 files |
-| 14 | `old-clone-main` (`cf21602f`, 2026-12-01) | the old clone's first `.ai/` attempt (`.claude` and `.cursor` moved under `.ai`, an ops ledger committed). **Superseded** by A1 and A1b (#367). One line it added to `CLAUDE.md` holds the operator's words; its card is owed. | 35 files |
+| 14 | `old-clone-main` (`cf21602f`, 2026-12-01) | the old clone's first `.ai/` attempt (`.claude` and `.cursor` moved under `.ai`, an ops ledger committed). **Superseded** by A1 and A1b (#367); recorded by merge 14. One line it added to `CLAUDE.md` holds the operator's words; its card is owed. | 35 files |
 
 ## 4. How each merge is done
 
