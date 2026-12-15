@@ -1,0 +1,93 @@
+# Merge every retired branch onto `main`, one PR each, on green
+
+**R300** and its ruling (port each, one PR each), restated by the operator
+on 2026-12-14 as merging each one on green. **Status:** executing. The
+operator's instruction is the approval;
+this plan records how each merge is resolved. Merge 1 (`rail-at-size`) is on
+branch `merge/rail-at-size`.
+
+## 1. Context
+
+Fourteen `retired/*` tags hold work that never reached `main`. Twelve exist
+only on this disk. Nothing was ported after R300 except what C2a and C2b
+rebuilt from `providers-carousel`. Measured 2026-12-14 against
+`origin/main` `883015c5` with `git merge-tree` (no branch touched): every tag
+conflicts.
+
+## 2. Goal and non-goals
+
+**Goal:** every tag's work is on `main`, each through its own PR, merged once
+the local `cargo green` and all three hosted lanes pass.
+
+**Non-goals:**
+- resurrecting a doc `main` deleted under one truth (2026-10-12);
+- resurrecting a crate `main` replaced (`crates/ai-core` → `dpl-ai-core`);
+- merging what an operator ruling rejected (`crates/seat` is written against
+  Shippin: external-reach row 2). Its logic is carried; the crate is not.
+
+## 3. Ground truth: the merge units
+
+The tags overlap, so 14 tags are 11 merges.
+
+| # | Unit (tags) | Holds | Conflicts with `main` |
+|---|---|---|---|
+| 1 | `rail-at-size` | the first A/B experiment (rail at a small window); pilot honours a project's artifact root | 1: `.eguipilotai.toml` |
+| 2 | `coach-teacher-dev-t0` | runtime-event vocabulary on the seam ledger | 1: `docs/research/coach/README.md` |
+| 3 | `authoring-c-editor` (contains `authoring-b-gallery`) | the four-bucket gallery, comp filmstrip, overlay editor | 2: `workbench/src/author.rs`, `docs/STATE.md` |
+| 4 | `stash-crate-consolidation-review` | "say when a provider becomes talkable"; Codex live-UI witness | 3: `app/src/chat.rs`, codex `runtime.rs` (moved by A1), one scenario |
+| 5 | `coach-seam-s3b-foundry` | Foundry v0, the staged pack builder, the first clickable demo | 4: coach `Cargo.toml`, `lib.rs`, architecture, its plan |
+| 6 | `estate-fjall-moka` | per-project persistence (Fjall) and cache (Moka) | 4: `Cargo.toml`, `Cargo.lock`, `estate/src/lib.rs`, its design doc |
+| 7 | `old-clone-uncommitted` (contains `wip-c1-paused-final`, `wip-c1-paused`) | the old clone's uncommitted files; C0 close-out; paused C1 | 9, all docs `main` deleted or rewrote |
+| 8 | `guided-workflow-snapshot` | GF0, GF1a, GF1b (R300: "Fold it all in") | 18 |
+| 9 | `lucide-m2-migration` | generated ColdLight slots; the drift ratchet; Lucide icons | 31 |
+| 10 | `providers-carousel` | Codex modes and `model/list`; MCP connectors; brainstorm waves per seat; the cowork plan | 56 |
+| 11 | `codex-subprocess-lifecycle` | a process supervisor its own commit calls a placebo that fails the gate (parked by the operator 2026-10-10) | 4 |
+
+## 4. How each merge is done
+
+1. `cargo xtask baseline start`, then branch `merge/<unit>` from `main`.
+2. `git merge retired/<tag>`, so the tag's own commits are in the branch.
+3. Resolve every conflict by one rule, recorded in the PR body as a table:
+   - **The tag's work wins** unless `main` already carries it (then `main`'s
+     copy stays, and the PR names where).
+   - **A doc `main` deleted** (`docs/STATE.md`, `docs/ops/*`, old plans)
+     stays deleted. An operator quote found in it that `requirements.md`
+     lacks goes to the operator as a requirement card, never written from
+     chat.
+   - **A moved path** (A1 moved `crates/chat/{providers,accounts,profiles,…}`
+     under `crates/ai/*`) takes the tag's change at the new path.
+   - **No shims, aliases or `#[allow]`**; structure law and ceilings hold.
+4. Unit tests for every behaviour the tag adds; a real-exe drill or shot for
+   every UI piece, at real window sizes.
+5. `cargo green` passes here → push → PR → all three hosted lanes pass →
+   `gh pr merge <n> --squash --delete-branch`. The PR body names the tag's
+   SHA.
+6. Read `main`'s run. A red lane is the next work.
+
+Unit 11 cannot go green as written; it lands as a real supervisor (F5,
+R276), so it is last and gets its own plan section when reached.
+
+## 5. Order
+
+Smallest first, so work lands at once: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 →
+10 → 11. One PR open at a time.
+
+## 6. Proof
+
+Per unit: the conflict table, `cargo green`, three hosted lanes, the drill.
+At the end: for every tag, `git merge-tree` shows its work is on `main` or the
+PR that states why a file was not taken.
+
+## 7. Risks
+
+- Old code against a moved `main` (egui 0.36, A1's paths): resolved per file,
+  never by taking a side wholesale.
+- `estate-fjall-moka` adds dependencies: ceilings amended in the same commit
+  as the audit table.
+- The tags stay until the last unit lands; deleting them is the operator's
+  call.
+
+## 8. Evidence
+
+`git merge-tree --write-tree --name-only origin/main retired/<tag>`, run
+2026-12-14 on `883015c5`; conflict counts above.
