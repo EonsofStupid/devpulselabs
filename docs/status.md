@@ -47,7 +47,10 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 5, `coach-seam-s3b-foundry`, on branch `merge/coach-s3b-foundry`:**
+- **Merge 6, `estate-fjall-moka`, on branch `merge/estate-fjall-moka`:** no
+  code is taken. The estate crate landed in July and has grown since, and
+  the workspace has Fjall (newer) and Moka.
+- **Merge 5, `coach-seam-s3b-foundry`, landed (#371):**
   no code is taken, because #321 landed the Foundry inside `dpl-coach-pack`
   on 2026-11-11.
   - Checked file by file: the crate's files differ only by #321's import
@@ -474,8 +477,8 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   5 (`coach-seam-s3b-foundry`) is in its gate; merge 6 is
-   `estate-fjall-moka`.
+   6 (`estate-fjall-moka`) is in its gate; merge 7 is
+   `old-clone-uncommitted`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
