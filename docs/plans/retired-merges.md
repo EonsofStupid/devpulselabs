@@ -132,6 +132,46 @@ The tags overlap, so 14 tags are 11 merges; PR #209 is the twelfth.
 Unit 11 cannot go green as written; it lands as a real supervisor (F5,
 R276), so it is last and gets its own plan section when reached.
 
+### 4b. Merge 10 in four parts (checked 2026-12-15)
+
+`retired/providers-carousel` is 22 commits, and 82 of its 85 files differ
+from `main`. Some pieces are already on `main`:
+- the providers rail, chips and carousel (C2a);
+- the composer's actions and modes (C2b, `crates/chat/core/src/composer.rs`);
+- the server-request handling;
+- the A1 boundary, instead of the tag's `crates/ai-core` and its K1-K3
+  refactor.
+
+`crates/seat` is rejected (external-reach row 2; written against Shippin).
+
+Four pieces never reached `main`. Each is ported as its own PR, citing the
+tag's commits; the tag's history is recorded last, so git's proof is honest:
+- **10a, Codex models and modes** (`78a67a7c`, `4fbbdc99`, `e48ce8e5`, about
+  650 lines):
+  - `model/list` is claimed and read into each model's capabilities;
+  - the composer's modes ride the send as `Prompt` fields, and only the
+    fields the model advertises go on the wire.
+
+  On `main`, modes stop at the composer and `Prompt` carries only text.
+- **10b, MCP connectors** (`735a9fc4`, about 1,270 lines): each server's
+  status, its startup state and reason, and OAuth completion, mapped both
+  ways and shown in chat.
+- **10c, Brainstorm** (`1831ea90`, `37ad9611`, `30f5924c`, `c0e9e8a`,
+  `9333916`, about 1,200 lines):
+  - waves per seat, every seat asked, and a seat that goes quiet let go;
+  - one line parser for every seat, a board session of its own, and whose
+    idea it was;
+  - `schemas/brainstorm.v1.schema.json`.
+
+  It is built on `main`'s rooms and participants (`crates/chat/core/src/
+  rooms.rs`), not the rejected `seat` crate.
+- **10d, the record merge:** the tag's history with `main`'s tree, and its
+  docs:
+  - `chat-as-coworkspace.md` stays as owed work; its quotes go to R321;
+  - `chat-surface-map.md`, `coldlight-naming-and-the-pattern-library.md`,
+    `providers-carousel-and-the-matrix.md`, `kernel-boundary.md` and
+    `crate-consolidation.md` are each checked against `main`.
+
 ## 5. Order
 
 Smallest first, so work lands at once: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 →
