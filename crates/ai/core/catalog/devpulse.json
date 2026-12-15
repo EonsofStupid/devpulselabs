@@ -22,7 +22,7 @@
       "capabilities": [
         "read-sessions", "page-history", "start-session", "resume-session", "fork-session",
         "stream-turns", "interrupt-turn", "steer-turn", "approvals", "tools", "diffs", "plans",
-        "attachments", "images", "video", "models", "modes", "rate-limits",
+        "attachments", "images", "video", "models", "modes", "rate-limits", "connectors",
         "subscription-auth", "device-code-auth", "headless"
       ],
       "delivery_slice": "CH4",

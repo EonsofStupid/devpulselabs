@@ -16,7 +16,8 @@
 //! ## Two groups, one list
 //!
 //! - **Menu** — the `+` popup: things the operator brings or opens (attach,
-//!   image/video, a component, voice). Each happens once.
+//!   image/video, a component, voice, the AI's connectors). Each happens
+//!   once.
 //! - **Mode** — chips on the composer: how the NEXT turn should run
 //!   (thinking, plan first, web search, brainstorm). Each stays on until it
 //!   is turned off, and rides the send.
@@ -29,6 +30,7 @@
 //! it answers what somebody typed, never a wire format we control.
 
 use dpl_ai_core::capability::Capability;
+use dpl_ai_core::connector::{usable_tool_marked, McpServer};
 use std::collections::BTreeSet;
 
 /// Where an entry is painted.
@@ -59,6 +61,10 @@ pub enum Gate {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Availability {
     Offered,
+    /// The AI does not advertise it, but one of its usable connectors
+    /// brings a tool that does it. Offered: the AI chooses, per turn,
+    /// whether to use the tool, and the operator is told exactly that.
+    ThroughConnector,
     /// The AI did not advertise what the entry needs.
     NotAdvertised,
     /// The entry is not built yet; the reason is plain words.
@@ -80,26 +86,53 @@ pub struct ComposerEntry {
     pub gate: Gate,
     /// Every other name this entry answers to, stored lowercase.
     pub aliases: &'static [&'static str],
+    /// Tool-name markers. A USABLE connector bringing a tool whose name
+    /// carries one makes this mode AVAILABLE: the agent may use it, though no
+    /// field compels it on a turn. Data, so a new tool-backed mode is one
+    /// field (retired merge 10b).
+    pub tools: &'static [&'static str],
 }
 
 impl ComposerEntry {
-    /// Can this entry be used with an AI that advertises `advertised`?
-    pub fn availability(&self, advertised: &[Capability]) -> Availability {
+    /// Whether a usable connector makes this mode available: some server
+    /// that is signed in and running brings a tool carrying one of this
+    /// entry's markers. Available is not carried; the agent chooses.
+    pub fn available_through(&self, servers: &[McpServer]) -> bool {
+        !self.tools.is_empty() && usable_tool_marked(servers, self.tools)
+    }
+
+    /// Can this entry be used with an AI that advertises `advertised` and
+    /// reported the connectors `servers`?
+    pub fn availability(&self, advertised: &[Capability], servers: &[McpServer]) -> Availability {
         match self.gate {
             Gate::Ours => Availability::Offered,
             Gate::AnyOf(needs) if needs.iter().any(|need| advertised.contains(need)) => {
                 Availability::Offered
             }
+            Gate::AnyOf(_) if self.available_through(servers) => Availability::ThroughConnector,
             Gate::AnyOf(_) => Availability::NotAdvertised,
             Gate::Unbuilt(reason) => Availability::Unbuilt(reason),
         }
     }
 
+    /// Offered outright or through a connector.
+    pub fn is_offered(&self, advertised: &[Capability], servers: &[McpServer]) -> bool {
+        matches!(
+            self.availability(advertised, servers),
+            Availability::Offered | Availability::ThroughConnector
+        )
+    }
+
     /// Why this entry is disabled, in plain words naming the AI — `None`
     /// when it is offered. `ai` is `None` when no AI is chosen yet.
-    pub fn withheld_reason(&self, ai: Option<&str>, advertised: &[Capability]) -> Option<String> {
-        match self.availability(advertised) {
-            Availability::Offered => None,
+    pub fn withheld_reason(
+        &self,
+        ai: Option<&str>,
+        advertised: &[Capability],
+        servers: &[McpServer],
+    ) -> Option<String> {
+        match self.availability(advertised, servers) {
+            Availability::Offered | Availability::ThroughConnector => None,
             Availability::Unbuilt(reason) => Some(reason.to_owned()),
             Availability::NotAdvertised => Some(match ai {
                 Some(ai) => format!("{ai} doesn't offer {} yet.", self.label),
@@ -128,6 +161,7 @@ pub const COMPOSER: &[ComposerEntry] = &[
             "upload",
             "files",
         ],
+        tools: &[],
     },
     ComposerEntry {
         slug: "media",
@@ -143,6 +177,7 @@ pub const COMPOSER: &[ComposerEntry] = &[
             "image",
             "video",
         ],
+        tools: &[],
     },
     ComposerEntry {
         slug: "component",
@@ -153,6 +188,7 @@ pub const COMPOSER: &[ComposerEntry] = &[
         // Ours: the board is DevPULSE's, no AI can withhold it.
         gate: Gate::Ours,
         aliases: &["board", "brainstorm board", "interaction component"],
+        tools: &[],
     },
     ComposerEntry {
         slug: "voice",
@@ -162,6 +198,24 @@ pub const COMPOSER: &[ComposerEntry] = &[
         group: ComposerGroup::Menu,
         gate: Gate::Unbuilt("Talking to Chat is not ready yet — type for now."),
         aliases: &["dictate", "speak", "microphone"],
+        tools: &[],
+    },
+    ComposerEntry {
+        slug: "connectors",
+        label: "Connectors",
+        tip: "See which services this AI can reach, and sign one in.",
+        icon: "connectors",
+        group: ComposerGroup::Menu,
+        gate: Gate::AnyOf(&[Capability::Connectors]),
+        aliases: &[
+            "add connectors",
+            "connect apps",
+            "apps",
+            "plugins",
+            "mcp",
+            "mcp servers",
+        ],
+        tools: &[],
     },
     // ── the modes ────────────────────────────────────────────────────────
     ComposerEntry {
@@ -177,6 +231,7 @@ pub const COMPOSER: &[ComposerEntry] = &[
             "extended-thinking",
             "reasoning",
         ],
+        tools: &[],
     },
     ComposerEntry {
         slug: "plan",
@@ -186,6 +241,7 @@ pub const COMPOSER: &[ComposerEntry] = &[
         group: ComposerGroup::Mode,
         gate: Gate::AnyOf(&[Capability::Plans]),
         aliases: &["plan mode", "planning"],
+        tools: &[],
     },
     ComposerEntry {
         slug: "web-search",
@@ -195,6 +251,8 @@ pub const COMPOSER: &[ComposerEntry] = &[
         group: ComposerGroup::Mode,
         gate: Gate::AnyOf(&[Capability::Tools]),
         aliases: &["search the web", "search", "browse"],
+        // Narrow on purpose: a file or issue search is not a web search.
+        tools: &["web_search", "search_web", "search_the_web"],
     },
     ComposerEntry {
         slug: "brainstorm",
@@ -205,6 +263,7 @@ pub const COMPOSER: &[ComposerEntry] = &[
         // Ours: asking for ideas needs nothing an AI could withhold.
         gate: Gate::Ours,
         aliases: &["brainstorming", "ideas", "group discussion"],
+        tools: &[],
     },
 ];
 
@@ -297,16 +356,21 @@ impl ComposerModes {
         self.active.is_empty()
     }
 
-    /// Drop every mode the AI does not advertise, and say which went.
+    /// Drop every mode the AI neither advertises nor reaches through a
+    /// usable connector, and say which went.
     ///
     /// Switching to an AI without web search must not leave "Web search"
     /// lit — the operator would believe the turn searched when it could not.
     /// A mode that cannot be honoured is removed and NAMED, never kept.
-    pub fn retain_offered(&mut self, advertised: &[Capability]) -> Vec<&'static ComposerEntry> {
+    pub fn retain_offered(
+        &mut self,
+        advertised: &[Capability],
+        servers: &[McpServer],
+    ) -> Vec<&'static ComposerEntry> {
         let dropped: Vec<_> = self
             .active()
             .into_iter()
-            .filter(|entry| entry.availability(advertised) != Availability::Offered)
+            .filter(|entry| !entry.is_offered(advertised, servers))
             .collect();
         for entry in &dropped {
             self.active.remove(entry.slug);
@@ -314,16 +378,71 @@ impl ComposerModes {
         dropped
     }
 
-    /// The standing modes split by what one AI's wire carries: `(carried,
-    /// refused)`, both in census order. A refused mode is NAMED back to the
-    /// operator, never sent doing nothing (retired merge 10a, from `78a67a7c`).
-    pub fn split(
-        &self,
-        honoured: &[&str],
-    ) -> (Vec<&'static ComposerEntry>, Vec<&'static ComposerEntry>) {
-        self.active()
-            .into_iter()
-            .partition(|entry| honoured.contains(&entry.slug))
+    /// Where each standing mode gets to with one AI: on its wire
+    /// (`honoured`), within reach of its usable connectors (`servers`), or
+    /// nowhere (retired merges 10a and 10b, from `78a67a7c` and `735a9fc4`).
+    pub fn standing(&self, honoured: &[&str], servers: &[McpServer]) -> ModeStanding {
+        let mut standing = ModeStanding::default();
+        for entry in self.active() {
+            if honoured.contains(&entry.slug) {
+                standing.carried.push(entry);
+            } else if entry.available_through(servers) {
+                standing.available.push(entry);
+            } else {
+                standing.refused.push(entry);
+            }
+        }
+        standing
+    }
+}
+
+/// Where the standing modes got to on one send. Three states, never two:
+/// folding "available" into "carried" would replace the honest refusal with
+/// silence (the operator turns web search on, nothing objects, nothing
+/// searches), and folding it into "refused" would hide a tool that works.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ModeStanding {
+    /// On the wire, in a field the AI's protocol defines.
+    pub carried: Vec<&'static ComposerEntry>,
+    /// Not on the wire, but a usable connector brings a tool that does it.
+    /// Nothing compels the AI to use it on this turn; it chooses.
+    pub available: Vec<&'static ComposerEntry>,
+    /// Neither. Named back to the operator, never sent doing nothing.
+    pub refused: Vec<&'static ComposerEntry>,
+}
+
+impl ModeStanding {
+    /// What the operator reads after the send, or `None` when no mode
+    /// stood. Each standing says what it means, in plain words.
+    pub fn status(&self) -> Option<String> {
+        if self.carried.is_empty() && self.available.is_empty() && self.refused.is_empty() {
+            return None;
+        }
+        let names = |entries: &[&ComposerEntry]| {
+            entries
+                .iter()
+                .map(|entry| entry.label)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let mut said = vec![if self.carried.is_empty() {
+            "Sent.".to_owned()
+        } else {
+            format!("Sent with {}.", names(&self.carried))
+        }];
+        if !self.available.is_empty() {
+            said.push(format!(
+                "{} — this AI can do that with one of its connectors, and decides whether to.",
+                names(&self.available)
+            ));
+        }
+        if !self.refused.is_empty() {
+            said.push(format!(
+                "{} — this AI doesn't take that, so it got your message without it.",
+                names(&self.refused)
+            ));
+        }
+        Some(said.join(" "))
     }
 }
 
@@ -331,24 +450,115 @@ impl ComposerModes {
 mod tests {
     use super::*;
 
+    /// Web search is available when a signed-in, running connector brings a
+    /// search tool, and never through a server that cannot serve; a mode with
+    /// no markers is never made available by a connector (retired merge 10b).
     #[test]
-    fn standing_modes_split_into_carried_and_refused_by_name() {
+    fn a_usable_search_connector_makes_web_search_available() {
+        use dpl_ai_core::connector::{McpAuth, McpConnection};
+        let web = resolve("web-search").expect("in the census");
+        let thinking = resolve("thinking").expect("in the census");
+        let brave = McpServer {
+            name: "brave".into(),
+            auth: McpAuth::OAuth,
+            tools: vec!["brave_web_search".into()],
+            ..McpServer::default()
+        };
+        assert!(web.available_through(std::slice::from_ref(&brave)));
+        assert!(!thinking.available_through(std::slice::from_ref(&brave)));
+        let mut down = brave.clone();
+        down.connection = McpConnection::Failed;
+        assert!(!web.available_through(&[down]));
+        let mut signed_out = brave;
+        signed_out.auth = McpAuth::NotLoggedIn;
+        assert!(!web.available_through(&[signed_out]));
+    }
+
+    #[test]
+    fn the_connectors_entry_is_offered_only_to_an_ai_that_reports_connectors() {
+        let connectors = resolve("connectors").expect("in the census");
+        assert_eq!(connectors.group, ComposerGroup::Menu);
+        assert_eq!(
+            connectors.availability(&[Capability::Connectors], &[]),
+            Availability::Offered
+        );
+        assert_ne!(
+            connectors.availability(&[Capability::Tools], &[]),
+            Availability::Offered,
+            "tool use alone is not connectors"
+        );
+    }
+
+    #[test]
+    fn standing_modes_are_carried_available_or_refused_by_name() {
+        use dpl_ai_core::connector::McpAuth;
         let mut modes = ComposerModes::default();
         modes.toggle("web-search").expect("a mode");
         modes.toggle("thinking").expect("a mode");
-        let (carried, refused) = modes.split(&["thinking"]);
+        modes.toggle("plan").expect("a mode");
+        let slugs = |entries: &[&ComposerEntry]| entries.iter().map(|e| e.slug).collect::<Vec<_>>();
+
+        let wire_only = modes.standing(&["thinking"], &[]);
+        assert_eq!(slugs(&wire_only.carried), ["thinking"]);
+        assert!(wire_only.available.is_empty());
+        assert_eq!(slugs(&wire_only.refused), ["plan", "web-search"]);
+
+        let brave = McpServer {
+            name: "brave".into(),
+            auth: McpAuth::OAuth,
+            tools: vec!["brave_web_search".into()],
+            ..McpServer::default()
+        };
+        let with_search = modes.standing(&["thinking"], std::slice::from_ref(&brave));
+        assert_eq!(slugs(&with_search.carried), ["thinking"]);
         assert_eq!(
-            carried.iter().map(|e| e.slug).collect::<Vec<_>>(),
-            ["thinking"]
+            slugs(&with_search.available),
+            ["web-search"],
+            "available, never carried"
+        );
+        assert_eq!(slugs(&with_search.refused), ["plan"]);
+        assert_eq!(
+            with_search.status().as_deref(),
+            Some(
+                "Sent with Thinking. Web search — this AI can do that with one of its \
+                 connectors, and decides whether to. Plan first — this AI doesn't take \
+                 that, so it got your message without it."
+            )
+        );
+
+        let nothing = modes.standing(&[], &[]);
+        assert!(nothing.carried.is_empty() && nothing.refused.len() == 3);
+        assert!(nothing.status().is_some_and(|s| s.starts_with("Sent. ")));
+        assert_eq!(ComposerModes::default().standing(&[], &[]).status(), None);
+    }
+
+    #[test]
+    fn a_connector_keeps_a_mode_offered_that_the_ai_does_not_advertise() {
+        use dpl_ai_core::connector::McpAuth;
+        let web = resolve("web-search").expect("in the census");
+        let brave = McpServer {
+            name: "brave".into(),
+            auth: McpAuth::BearerToken,
+            tools: vec!["web_search".into()],
+            ..McpServer::default()
+        };
+        assert_eq!(
+            web.availability(&[], std::slice::from_ref(&brave)),
+            Availability::ThroughConnector
         );
         assert_eq!(
-            refused.iter().map(|e| e.slug).collect::<Vec<_>>(),
-            ["web-search"]
+            web.withheld_reason(Some("Codex"), &[], std::slice::from_ref(&brave)),
+            None
         );
-        let (none, all) = modes.split(&[]);
-        assert!(
-            none.is_empty() && all.len() == 2,
-            "nothing verified, nothing carried"
+        let mut modes = ComposerModes::default();
+        modes.toggle("web-search").expect("a mode");
+        assert!(modes
+            .retain_offered(&[], std::slice::from_ref(&brave))
+            .is_empty());
+        assert_eq!(
+            modes.retain_offered(&[], &[]).len(),
+            1,
+            "no connector, no mode"
         );
     }
 
@@ -401,11 +611,14 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_is_attach_media_component_voice_in_that_order() {
+    fn the_menu_is_attach_media_component_voice_connectors_in_that_order() {
         let menu: Vec<_> = in_group(ComposerGroup::Menu)
             .map(|entry| entry.slug)
             .collect();
-        assert_eq!(menu, ["attach", "media", "component", "voice"]);
+        assert_eq!(
+            menu,
+            ["attach", "media", "component", "voice", "connectors"]
+        );
         let modes: Vec<_> = in_group(ComposerGroup::Mode)
             .map(|entry| entry.slug)
             .collect();
@@ -420,32 +633,36 @@ mod tests {
     #[test]
     fn availability_follows_what_the_ai_advertises() {
         let thinking = resolve("thinking").expect("thinking");
-        assert_eq!(thinking.availability(&[]), Availability::NotAdvertised);
+        assert_eq!(thinking.availability(&[], &[]), Availability::NotAdvertised);
         assert_eq!(
-            thinking.availability(&[Capability::Modes]),
+            thinking.availability(&[Capability::Modes], &[]),
             Availability::Offered
         );
         // Any ONE of the listed capabilities is enough.
         let media = resolve("media").expect("media");
         assert_eq!(
-            media.availability(&[Capability::Video]),
+            media.availability(&[Capability::Video], &[]),
             Availability::Offered
         );
         assert_eq!(
-            media.availability(&[Capability::Images]),
+            media.availability(&[Capability::Images], &[]),
             Availability::Offered
         );
         assert_eq!(
-            media.availability(&[Capability::Tools]),
+            media.availability(&[Capability::Tools], &[]),
             Availability::NotAdvertised
         );
         // Ours is offered against an AI that advertises nothing.
         assert_eq!(
-            resolve("brainstorm").expect("brainstorm").availability(&[]),
+            resolve("brainstorm")
+                .expect("brainstorm")
+                .availability(&[], &[]),
             Availability::Offered
         );
         assert_eq!(
-            resolve("component").expect("component").availability(&[]),
+            resolve("component")
+                .expect("component")
+                .availability(&[], &[]),
             Availability::Offered
         );
         // Unbuilt is never offered, whatever the AI advertises.
@@ -459,7 +676,7 @@ mod tests {
             .copied()
             .collect();
         assert!(matches!(
-            resolve("voice").expect("voice").availability(&every),
+            resolve("voice").expect("voice").availability(&every, &[]),
             Availability::Unbuilt(_)
         ));
     }
@@ -472,7 +689,7 @@ mod tests {
         let codex_like = [Capability::Tools, Capability::Plans, Capability::Images];
         let offered = |advertised: &[Capability]| -> Vec<&str> {
             in_group(ComposerGroup::Mode)
-                .filter(|entry| entry.availability(advertised) == Availability::Offered)
+                .filter(|entry| entry.availability(advertised, &[]) == Availability::Offered)
                 .map(|entry| entry.slug)
                 .collect()
         };
@@ -489,20 +706,20 @@ mod tests {
     fn a_withheld_entry_names_the_ai_and_the_mode() {
         let thinking = resolve("thinking").expect("thinking");
         assert_eq!(
-            thinking.withheld_reason(Some("Codex"), &[]).as_deref(),
+            thinking.withheld_reason(Some("Codex"), &[], &[]).as_deref(),
             Some("Codex doesn't offer Thinking yet.")
         );
         assert_eq!(
-            thinking.withheld_reason(None, &[]).as_deref(),
+            thinking.withheld_reason(None, &[], &[]).as_deref(),
             Some("Choose an AI to use Thinking.")
         );
         assert_eq!(
-            thinking.withheld_reason(Some("Codex"), &[Capability::Modes]),
+            thinking.withheld_reason(Some("Codex"), &[Capability::Modes], &[]),
             None
         );
         assert!(resolve("voice")
             .expect("voice")
-            .withheld_reason(Some("Codex"), &[])
+            .withheld_reason(Some("Codex"), &[], &[])
             .is_some_and(|reason| reason.contains("not ready")));
     }
 
@@ -537,17 +754,17 @@ mod tests {
         modes.toggle("thinking").expect("a mode");
         modes.toggle("brainstorm").expect("a mode");
 
-        let kept = modes.retain_offered(&[Capability::Tools, Capability::Modes]);
+        let kept = modes.retain_offered(&[Capability::Tools, Capability::Modes], &[]);
         assert!(kept.is_empty(), "all three are honourable here");
 
-        let dropped = modes.retain_offered(&[Capability::Modes]);
+        let dropped = modes.retain_offered(&[Capability::Modes], &[]);
         assert_eq!(dropped.len(), 1);
         assert_eq!(dropped[0].slug, "web-search");
         assert!(!modes.is_active("web-search"));
         assert!(modes.is_active("thinking"));
 
         // Ours survives an AI that advertises nothing.
-        let dropped = modes.retain_offered(&[]);
+        let dropped = modes.retain_offered(&[], &[]);
         assert_eq!(dropped.len(), 1);
         assert_eq!(modes.slugs(), ["brainstorm"]);
     }

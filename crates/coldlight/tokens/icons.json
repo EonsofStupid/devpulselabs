@@ -416,6 +416,12 @@
       "blurb": "bring a file into the message"
     },
     {
+      "id": "connectors",
+      "lucide": "plug",
+      "label": "Connectors",
+      "blurb": "the services an AI can reach, and their sign-in"
+    },
+    {
       "id": "component",
       "lucide": "component",
       "label": "Component",

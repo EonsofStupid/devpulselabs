@@ -45,6 +45,10 @@ pub struct RuntimeCapabilities {
     /// The runtime honours [`RuntimeCommand::SetPermissionMode`]. A runtime
     /// that does not is never sent one, so no setting is silently ignored.
     pub permission_modes: bool,
+    /// The runtime answers the connector commands
+    /// ([`RuntimeCommand::ListMcpServers`], [`RuntimeCommand::McpSignIn`],
+    /// [`RuntimeCommand::ReloadMcpServers`]). Earns `Capability::Connectors`.
+    pub connectors: bool,
 }
 
 /// One session as the PROVIDER describes it.
@@ -179,6 +183,19 @@ pub enum RuntimeCommand {
     /// Ask what each model accepts. Until this answers, an adapter carries no
     /// mode it has not verified (retired merge 10a, `model/list`).
     ListModels,
+    /// Ask which MCP servers the provider holds, one page at a time. A page
+    /// with a cursor continues the list it came from.
+    ListMcpServers {
+        cursor: Option<String>,
+    },
+    /// Begin signing one server in. The answer is a link for the operator to
+    /// open; completion arrives later as [`RuntimeEvent::McpSignInFinished`].
+    McpSignIn {
+        name: String,
+    },
+    /// Re-read the connector configuration from disk. The next list shows
+    /// what changed.
+    ReloadMcpServers,
     Cancel {
         provider_session_id: String,
     },
@@ -235,6 +252,47 @@ pub enum RuntimeEvent {
     /// (`model/list`). The default model decides what a mode may carry.
     ModelsListed {
         models: Vec<ModelCapabilities>,
+    },
+    /// The provider would not read its model catalogue. Every mode stays
+    /// unverified, and so refused; the provider itself is fine, so this is
+    /// never a [`RuntimeEvent::Failure`].
+    ModelsRefused {
+        reason: String,
+    },
+    /// One page of the provider's MCP servers. `replace` starts the list over
+    /// (a first page); otherwise the page continues it. Not session-scoped: a
+    /// connector belongs to the provider, not to one thread.
+    McpServersListed {
+        servers: Vec<crate::connector::McpServer>,
+        next_cursor: Option<String>,
+        replace: bool,
+    },
+    /// One server's connection changed, unprompted: a server can die after
+    /// the list was taken.
+    McpServerConnection {
+        name: String,
+        connection: crate::connector::McpConnection,
+        failure: Option<String>,
+    },
+    /// Where to send the operator to sign `name` in. Held for them to open,
+    /// never launched.
+    McpSignInUrl {
+        name: String,
+        url: String,
+    },
+    /// A sign-in finished, for good or ill, including one the provider
+    /// would not start.
+    McpSignInFinished {
+        name: String,
+        success: bool,
+        error: Option<String>,
+    },
+    /// A connector list or re-read the provider refused. The connectors stay
+    /// as last known; the provider itself is fine, so this is never a
+    /// [`RuntimeEvent::Failure`] (which would end the provider's session
+    /// listing and mark it failed).
+    McpListFailed {
+        reason: String,
     },
     /// The account the provider's own CLI is signed in with, as the CLI
     /// reports it. `None` means signed out: nothing can be sent until the

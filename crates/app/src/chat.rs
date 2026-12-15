@@ -1,3 +1,4 @@
+mod connectors;
 mod native;
 pub(super) mod project;
 mod stores;
@@ -99,6 +100,9 @@ pub enum ChatProofMode {
     MoreAis,
     /// The More AIs tab at the 720x560 minimum.
     MoreAisCompact,
+    /// The connectors panel over Codex, with authored servers in every
+    /// state a live Codex reports (retired merge 10b).
+    Connectors,
 }
 
 #[cfg(feature = "eguipilotai-devtools")]
@@ -134,6 +138,7 @@ impl ChatProofMode {
             "projects-compact" => Some(Self::ProjectsCompact),
             "more-ais" => Some(Self::MoreAis),
             "more-ais-compact" => Some(Self::MoreAisCompact),
+            "connectors" => Some(Self::Connectors),
             _ => None,
         }
     }
@@ -172,6 +177,9 @@ struct Shared {
     /// until it answers, read strictly: no composer mode rides a turn for a
     /// provider that has not said what it accepts (retired merge 10a).
     provider_models: BTreeMap<ProviderId, dpl_ai_core::adapter::ModelCapabilities>,
+    /// Each AI's connectors, folded from what it reported (retired merge
+    /// 10b). Absent until an AI that reports them has been asked.
+    provider_mcp: BTreeMap<ProviderId, dpl_ai_core::connector::McpDirectory>,
     /// Keyed by PROVIDER and session, because two providers can mint the same
     /// session string — an unkeyed map would splice two conversations into one
     /// transcript.
@@ -955,6 +963,22 @@ impl ChatWindowCoordinator {
                         )))
                         .expect("the generation overlay is valid");
                 }
+                ChatProofMode::Connectors => {
+                    window
+                        .apply(dpl_chat_window::ChatWindowIntent::SelectProvider(
+                            dpl_ai_codex::PROVIDER,
+                        ))
+                        .expect("the authored Codex provider exists");
+                    window.set_provider_connectors(
+                        dpl_ai_codex::PROVIDER,
+                        connectors::proof_directory(),
+                    );
+                    window
+                        .apply(dpl_chat_window::ChatWindowIntent::SetOverlay(Some(
+                            dpl_chat_window::DomainOverlay::Connectors,
+                        )))
+                        .expect("the connectors overlay is valid");
+                }
                 ChatProofMode::Assist => {
                     // The acknowledgement itself is raised AFTER Shared
                     // exists (the interaction id rides its counter).
@@ -1206,6 +1230,7 @@ impl ChatWindowCoordinator {
             grok_permissions: BTreeMap::new(),
             runtimes: BTreeMap::new(),
             provider_models: BTreeMap::new(),
+            provider_mcp: BTreeMap::new(),
             seam_sessions: BTreeMap::new(),
             seam_turns: BTreeMap::new(),
             seam_permissions: BTreeMap::new(),
@@ -1973,6 +1998,26 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
         HostIntent::RefreshNativeSessions(provider) => {
             native::request_list(&mut lock(shared), provider)
         }
+        HostIntent::ListConnectors(provider) => {
+            connectors::request_list(&mut lock(shared), provider);
+            ctx.request_repaint();
+        }
+        HostIntent::ReloadConnectors(provider) => {
+            connectors::reload(&mut lock(shared), provider);
+            ctx.request_repaint();
+        }
+        HostIntent::SignInConnector { provider, server } => {
+            connectors::sign_in(&mut lock(shared), provider, server);
+            ctx.request_repaint();
+        }
+        HostIntent::OpenConnectorSignIn { provider, url } => {
+            match connectors::sign_in_page(&lock(shared), provider, &url) {
+                Some(page) => ctx.open_url(egui::OpenUrl::new_tab(page)),
+                None => {
+                    tracing::warn!(%provider, "refused a connector sign-in page the AI did not hand over")
+                }
+            }
+        }
         HostIntent::RefreshMachine => {
             let mut state = lock(shared);
             if state.provider_runtime_enabled {
@@ -2064,42 +2109,34 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
             } else {
                 Vec::new()
             };
-            let (carried, refused) = modes.split(&honoured);
+            // Where each standing mode gets to: on the wire, within reach of
+            // a usable connector (the AI decides whether to use it), or
+            // nowhere, named (retired merges 10a and 10b).
+            let standing = modes.standing(&honoured, connectors::servers(&state, provider));
             if provider == dpl_ai_grok::PROVIDER {
                 send_grok_turn(&mut state, session, text);
             } else if state.runtimes.contains_key(&provider) {
-                let slugs = carried.iter().map(|entry| entry.slug.to_owned()).collect();
+                let slugs = standing
+                    .carried
+                    .iter()
+                    .map(|entry| entry.slug.to_owned())
+                    .collect();
                 send_seam_turn(&mut state, provider, session, text, slugs);
             } else {
                 tracing::warn!(%provider, "live turn runtime is not qualified");
                 return;
             }
-            if !modes.is_empty() {
+            if let Some(status) = standing.status() {
+                let slugs = |entries: &[&dpl_chat_core::composer::ComposerEntry]| {
+                    entries.iter().map(|e| e.slug).collect::<Vec<_>>()
+                };
                 tracing::info!(
                     %provider,
-                    carried = ?carried.iter().map(|e| e.slug).collect::<Vec<_>>(),
-                    refused = ?refused.iter().map(|e| e.slug).collect::<Vec<_>>(),
+                    carried = ?slugs(&standing.carried),
+                    available = ?slugs(&standing.available),
+                    refused = ?slugs(&standing.refused),
                     "turn sent with composer modes"
                 );
-                let names = |entries: &[&dpl_chat_core::composer::ComposerEntry]| {
-                    entries
-                        .iter()
-                        .map(|e| e.label)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                };
-                let status = match (carried.is_empty(), refused.is_empty()) {
-                    (false, true) => format!("Sent with {}.", names(&carried)),
-                    (false, false) => format!(
-                        "Sent with {}. {} — this AI doesn't take that, so it got your message without it.",
-                        names(&carried),
-                        names(&refused)
-                    ),
-                    _ => format!(
-                        "Sent. {} — this AI doesn't take that, so it got your message without it.",
-                        names(&refused)
-                    ),
-                };
                 state.window.set_composer_status(status);
             }
             ctx.request_repaint();
@@ -4688,6 +4725,7 @@ fn take_seam_event(state: &mut Shared, provider: ProviderId) -> Option<RuntimeEv
         Err(error) => {
             tracing::warn!(%provider, %error, "provider runtime channel closed");
             native::stopped(state, provider);
+            connectors::stopped(state, provider);
             state.runtimes.remove(&provider);
             None
         }
@@ -4752,6 +4790,11 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
             if provider == dpl_ai_codex::PROVIDER {
                 send_seam_command(state, provider, RuntimeCommand::ListModels);
             }
+            // An AI that reports its connectors is asked at once, so web
+            // search can stand on a search connector from the first turn.
+            if capabilities.connectors {
+                connectors::request_list(state, provider);
+            }
             // A connection must not replace the restored, read-only chat.
             if native_qualified {
                 native::request_list(state, provider);
@@ -4781,7 +4824,28 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
                 "model catalogue read"
             );
             state.provider_models.insert(provider, model.clone());
+            // The composer offers a mode chip only to an AI that earned
+            // Modes, and Codex earns it here: when its model takes a mode
+            // its wire carries.
+            if provider == dpl_ai_codex::PROVIDER
+                && !dpl_ai_codex::runtime::honoured_for(Some(model)).is_empty()
+            {
+                if let Err(error) = state
+                    .window
+                    .qualify_provider_capabilities(provider, [Capability::Modes])
+                {
+                    tracing::warn!(%provider, %error, "mode capability could not be projected");
+                }
+            }
         }
+        RuntimeEvent::ModelsRefused { reason } => {
+            tracing::warn!(%provider, %reason, "model catalogue refused; composer modes stay unverified");
+        }
+        event @ (RuntimeEvent::McpServersListed { .. }
+        | RuntimeEvent::McpServerConnection { .. }
+        | RuntimeEvent::McpSignInUrl { .. }
+        | RuntimeEvent::McpSignInFinished { .. }
+        | RuntimeEvent::McpListFailed { .. }) => connectors::observe(state, provider, event),
         RuntimeEvent::Account(account) => {
             // "Ready" is the ACCOUNT, not the process: a healthy app-server
             // whose CLI is signed out can send nothing.
@@ -4966,6 +5030,7 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
                 .window
                 .chat_creation_failed(provider, "AI connection stopped. Your task is kept.");
             native::stopped(state, provider);
+            connectors::stopped(state, provider);
             state.runtimes.remove(&provider);
         }
     }

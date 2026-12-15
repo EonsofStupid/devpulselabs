@@ -13,6 +13,7 @@ pub mod approval;
 pub mod bots;
 pub mod capability;
 pub mod catalog;
+pub mod connector;
 pub mod event;
 pub mod history;
 pub mod presence;

@@ -49,6 +49,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 mod bots;
+pub mod connectors;
 pub mod new_chat;
 mod projects;
 pub use projects::{
@@ -411,6 +412,9 @@ pub enum DomainOverlay {
     /// The Imagine generation panel (ADR-011): mode toggle, generate
     /// action, and the governed draft strip.
     Generation,
+    /// The chosen AI's connectors: its MCP servers, their sign-in and the
+    /// tools they bring (retired merge 10b).
+    Connectors,
 }
 
 /// What the host has qualified for in-chat generation. Truthful by
@@ -603,6 +607,21 @@ pub enum ChatWindowIntent {
         session: ChatSessionId,
     },
     RefreshNativeSessions(ProviderId),
+    /// Ask an AI which connectors it has.
+    ListConnectors(ProviderId),
+    /// Have an AI re-read its connector settings, then list them again.
+    ReloadConnectors(ProviderId),
+    /// Ask an AI to start signing one of its connectors in.
+    SignInConnector {
+        provider: ProviderId,
+        server: String,
+    },
+    /// The operator pressed Open on a connector's sign-in page. The host
+    /// opens only the page the AI itself handed over.
+    OpenConnectorSignIn {
+        provider: ProviderId,
+        url: String,
+    },
     SendTurn {
         provider: ProviderId,
         session: ChatSessionId,
@@ -832,6 +851,21 @@ pub enum HostIntent {
         session: ChatSessionId,
     },
     RefreshNativeSessions(ProviderId),
+    /// Ask an AI which connectors it has.
+    ListConnectors(ProviderId),
+    /// Have an AI re-read its connector settings, then list them again.
+    ReloadConnectors(ProviderId),
+    /// Ask an AI to start signing one of its connectors in.
+    SignInConnector {
+        provider: ProviderId,
+        server: String,
+    },
+    /// The operator pressed Open on a connector's sign-in page. The host
+    /// opens only the page the AI itself handed over.
+    OpenConnectorSignIn {
+        provider: ProviderId,
+        url: String,
+    },
     SendTurn {
         provider: ProviderId,
         session: ChatSessionId,
@@ -1011,6 +1045,9 @@ pub struct ChatWindow {
     provider_permissions: HashMap<InteractionId, ProviderPermissionBinding>,
     /// Providers offered a permission selector, with their current mode.
     permission_modes: BTreeMap<ProviderId, PermissionMode>,
+    /// Each AI's connectors, as the host folded what it reported
+    /// (retired merge 10b).
+    connectors: BTreeMap<ProviderId, dpl_ai_core::connector::McpDirectory>,
     /// What each AI is trusted with in the active project (AH1b): `None`
     /// means asked and not allowed; a missing key means trust does not
     /// apply to it (no project, or not an AI that works in one).
@@ -1187,6 +1224,7 @@ impl ChatWindow {
             pending_focus_return: None,
             provider_permissions: HashMap::new(),
             permission_modes: BTreeMap::new(),
+            connectors: BTreeMap::new(),
             trust: BTreeMap::new(),
             trust_dialog: None,
             room_library: dpl_chat_core::rooms::Library::builtin(),
@@ -1510,7 +1548,8 @@ impl ChatWindow {
     /// Called whenever the AI behind the composer may have changed.
     fn retain_offered_modes(&mut self) {
         let (_, advertised) = self.advertised();
-        let dropped = self.composer_modes.retain_offered(&advertised);
+        let servers = self.connector_servers().to_vec();
+        let dropped = self.composer_modes.retain_offered(&advertised, &servers);
         if !dropped.is_empty() {
             let names: Vec<_> = dropped.iter().map(|entry| entry.label).collect();
             self.composer_status = Some(format!(
@@ -1687,8 +1726,9 @@ impl ChatWindow {
                 // A mode is the composer's own state: it flips here and the
                 // NEXT send carries it. One the AI cannot honour is refused.
                 let (_, advertised) = self.advertised();
+                let servers = self.connector_servers();
                 let offered = dpl_chat_core::composer::resolve(slug)
-                    .is_some_and(|entry| entry.availability(&advertised) == Availability::Offered);
+                    .is_some_and(|entry| entry.is_offered(&advertised, servers));
                 if offered {
                     if let Err(error) = self.composer_modes.toggle(slug) {
                         self.composer_status = Some(error.to_string());
@@ -1818,6 +1858,18 @@ impl ChatWindow {
             }
             ChatWindowIntent::RefreshNativeSessions(provider) => {
                 Ok(Some(HostIntent::RefreshNativeSessions(provider)))
+            }
+            ChatWindowIntent::ListConnectors(provider) => {
+                Ok(Some(HostIntent::ListConnectors(provider)))
+            }
+            ChatWindowIntent::ReloadConnectors(provider) => {
+                Ok(Some(HostIntent::ReloadConnectors(provider)))
+            }
+            ChatWindowIntent::SignInConnector { provider, server } => {
+                Ok(Some(HostIntent::SignInConnector { provider, server }))
+            }
+            ChatWindowIntent::OpenConnectorSignIn { provider, url } => {
+                Ok(Some(HostIntent::OpenConnectorSignIn { provider, url }))
             }
             ChatWindowIntent::SendTurn {
                 provider,
@@ -1984,6 +2036,7 @@ impl ChatWindow {
             self.provider_catalog_overlay(ui, &mut intents);
             self.provider_configuration_overlay(ui, &mut intents);
             self.generation_overlay(ui, &mut intents);
+            self.connectors_overlay(ui, &mut intents);
             self.compact_picker_overlay(ui, &mut intents);
             self.interaction_overlays(ui, &mut intents);
         }
@@ -4665,6 +4718,7 @@ impl ChatWindow {
                 // The Interaction Library's first connected component: the
                 // brainstorm board (BS1).
                 "component" => intents.push(ChatWindowIntent::StartBrainstorm),
+                "connectors" => self.open_connectors(intents),
                 "attach" => {
                     self.composer_status = Some(
                         "Attaching files isn't connected yet — paste the text into your message for now."
@@ -4694,7 +4748,7 @@ impl ChatWindow {
             "component" if self.domain != ChatDomain::Ai => Some(
                 "Components live in the AI conversation — switch to the General tab.".to_owned(),
             ),
-            _ => entry.withheld_reason(ai, advertised),
+            _ => entry.withheld_reason(ai, advertised, self.connector_servers()),
         }
     }
 
@@ -4810,13 +4864,24 @@ impl ChatWindow {
         advertised: &[Capability],
         intents: &mut Vec<ChatWindowIntent>,
     ) -> Option<egui::Id> {
-        let withheld = entry.withheld_reason(ai, advertised);
+        let servers = self.connector_servers();
+        let withheld = entry.withheld_reason(ai, advertised, servers);
         let enabled = withheld.is_none();
         let on = self.composer_modes.is_active(entry.slug);
+        // Offered through a connector: say so, so the chip never promises
+        // that the turn itself will search.
+        let tip = match entry.availability(advertised, servers) {
+            Availability::ThroughConnector => format!(
+                "{} {} can do this with one of its connectors, and decides whether to.",
+                entry.tip,
+                ai.unwrap_or("This AI")
+            ),
+            _ => entry.tip.to_owned(),
+        };
         let response = chat_chip(ui, Some(entry.icon), entry.label, enabled, on);
         let response = match &withheld {
             Some(reason) => response.on_disabled_hover_text(reason),
-            None => cl::tip(response, entry.tip),
+            None => cl::tip(response, &tip),
         };
         let mut metadata = NodeMetadata::new(
             MODE_ID.child(&PilotKey::new(entry.slug)),
@@ -4825,7 +4890,7 @@ impl ChatWindow {
         );
         metadata.checked = Some(on);
         metadata.value = Some(if on { "on" } else { "off" }.to_owned());
-        metadata.description = Some(withheld.unwrap_or_else(|| entry.tip.to_owned()));
+        metadata.description = Some(withheld.unwrap_or(tip));
         ui.pilot_track(&response, metadata);
         if response.clicked() {
             intents.push(ChatWindowIntent::ToggleMode(entry.slug));
@@ -10924,6 +10989,141 @@ mod tests {
         assert!(window
             .composer_status()
             .is_some_and(|status| status.contains("Web search")));
+    }
+
+    /// An AI that reports connectors, with no Tools: web search can stand
+    /// only on a usable search connector (retired merge 10b).
+    fn connectors_window() -> ChatWindow {
+        const CONNECTOR_CAPABILITIES: &[Capability] = &[
+            Capability::ReadSessions,
+            Capability::StartSession,
+            Capability::StreamTurns,
+            Capability::InterruptTurn,
+            Capability::Approvals,
+            Capability::Connectors,
+        ];
+        let mut first = ProviderRegistration::planned(ProviderManifest {
+            target_capabilities: CONNECTOR_CAPABILITIES,
+            ..MANIFEST
+        });
+        first.activation = ActivationState::Ready;
+        let mut runtime = ChatRuntime::try_from_registrations([first]).expect("runtime");
+        runtime
+            .replace_sessions(
+                PROVIDER,
+                vec![SessionSummary {
+                    id: ChatSessionId(1),
+                    provider_id: PROVIDER,
+                    provider_session_id: None,
+                    title: "Fixture session".into(),
+                    workspace: "DevPULSE".into(),
+                    group: SessionGroup::Active,
+                    state: SessionState::Idle,
+                }],
+            )
+            .expect("sessions");
+        runtime
+            .qualify_capabilities(PROVIDER, CONNECTOR_CAPABILITIES.iter().copied())
+            .expect("capabilities");
+        ChatWindow::new(
+            runtime,
+            ROUTE,
+            &HistoryCatalog::default(),
+            vec![("Library".into(), ROUTE)],
+        )
+    }
+
+    fn directory_of(
+        servers: Vec<dpl_ai_core::connector::McpServer>,
+    ) -> dpl_ai_core::connector::McpDirectory {
+        let mut directory = dpl_ai_core::connector::McpDirectory::default();
+        directory.page(servers, true, false);
+        directory
+    }
+
+    fn search_server(auth: dpl_ai_core::connector::McpAuth) -> dpl_ai_core::connector::McpServer {
+        dpl_ai_core::connector::McpServer {
+            name: "brave".into(),
+            auth,
+            tools: vec!["brave_web_search".into()],
+            ..dpl_ai_core::connector::McpServer::default()
+        }
+    }
+
+    #[test]
+    fn a_search_connector_offers_web_search_and_losing_it_takes_the_mode_away() {
+        use dpl_ai_core::connector::McpAuth;
+        let mut window = connectors_window();
+        window
+            .apply(ChatWindowIntent::ToggleMode("web-search"))
+            .expect("toggle");
+        assert!(
+            !window.composer_modes().is_active("web-search"),
+            "no Tools and no connector: refused"
+        );
+        window.set_provider_connectors(PROVIDER, directory_of(vec![search_server(McpAuth::OAuth)]));
+        window
+            .apply(ChatWindowIntent::ToggleMode("web-search"))
+            .expect("toggle");
+        assert!(window.composer_modes().is_active("web-search"));
+
+        // The connector is signed out now: the mode goes, and says so.
+        window.set_provider_connectors(
+            PROVIDER,
+            directory_of(vec![search_server(McpAuth::NotLoggedIn)]),
+        );
+        assert!(!window.composer_modes().is_active("web-search"));
+        assert!(window
+            .composer_status()
+            .is_some_and(|status| status.contains("Web search")));
+    }
+
+    #[test]
+    fn picking_connectors_opens_the_panel_asks_for_a_list_and_offers_a_sign_in() {
+        use dpl_ai_core::connector::McpAuth;
+        use egui_kittest::kittest::Queryable;
+        let mut harness = Harness::builder()
+            .with_size([1280.0, 800.0])
+            .build_ui_state(
+                |ui, window: &mut ChatWindow| {
+                    let intents = window.ui(ui);
+                    for intent in &intents {
+                        match intent {
+                            ChatWindowIntent::ListConnectors(provider) => {
+                                window.set_composer_status(format!("listing {provider}"));
+                            }
+                            ChatWindowIntent::SignInConnector { server, .. } => {
+                                window.set_composer_status(format!("signing in {server}"));
+                            }
+                            _ => {}
+                        }
+                    }
+                    for intent in intents {
+                        let _ = window.apply(intent);
+                    }
+                },
+                connectors_window(),
+            );
+        harness.run_steps(2);
+        harness.get_by_label("Add to message").click();
+        harness.run_steps(3);
+        harness.get_by_label("Connectors").click();
+        harness.run_steps(3);
+        assert_eq!(
+            harness.state().domain_states.ai.overlay,
+            Some(DomainOverlay::Connectors)
+        );
+        assert_eq!(harness.state().composer_status(), Some("listing fixture"));
+
+        harness.state_mut().set_provider_connectors(
+            PROVIDER,
+            directory_of(vec![search_server(McpAuth::NotLoggedIn)]),
+        );
+        harness.run_steps(3);
+        assert!(harness.query_all_by_label("Needs sign-in").count() >= 1);
+        harness.get_by_label("Sign in").click();
+        harness.run_steps(3);
+        assert_eq!(harness.state().composer_status(), Some("signing in brave"));
     }
 
     #[test]

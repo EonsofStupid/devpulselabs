@@ -3378,6 +3378,8 @@ mod tests {
             "mode-brainstorm",
             "utility-detach",
             "utility-redock",
+            // Retired merge 10b: the `+` menu's connectors (MCP servers).
+            "connectors",
         ];
         for id in EDITOR_ICONS.iter().chain(CHAT_ICONS) {
             let def = icon_def(id)
