@@ -84,8 +84,12 @@ this plan records how each merge is resolved.
   called a theme a "look" (§4c).
 - Merge 13 (`stale-chat-draft`) landed in #381: a record merge; #332
   reconciled it file by file.
-- Merge 14 (`old-clone-main`) is on branch `merge/old-clone-main`: a record
-  merge; A1 and A1b superseded it.
+- Merge 14 (`old-clone-main`) landed in #382: a record merge; A1 and A1b
+  superseded it.
+- Merge 11 (`codex-subprocess-lifecycle`) is on branch
+  `merge/process-supervisor`: a record merge, and the real supervisor its
+  tag only pretended to be (§4d). With it, every retired tag and PR #209
+  is in `main`'s history.
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
@@ -301,6 +305,79 @@ against `main` on 2026-12-15:
 
 The merge keeps `main`'s tree and records the PR's commits, so
 `git merge-base --is-ancestor a7706148 origin/main` proves it.
+
+### 4d Merge 11: a real supervisor for the helper processes
+
+**The tag** (`retired/codex-subprocess-lifecycle`, `d063e874`) parked a
+`ProcessManager` that only looked like supervision:
+- it spawned each tool bare and killed that copy, leaving the real spawns
+  unchanged;
+- its lazy start, idle timeout, restart policy and ready check were never
+  read;
+- it registered a fake `cmd /C exit 0`.
+
+Its plan's intent stands. Every helper is owned, bounded, stopped when its
+owner goes, and visible while it runs. No operator quote is in its docs.
+
+**The record merge** keeps `main`'s files: no `process_manager.rs`, no
+`.plan/`. External-reach row 22 is updated.
+
+**`dpl-proc` gains the supervisor** (std only; its dependency ceiling stays
+empty):
+- **`Owned`**, from `dpl_proc::spawn(name, &mut Command)`:
+  - applies `quiet`;
+  - lends out its pipes;
+  - `stop(deadline)` kills the child and reaps it within the deadline;
+  - `Drop` does the same, so no owner can leave a helper behind.
+- **`run(name, &mut Command, deadline)`** for the one-shots; it kills and
+  reaps on timeout. `bounded_output` stays for captured output.
+- **`running()`**: a registry of `{name, pid, started}`. An entry leaves when
+  its child exits or is dropped. This is the internal build's Processes tab
+  seam (IB5, a later pass).
+- **Kills the direct child only.** The helpers here (ffmpeg, the Lottie
+  renderer, pdftoppm) start no descendants. Tree kill needs a dependency or
+  a second `unsafe` exception, so it waits for a helper that needs it.
+
+**Adopted where helpers leak today:**
+1. **Video (known broken #19).** Each video ever shown keeps an endless
+   ffmpeg alive, because `loop_backdrop` caches its player in egui memory
+   and nothing evicts it. Players a frame no longer paints are evicted, and
+   the player's ffmpeg is `Owned`. A stalled ffmpeg no longer outlives its
+   stop: the reader stops on a stop request, not only between frames.
+2. **Lottie:** the player's `Drop` asks the helper to quit, then stops it
+   within a deadline, instead of waiting forever.
+3. **The one-shots:** `run_ffmpeg`, `finish_recording`, pdftoppm and the
+   Lottie export each get a deadline sized to the job.
+4. **The coach overlay** child is owned, not dropped.
+
+**Not touched:**
+- Provider runtimes, which already own and reap their child; one owner
+  each.
+- The backend's Postgres, which must outlive windows.
+- The self-restart, which is detached by design.
+
+**The spawn audit** counts `dpl_proc::supervised` and
+`dpl_proc::bounded_output` as quiet, since both apply `quiet` themselves.
+Amended while building: the planned rule that a `.spawn()` outside `dpl-proc`
+needs an owner is not added. The audit reads text, and text cannot tell a
+process spawn from a thread spawn (the video crate has both). A precise rule
+needs a parser, and an imprecise one would teach people to ignore it.
+
+**Proof:**
+- **Tests** re-exec a fixture role (as `dpl-proc` already does):
+  - a dropped `Owned` leaves no process;
+  - a hung one-shot is killed at its deadline;
+  - the registry follows spawn and exit;
+  - a video player over a fake ffmpeg is gone after eviction, and after a
+    stalled pipe;
+  - a Lottie helper that ignores `q` is stopped.
+- **The real-exe drill:** present a video slide, leave it, and count the
+  app's ffmpeg children. **It did not run here** (2026-12-15): scenario runs
+  stall on this machine (known broken #1, #18), and the recorder drill
+  captures the operator's screen, which needs their consent. The eviction
+  and stop paths are proven by tests that run a real child process as a
+  fake ffmpeg.
+- **The gate:** all three lanes, since platform code is involved.
 
 ## 5. Order
 

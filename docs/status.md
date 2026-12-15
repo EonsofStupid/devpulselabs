@@ -47,8 +47,20 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 14, `old-clone-main`, on branch `merge/old-clone-main`:** a
-  record merge; A1 and A1b superseded the old clone's first `.ai/`.
+- **Merge 11, `codex-subprocess-lifecycle`, on branch
+  `merge/process-supervisor`:** the last retired tag.
+  - **The supervisor:** `dpl_proc::supervised`. An owned helper process is
+    stopped when its owner goes, a one-shot has a deadline, and `running()`
+    lists what runs (the internal build's Processes tab can read it).
+  - **The ffmpeg leak:** every video ever shown used to keep an endless
+    ffmpeg until the app closed, because egui's cache never let go of the
+    player. That was known broken #19, now fixed: players nothing painted
+    for 2 s are evicted, and their ffmpeg stops.
+  - **The other helpers:** the Lottie player no longer waits forever; the
+    renders, the recorder's finish, pdftoppm and the Lottie export are
+    bounded; the coach overlay is owned (plan §4d).
+- **Merge 14, `old-clone-main`, landed (#382):** a record merge; A1 and A1b
+  superseded the old clone's first `.ai/`.
 - **Merge 13, `stale-chat-draft`, landed (#381):** a record merge; #332
   reconciled it file by file.
 - **Merge 12, PR #209, landed (#380):** recorded with `main`'s
@@ -471,9 +483,8 @@ commit as the audit table.
       tests never exercise what they name, and one loops over an empty
       list.
     - The details are held with (d).
-19. **A looping slide video may leave its ffmpeg running** after the slide
-    is gone (`crates/video/src/lib.rs:250`; a code search reported it, not
-    confirmed). The app has no audio anywhere.
+19. **The app has no audio anywhere.** (The looping video that kept its
+    ffmpeg after the slide was gone is fixed by retired merge 11.)
 20. **Plans are not pruned.**
     - The November review counted 60 plan files, and some marked implemented were never
       deleted: private-tool-depot and recorder-stop-save. (coach-seam-s3b
@@ -562,8 +573,9 @@ commit as the audit table.
 
 0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
    ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   10a–10d, 12 and 13 landed (#376–#381); merge 14 is in its gate; then
-   merge 11, the real helper-process supervisor (plan §4d). Then the approval
+   10a–10d and 12–14 landed (#376–#382); merge 11, the real
+   helper-process supervisor, is in its gate and closes the retired merges
+   (plan §4d). Then the approval
    card's multiple choice (the operator, 2026-12-15).
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
