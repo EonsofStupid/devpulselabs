@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "chat-rail-at-size",
+  "label": "Does the history rail survive a real small window?",
+  "hypothesis": "The chats surface at 1440x900. The open question is 1024x768 — the tab strip already overflowed once a third provider activated, and the footer bug hid at a real size too. If the narrow arm cannot find the RECENT CHATS heading, the feature works only on a big monitor.",
+  "requires": ["manifest", "trace"],
+  "variants": [
+    { "id": "wide",   "scenario": "chat-rail-wide" },
+    { "id": "narrow", "scenario": "chat-rail-narrow" }
+  ]
+}

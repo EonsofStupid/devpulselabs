@@ -188,6 +188,15 @@ ASSETS_ROOT = "target/chat-bots-proof/library/assets"
 USERDATA_ROOT = "target/chat-bots-proof/library/.userdata"
 DPL_BACKEND_HOME = "target/chat-bots-proof/backend"
 
+# The two arms of experiments/chat-rail-at-size: the `chat` fixture at a big
+# and a small real window. Like `chat`, they read this computer's real local
+# AI histories, which are what the experiment measures.
+[fixtures.chat-wide]
+arguments = ["--chat-open", "--window", "1440x900", "--mood", "0"]
+
+[fixtures.chat-narrow]
+arguments = ["--chat-open", "--window", "1024x768", "--mood", "0"]
+
 [fixtures.chat-peer]
 arguments = ["--chat-open", "--mood", "0"]
 
