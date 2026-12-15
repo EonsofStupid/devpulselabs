@@ -13,9 +13,9 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 
 ## Now (2026-12-14)
 
-**A1b, on branch `fix/a1b-hooks`
-([plan](plans/ai-folder.md) §4.2c):** every hook runs the built program
-directly, and Codex is the third host.
+**A1b landed (#367; [plan](plans/ai-folder.md) §4.2c):** every hook runs
+the built program directly, and Codex is the third host. It holds from each
+host's next session.
 - **Speed, measured as each host runs it:**
   - Claude Code (Git Bash): about 50 ms a hook, against about 670 ms through
     cargo;
@@ -41,18 +41,29 @@ never reached `main` is being merged, one PR each, on green.
   - on `main`, or carried by a later PR: every other closed PR.
 - **Twelve merges.** Each lands as a real merge commit (operator,
   2026-12-14), so `git merge-base --is-ancestor` proves it.
-- **Merge 1, `rail-at-size`:**
-  - the chat-rail experiment, merged with its two arms;
-  - its finding on today's app: at 1440×900 and 1024×768 alike, Recent chats
-    sits below the rail's fold, and scrolling reaches it (known broken #21);
-  - gate: 1,657 tests passed, 0 failed.
+- **Merge 1, `rail-at-size`, landed (#366).** Git proves it: the tag is an
+  ancestor of `main`.
+  - It brings the chat-rail experiment, with its two arms.
+  - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
+    chats sits below the rail's fold, and scrolling reaches it (known broken
+    #21).
+- **Merge 2, `coach-teacher-dev-t0`, on branch
+  `merge/coach-teacher-dev-t0`:**
+  - Teacher-dev T0: the runtime-event vocabulary on the seam, the fabric
+    and the ledger;
+  - its five tests pass, alongside `main`'s in those crates;
+  - its program plan, `plans/coach-teacher-dev.md`, is kept with its links
+    fixed.
 - **#365 merged** (video project handoff) on three green lanes, first, so
   only one PR is open.
-- **R321 is approved but not written:** the operator's 2026-08-03 cowork
-  words and their 2026-12-14 sentence. The approval card's server timed
-  out at session start (its first build took 1m27s, and the limit is 30 s),
-  so the guard has no card to accept. It is built now and opens at the next
-  session.
+- **Requirement cards owed** (the guard accepts only the approval card; its
+  server timed out at this session's start, because its first build took
+  1m27s against a 30 s limit; it is built now):
+  - R321, approved by the operator: their 2026-08-03 cowork words and their
+    2026-12-14 sentence;
+  - to ask: the operator's 2026-08-14 words in the Teacher-dev plan's old
+    status, asking for the work to be planned and built in passes without
+    rushing.
 
 **Chat reconciliation.** All 206 working-tree entries in the retired checkout were compared with `709deff1` and its history. Of these, 145 match the same path on main, 22 match another path, 28 match earlier revisions, and 10 are absent on both sides. `CLAUDE.md` consists entirely of the two recorded conflict stages. All 18 chat-related entries match current files byte for byte. #332 already integrated the useful draft changes. The retired checkout remains available for inspection.
 
@@ -438,10 +449,10 @@ commit as the audit table.
 
 ## Next, in order
 
-0. **A1b lands** (its PR), then **the retired merges, in
-   [the plan](plans/retired-merges.md)'s order, ahead of anything new**
-   (R300; AGENTS.md, incomplete work first). Merge 2 is
-   `coach-teacher-dev-t0`.
+0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
+   ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
+   2 (`coach-teacher-dev-t0`) is in its gate; merge 3 is
+   `authoring-c-editor`.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.

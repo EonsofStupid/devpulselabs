@@ -3,8 +3,10 @@
 **R300** and its ruling (port each, one PR each), restated by the operator
 on 2026-12-14 as merging each one on green. **Status:** executing. The
 operator's instruction is the approval;
-this plan records how each merge is resolved. Merge 1 (`rail-at-size`) is on
-branch `merge/rail-at-size`.
+this plan records how each merge is resolved.
+- Merge 1 (`rail-at-size`) landed in #366, a real merge commit.
+- Merge 2 (`coach-teacher-dev-t0`) is on branch
+  `merge/coach-teacher-dev-t0`.
 
 ## 1. Context
 
