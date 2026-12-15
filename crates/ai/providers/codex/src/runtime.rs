@@ -17,9 +17,9 @@
 use crate::CodexRuntimeProfile;
 use dpl_ai_core::activation::AccountSummary;
 use dpl_ai_core::adapter::{
-    ProviderRuntime, RuntimeCapabilities, RuntimeCommand, RuntimeEvent, RuntimeFailure,
-    RuntimeFailureKind, RuntimePermissionOption, RuntimePermissionOptionKind, RuntimeSendError,
-    RuntimeUpdate,
+    ModelCapabilities, ProviderRuntime, RuntimeCapabilities, RuntimeCommand, RuntimeEvent,
+    RuntimeFailure, RuntimeFailureKind, RuntimePermissionOption, RuntimePermissionOptionKind,
+    RuntimeSendError, RuntimeUpdate,
 };
 use dpl_ai_core::approval::PermissionMode;
 use serde_json::{json, Value};
@@ -52,7 +52,86 @@ pub const METHODS_USED: &[&str] = &[
     "thread/list",
     "thread/resume",
     "thread/turns/list",
+    "model/list",
 ];
+
+/// The composer modes this adapter can ever put on the wire (canonical
+/// slugs, `dpl_chat_core::composer`), and the `turn/start` field each one
+/// becomes. Read out of the pinned CLI's own schema: `TurnStartParams` has
+/// `effort`, which `thinking` maps to. The composer's other modes (`plan`,
+/// `web-search`, `brainstorm`) have no field there, so they are refused by
+/// name rather than sent doing nothing (retired merge 10a, from `78a67a7c`;
+/// the tag's `style` → `personality` has no mode on today's composer).
+pub const HONOURED_MODES: &[&str] = &["thinking"];
+
+/// The effort `thinking` asks for, IF the model advertises it.
+/// `ReasoningEffort` is an open, per-model set, so this is checked against
+/// `supportedReasoningEfforts`, never sent on faith.
+const THINKING_EFFORT: &str = "high";
+
+/// The modes this adapter can honour FOR A GIVEN MODEL (from `4fbbdc99`).
+/// `None` means nothing is verified, and nothing unverified is sent: the
+/// operator is told the mode was refused instead of being given a turn that
+/// silently ignored it, or one the CLI rejects.
+pub fn honoured_for(model: Option<&ModelCapabilities>) -> Vec<&'static str> {
+    let Some(model) = model else {
+        return Vec::new();
+    };
+    let mut honoured = Vec::new();
+    if model.advertises_effort(THINKING_EFFORT) {
+        honoured.push("thinking");
+    }
+    honoured
+}
+
+/// Read `model/list`'s answer (`schema/v2/ModelListResponse.json`):
+/// `{ data: Model[] }`, `Model { id, displayName, isDefault,
+/// supportedReasoningEfforts: [{ reasoningEffort }], defaultReasoningEffort,
+/// supportsPersonality }`. A model with no `id` is skipped, never defaulted:
+/// an unverified capability is worse than an absent one (from `e48ce8e5`).
+pub fn models_from(result: &Value) -> Vec<ModelCapabilities> {
+    let Some(data) = result.get("data").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    data.iter()
+        .filter_map(|model| {
+            Some(ModelCapabilities {
+                id: model.get("id").and_then(Value::as_str)?.to_owned(),
+                display_name: model
+                    .get("displayName")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                is_default: model
+                    .get("isDefault")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                reasoning_efforts: model
+                    .get("supportedReasoningEfforts")
+                    .and_then(Value::as_array)
+                    .map(|efforts| {
+                        efforts
+                            .iter()
+                            .filter_map(|e| {
+                                e.get("reasoningEffort")
+                                    .and_then(Value::as_str)
+                                    .map(str::to_owned)
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                default_reasoning_effort: model
+                    .get("defaultReasoningEffort")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                supports_personality: model
+                    .get("supportsPersonality")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            })
+        })
+        .collect()
+}
 
 /// Every notification this adapter maps. Anything else is kept as
 /// `RuntimeUpdate::Other` — an unknown frame is evidence, never a drop.
@@ -111,7 +190,11 @@ pub enum Outbound {
 /// Returns `None` for a command this adapter does not implement. That is not
 /// a silent drop: the capability was never advertised (see
 /// [`advertised_capabilities`]), so the surface never offered it.
-pub fn outbound_for(command: &RuntimeCommand, mode: PermissionMode) -> Option<Outbound> {
+pub fn outbound_for(
+    command: &RuntimeCommand,
+    mode: PermissionMode,
+    model: Option<&ModelCapabilities>,
+) -> Option<Outbound> {
     match command {
         RuntimeCommand::NewSession => Some(Outbound::Request {
             method: "thread/start",
@@ -123,21 +206,38 @@ pub fn outbound_for(command: &RuntimeCommand, mode: PermissionMode) -> Option<Ou
         RuntimeCommand::Prompt {
             provider_session_id,
             text,
+            modes,
         } => {
             let (sandbox, approval) = permission_params(mode);
+            // The operator's permission mode rides EVERY turn, so a change
+            // applies from the next message without restarting the thread.
+            let mut params = json!({
+                "threadId": provider_session_id,
+                "input": [{ "type": "text", "text": text }],
+                "sandboxPolicy": sandbox,
+                "approvalPolicy": approval,
+            });
+            // Only what the schema has a field for AND the model advertises.
+            // A mode that is off sends nothing, so the operator's own
+            // ~/.codex/config.toml stays the default.
+            let honoured = honoured_for(model);
+            let on = |slug: &str| modes.iter().any(|m| m == slug) && honoured.contains(&slug);
+            if on("thinking") {
+                if let Some(object) = params.as_object_mut() {
+                    object.insert("effort".to_owned(), json!(THINKING_EFFORT));
+                }
+            }
             Some(Outbound::Request {
                 method: "turn/start",
-                // The operator's permission mode rides EVERY turn, so a
-                // change applies from the next message without restarting
-                // the thread.
-                params: json!({
-                    "threadId": provider_session_id,
-                    "input": [{ "type": "text", "text": text }],
-                    "sandboxPolicy": sandbox,
-                    "approvalPolicy": approval,
-                }),
+                params,
             })
         }
+        // What each model accepts is the only thing that makes `effort` safe
+        // to send; see `honoured_for`.
+        RuntimeCommand::ListModels => Some(Outbound::Request {
+            method: "model/list",
+            params: json!({}),
+        }),
         RuntimeCommand::Cancel {
             provider_session_id,
         } => Some(Outbound::Request {
@@ -569,6 +669,9 @@ struct Ledger {
     native: Option<NativeHistory>,
     native_requests: HashMap<u64, u64>,
     native_generation: u64,
+    /// The default model, as `model/list` advertised it. `None` until it
+    /// answers, read strictly: no mode field rides a turn unverified.
+    model: Option<ModelCapabilities>,
 }
 
 impl Ledger {
@@ -1174,6 +1277,25 @@ impl Reader {
                         }
                     }
                 }
+                if method == "model/list" {
+                    return match error {
+                        // A refused catalogue leaves every mode unverified,
+                        // and unverified means refused: said, not swallowed.
+                        Some(reason) => vec![RuntimeEvent::Failure(RuntimeFailure::new(
+                            RuntimeFailureKind::Protocol,
+                            format!("Codex refused model/list ({reason}); composer modes stay unverified"),
+                        ))],
+                        None => {
+                            let models = models_from(result);
+                            lock(&self.ledger).model = models
+                                .iter()
+                                .find(|m| m.is_default)
+                                .or_else(|| models.first())
+                                .cloned();
+                            vec![RuntimeEvent::ModelsListed { models }]
+                        }
+                    };
+                }
                 let Some(reason) = error else {
                     return Vec::new();
                 };
@@ -1271,10 +1393,14 @@ impl ProviderRuntime for CodexAppServerRuntime {
                     id: pending.server_id,
                 }
             }
-            command => outbound_for(&command, *lock(&self.mode))
-                // Unimplemented AND unadvertised. Refusing loudly beats
-                // pretending.
-                .ok_or(RuntimeSendError::Closed)?,
+            command => outbound_for(
+                &command,
+                *lock(&self.mode),
+                lock(&self.ledger).model.as_ref(),
+            )
+            // Unimplemented AND unadvertised. Refusing loudly beats
+            // pretending.
+            .ok_or(RuntimeSendError::Closed)?,
         };
         self.commands
             .try_send(outbound)
@@ -1392,8 +1518,10 @@ mod tests {
             &RuntimeCommand::Prompt {
                 provider_session_id: "th-1".into(),
                 text: "ship it".into(),
+                modes: Vec::new(),
             },
             PermissionMode::AskFirst,
+            None,
         )
         .expect("prompt is implemented");
         assert_eq!(
@@ -1407,6 +1535,125 @@ mod tests {
                     "approvalPolicy": "on-request",
                 }),
             }
+        );
+    }
+
+    fn capable_model() -> ModelCapabilities {
+        ModelCapabilities {
+            id: "gpt-x".into(),
+            display_name: "GPT-X".into(),
+            is_default: true,
+            reasoning_efforts: vec!["low".into(), "medium".into(), "high".into()],
+            default_reasoning_effort: Some("medium".into()),
+            supports_personality: true,
+        }
+    }
+
+    fn prompt_with(modes: &[&str]) -> RuntimeCommand {
+        RuntimeCommand::Prompt {
+            provider_session_id: "th-1".into(),
+            text: "ship it".into(),
+            modes: modes.iter().map(|m| (*m).to_owned()).collect(),
+        }
+    }
+
+    fn turn_params(outbound: Option<Outbound>) -> Value {
+        let Some(Outbound::Request { method, params }) = outbound else {
+            panic!("a prompt is a request");
+        };
+        assert_eq!(method, "turn/start");
+        params
+    }
+
+    /// A standing mode the model advertises becomes the field the schema has
+    /// for it; a mode that is off sends nothing (from `78a67a7c`).
+    #[test]
+    fn a_standing_mode_becomes_the_field_the_schema_has_for_it() {
+        let model = capable_model();
+        let on = turn_params(outbound_for(
+            &prompt_with(&["thinking", "plan"]),
+            PermissionMode::AskFirst,
+            Some(&model),
+        ));
+        assert_eq!(on["effort"], "high");
+        assert!(on.get("plan").is_none(), "plan has no field on this wire");
+        let off = turn_params(outbound_for(
+            &prompt_with(&[]),
+            PermissionMode::AskFirst,
+            Some(&model),
+        ));
+        assert!(off.get("effort").is_none());
+    }
+
+    /// Nothing unverified goes on the wire: no catalogue, no mode fields; and
+    /// each field is gated by its own advertisement (from `4fbbdc99`).
+    #[test]
+    fn each_mode_field_is_gated_by_the_models_own_advertisement() {
+        let unverified = turn_params(outbound_for(
+            &prompt_with(&["thinking", "plan"]),
+            PermissionMode::AskFirst,
+            None,
+        ));
+        assert!(unverified.get("effort").is_none());
+        assert!(honoured_for(None).is_empty());
+
+        let mut quiet = capable_model();
+        quiet.reasoning_efforts = vec!["low".into()];
+        assert!(honoured_for(Some(&quiet)).is_empty());
+        let gated = turn_params(outbound_for(
+            &prompt_with(&["thinking", "plan"]),
+            PermissionMode::AskFirst,
+            Some(&quiet),
+        ));
+        assert!(gated.get("effort").is_none());
+
+        // A mode with no field on this wire is never invented one.
+        let web = turn_params(outbound_for(
+            &prompt_with(&["web-search"]),
+            PermissionMode::AskFirst,
+            Some(&capable_model()),
+        ));
+        assert!(web
+            .as_object()
+            .expect("object")
+            .keys()
+            .all(|k| !k.contains("search")));
+    }
+
+    /// `model/list`'s answer is read field by field; a model with no id is
+    /// skipped, never defaulted (from `e48ce8e5`).
+    #[test]
+    fn a_model_list_is_read_into_capabilities() {
+        let models = models_from(&json!({
+            "data": [
+                {
+                    "id": "gpt-x",
+                    "displayName": "GPT-X",
+                    "isDefault": true,
+                    "supportedReasoningEfforts": [
+                        { "description": "quick", "reasoningEffort": "low" },
+                        { "description": "thorough", "reasoningEffort": "high" }
+                    ],
+                    "defaultReasoningEffort": "low",
+                    "supportsPersonality": true
+                },
+                { "displayName": "no id" }
+            ]
+        }));
+        assert_eq!(models.len(), 1, "the model without an id is skipped");
+        let model = &models[0];
+        assert_eq!(model.id, "gpt-x");
+        assert!(model.is_default && model.supports_personality);
+        assert!(model.advertises_effort("high"));
+        assert!(!model.advertises_effort("xhigh"), "only what it said");
+        assert_eq!(honoured_for(Some(model)), ["thinking"]);
+        assert!(models_from(&json!({})).is_empty());
+        assert_eq!(
+            outbound_for(&RuntimeCommand::ListModels, PermissionMode::default(), None),
+            Some(Outbound::Request {
+                method: "model/list",
+                params: json!({}),
+            })
         );
     }
 
@@ -1508,12 +1755,13 @@ mod tests {
     #[test]
     fn unimplemented_commands_are_never_advertised() {
         let mode = PermissionMode::default();
-        assert!(outbound_for(&RuntimeCommand::ListSessions { cursor: None }, mode).is_none());
+        assert!(outbound_for(&RuntimeCommand::ListSessions { cursor: None }, mode, None).is_none());
         assert!(outbound_for(
             &RuntimeCommand::LoadSession {
                 provider_session_id: "x".into()
             },
-            mode
+            mode,
+            None
         )
         .is_none());
 

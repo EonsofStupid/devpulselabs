@@ -33,7 +33,7 @@ this plan records how each merge is resolved.
   taken: the delivery bot (R300 ruled built-in auto-merge) and two drafts
   never wired in that would have taken the Coach out of the customer build
   (the operator, 2026-12-15: the Coach is built into the customer version).
-- Merge 9 (`lucide-m2-migration`) is on branch `merge/lucide-m2`: real code,
+- Merge 9 (`lucide-m2-migration`) landed in #375: real code,
   ported onto today's ColdLight and components.
   - `surface` and `ink` are generated from `tokens/slots.json`.
   - Font roles and `cl::alpha` are in the 23 slide files the tag touched.
@@ -42,6 +42,14 @@ this plan records how each merge is resolved.
     down.
   - Its proof shots caught a hub-header icon printed as text, which the tag
     also had; fixed.
+- Merge 10a (Codex models and modes) is on branch `merge/providers-carousel`.
+  - `model/list` is read into each model's capabilities.
+  - The composer's Thinking mode rides `turn/start` as `effort: "high"`
+    when the default model advertises it; every other mode is refused by
+    name.
+  - Live: the installed Codex 0.177.4's default model (`gpt-6.3-astra`)
+    advertises `high`, and no model supports personality.
+  - 10a to 10c merge by squash. Only 10d, the record merge, uses `--merge`.
 
 **Checked 2026-12-15 for the rest:** for each file a tag changed, whether
 `main` ever held that exact content (`git log --find-object`).
