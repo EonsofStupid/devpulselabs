@@ -1249,7 +1249,12 @@ fn spawn_audit() -> Result<(), String> {
             if !src.contains("Command::new") {
                 continue;
             }
-            let quiet = src.contains("dpl_proc::quiet") || src.contains("pub fn quiet");
+            // `supervised::spawn`, `supervised::run` and `bounded_output`
+            // apply `quiet` themselves (retired merge 11).
+            let quiet = src.contains("dpl_proc::quiet")
+                || src.contains("dpl_proc::supervised")
+                || src.contains("dpl_proc::bounded_output")
+                || src.contains("pub fn quiet");
             let exempt = src.contains("spawn-audit: exempt");
             if !quiet && !exempt {
                 offenders.push(path.display().to_string());

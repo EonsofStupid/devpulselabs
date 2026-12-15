@@ -13,6 +13,12 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
+use std::time::Duration;
+
+/// The longest one ffmpeg render may run: a long stitch or comp takes
+/// minutes; past this it is a hung encoder, stopped and named (retired
+/// merge 11: the old wait had no end).
+const RENDER_DEADLINE: Duration = Duration::from_secs(60 * 60);
 
 pub mod ink;
 
@@ -283,9 +289,8 @@ fn run_ffmpeg(args: Vec<String>) -> Result<(), String> {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    let status = dpl_proc::quiet(&mut cmd)
-        .status()
-        .map_err(|e| format!("ffmpeg spawn: {e}"))?;
+    let status = dpl_proc::supervised::run("ffmpeg render", &mut cmd, RENDER_DEADLINE)
+        .map_err(|e| format!("ffmpeg: {e}"))?;
     if status.success() {
         Ok(())
     } else {

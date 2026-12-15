@@ -14,9 +14,20 @@
 
 pub mod controls;
 
+use dpl_proc::supervised::Owned;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{ChildStdin, ChildStdout, Command, Stdio};
+use std::time::Duration;
+
+/// How long the serve helper gets to quit by itself after `q` before it is
+/// stopped (retired merge 11: the old `Drop` waited forever).
+const QUIT_GRACE: Duration = Duration::from_secs(2);
+/// The longest an export may run. A long, high-fps sequence takes minutes;
+/// past this it is a hung helper, stopped and named.
+const EXPORT_DEADLINE: Duration = Duration::from_secs(30 * 60);
+/// The most an export may say on stdout or stderr.
+const EXPORT_OUTPUT: usize = 256 * 1024;
 
 /// The render helper's binary name.
 fn helper_name() -> &'static str {
@@ -74,7 +85,7 @@ pub struct Frame {
 /// `frame_at(t)` writes the time and reads back exactly one frame — the
 /// timeline scrubs this without re-spawning per frame.
 pub struct Player {
-    child: Child,
+    child: Owned,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
     pub width: u32,
@@ -116,15 +127,16 @@ impl Player {
         if let Some(dir) = fonts {
             cmd.arg("--fonts").arg(dir);
         }
-        let mut child = cmd
-            .stdin(Stdio::piped())
+        // Nobody reads the helper's stderr, so it goes nowhere: a full,
+        // unread pipe would stall the helper mid-frame.
+        cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+            .stderr(Stdio::null());
+        let mut child = dpl_proc::supervised::spawn("lottie render", &mut cmd)
             .map_err(|e| format!("spawn lottie helper ({}): {e}", helper.display()))?;
 
-        let stdin = child.stdin.take().ok_or("helper stdin")?;
-        let mut stdout = BufReader::new(child.stdout.take().ok_or("helper stdout")?);
+        let stdin = child.take_stdin().ok_or("helper stdin")?;
+        let mut stdout = BufReader::new(child.take_stdout().ok_or("helper stdout")?);
 
         let mut header = String::new();
         let ready = stdout
@@ -135,13 +147,9 @@ impl Player {
             });
         let (width, height, fps, total) = match ready {
             Ok(parsed) => parsed,
-            Err(e) => {
-                // The helper is already running: reap it, so a bad start
-                // never leaves an orphan behind.
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(e);
-            }
+            // The helper is already running; dropping `child` stops it, so
+            // a bad start never leaves an orphan behind.
+            Err(e) => return Err(e),
         };
 
         Ok(Self {
@@ -190,9 +198,11 @@ impl Player {
 
 impl Drop for Player {
     fn drop(&mut self) {
-        // Ask the serve loop to quit, then reap.
+        // Ask the serve loop to quit, give it a moment, then the owned
+        // child stops it: a hung helper never freezes the dropping thread.
         let _ = writeln!(self.stdin, "q");
-        let _ = self.child.wait();
+        let _ = self.stdin.flush();
+        let _ = self.child.wait_for(QUIT_GRACE);
     }
 }
 
@@ -231,9 +241,8 @@ pub fn export_sequence_with_fonts(
     if let Some(dir) = fonts {
         cmd.arg("--fonts").arg(dir);
     }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("spawn lottie export ({}): {e}", helper.display()))?;
+    let out = dpl_proc::bounded_output(&mut cmd, EXPORT_DEADLINE, EXPORT_OUTPUT)
+        .map_err(|e| format!("lottie export ({}): {e}", helper.display()))?;
     if !out.status.success() {
         return Err(format!(
             "lottie export failed: {}",
