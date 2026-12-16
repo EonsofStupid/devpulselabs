@@ -141,3 +141,9 @@ keeps the archive, so a rename needs no host change.
 - Steps 6–7: the narrow rail with its flyout test; the tabs, More AIs,
   `ChatDomain` and the full-page views deleted; window tests 96, core 29,
   ColdLight 73.
+- Step 8: the eight scenarios rewritten (`chat-two-ais`,
+  `chat-catalog-setup`, `chat-general-composer` replace the tab ones);
+  every target id checked against the code. Real-window shots
+  (`chat-native-proof`, new states `two-ais` and `two-ais-large`):
+  `docs/proof/cs1-two-ais-1100x700.png`, `cs1-two-ais-1440x900.png`,
+  `cs1-narrow-720x560.png`, `cs1-people-overlay.png`.

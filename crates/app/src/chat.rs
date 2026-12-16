@@ -95,6 +95,11 @@ pub enum ChatProofMode {
     ProjectsCompact,
     NewChat,
     NewChatCompact,
+    /// CS1: a Codex chat open, Gemini's chats unfolded beside Codex's, at
+    /// 1100x700.
+    TwoAis,
+    /// The same at 1440x900.
+    TwoAisLarge,
     /// The connectors panel over Codex, with authored servers in every
     /// state a live Codex reports (retired merge 10b).
     Connectors,
@@ -126,6 +131,8 @@ impl ChatProofMode {
             "projects" => Some(Self::Projects),
             "projects-compact" => Some(Self::ProjectsCompact),
             "connectors" => Some(Self::Connectors),
+            "two-ais" => Some(Self::TwoAis),
+            "two-ais-large" => Some(Self::TwoAisLarge),
             _ => None,
         }
     }
@@ -761,6 +768,16 @@ impl ChatWindowCoordinator {
                     .expect("the authored compact proof geometry is valid");
             }
             #[cfg(feature = "eguipilotai-devtools")]
+            if let Some(size) = match proof_mode {
+                Some(ChatProofMode::TwoAis) => Some([1100, 700]),
+                Some(ChatProofMode::TwoAisLarge) => Some([1440, 900]),
+                _ => None,
+            } {
+                registry
+                    .update_geometry(id, Some([32, 32]), size)
+                    .expect("the two-AI proof geometry is valid");
+            }
+            #[cfg(feature = "eguipilotai-devtools")]
             if matches!(
                 proof_mode,
                 Some(ChatProofMode::Projects | ChatProofMode::ProjectsCompact)
@@ -1037,6 +1054,19 @@ impl ChatWindowCoordinator {
                     window
                         .apply(dpl_chat_window::ChatWindowIntent::ToggleRoomLibrary)
                         .expect("the library opens");
+                }
+                ChatProofMode::TwoAis | ChatProofMode::TwoAisLarge => {
+                    window
+                        .apply(dpl_chat_window::ChatWindowIntent::SelectSession {
+                            provider: dpl_ai_codex::PROVIDER,
+                            session: dpl_chat_core::ChatSessionId(101),
+                        })
+                        .expect("the authored Codex chat exists");
+                    window
+                        .apply(dpl_chat_window::ChatWindowIntent::ToggleAiRow(ProviderId(
+                            "gemini",
+                        )))
+                        .expect("Gemini's chats unfold");
                 }
                 ChatProofMode::Approval
                 | ChatProofMode::Ai
