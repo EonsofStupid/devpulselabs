@@ -47,8 +47,11 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **The approval card shows multiple choice (branch `fix/card-choices`,
-  plan `ai-folder` §4.5c).**
+- **No retired code was dropped (checked 2026-12-15, retired-merges §4e).**
+  Every Rust item the retired branches added is on `main`, under its own
+  name or a new one, or was left out by a named ruling.
+- **The approval card shows multiple choice (#384, plan `ai-folder`
+  §4.5c).**
   - **What it does now:** Claude Code's `AskUserQuestion` opens the card as
     real choices: a ring for one pick, a box for several, a description
     under each label, an "Other" field and a preview pane. The picks return
@@ -586,15 +589,14 @@ commit as the audit table.
 
 ## Next, in order
 
-0. **The owed requirement cards**, by the operator's pick (2026-12-15,
-   answered in the new card). Each is written up senior-dev style, its
-   assumptions are asked as multiple choice, and it is recorded through the
-   requirement card (list in "Now"). The retired merges ahead of it are
-   done (#366–#383).
-   - Then the companion window and its measurement, then CS1, the chat
-     layout.
-   - For CS1's first real-window review the operator picked every part: the
-     top bar, the rail accordion, People and Content, and the narrow window.
+0. **CS1, the chat window's layout** (chat program §4.8.5; ruled
+   2026-12-15): the top bar names the open chat; the rail holds General,
+   each activated AI unfolding its chats, "Add an AI", and People and
+   Content icons. For the first real-window review the operator picked
+   every part: the top bar, the rail accordion, People and Content, and the
+   narrow window. Then the companion window and its measurement. The owed
+   quote cards are not worked on: the operator, 2026-12-15, wants code and
+   features, not quotes.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
