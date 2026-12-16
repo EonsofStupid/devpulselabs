@@ -23,7 +23,6 @@ use dpl_ai_core::turn::TurnId;
 use dpl_ai_core::usage::TokenUsage;
 use dpl_ai_imagine::{ImagineCache, ImagineClient, ImaginePolicy, SystemImagineClient};
 use dpl_ai_profiles::ProviderProfileDraft;
-#[cfg(feature = "eguipilotai-devtools")]
 use dpl_chat_core::{
     ChatEvent, ChatEventId, ChatSessionId, ContentChapter, ContentEpisode, ContentEpisodeId,
     ContentSlide, ContentSpine, ContentView, SessionGroup, SessionState, SessionSummary,

@@ -112,7 +112,7 @@ pub(crate) fn unfold_chats(mut chats: Vec<RailChat>, find: &str, show_all: bool)
     if !find.is_empty() {
         chats.retain(|chat| chat.title.to_lowercase().contains(&find));
     }
-    chats.sort_by(|a, b| b.recency.cmp(&a.recency));
+    chats.sort_by_key(|chat| std::cmp::Reverse(chat.recency));
     let hidden = if show_all {
         0
     } else {
