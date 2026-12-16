@@ -388,6 +388,7 @@ impl Drive {
                 choices: Vec::new(),
                 example: shown,
                 scopes: vec![Scope::Once, Scope::Session, Scope::Always],
+                questions: Vec::new(),
             },
             now_ms(),
         );

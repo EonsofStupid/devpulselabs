@@ -8,7 +8,8 @@
 
 use crate::store;
 use dpl_grant::fold::{
-    FoldAsk, FoldKind, FoldRound, FoldStage, FoldStep, MAX_FOLD_CHOICES, MAX_FOLD_TEXT_BYTES,
+    FoldAsk, FoldKind, FoldRound, FoldStage, FoldStep, MAX_FOLD_CHOICES, MAX_FOLD_QUESTIONS,
+    MAX_FOLD_TEXT_BYTES,
 };
 use dpl_grant::MAX_LABEL_BYTES;
 use serde_json::{json, Value};
@@ -258,11 +259,19 @@ impl<W: Windows, O: Write> Server<W, O> {
         let kind = match text("kind").as_deref() {
             None | Some("question") => FoldKind::Question,
             Some("requirement") => FoldKind::Requirement,
+            Some("choices") => FoldKind::Choices,
             Some(other) => {
                 return Err(format!(
-                    "`{other}` is not a kind: use question or requirement"
+                    "`{other}` is not a kind: use question, requirement or choices"
                 ))
             }
+        };
+        // A choices round's questions take the same shape as Claude Code's
+        // multiple-choice tool, so every AI asks the same way.
+        let questions = if kind == FoldKind::Choices {
+            crate::permission::questions_from(arguments)?
+        } else {
+            Vec::new()
         };
         let choices = match arguments.get("choices") {
             None => Vec::new(),
@@ -286,6 +295,7 @@ impl<W: Windows, O: Write> Server<W, O> {
                 choices,
                 example: text("example").unwrap_or_default(),
                 scopes: Vec::new(),
+                questions,
             },
             store::now_ms(),
         )
@@ -437,6 +447,27 @@ fn outcome(round: &FoldRound) -> Value {
             value["note"] = Value::String(note.to_owned());
             value
         }
+        FoldStage::Approved if round.kind == FoldKind::Choices => {
+            let mut value = base(
+                "answered",
+                "The operator answered. Each question's answer is in answers: the picked \
+                 labels joined by \", \", or their own words.",
+            );
+            value["answers"] = Value::Object(
+                round
+                    .questions()
+                    .iter()
+                    .zip(round.picks())
+                    .map(|(question, pick)| {
+                        (
+                            question.question.clone(),
+                            Value::String(question.answer(pick)),
+                        )
+                    })
+                    .collect(),
+            );
+            value
+        }
         FoldStage::Approved => {
             let mut value = base(
                 "approved",
@@ -483,7 +514,9 @@ fn tools() -> Vec<Value> {
                 operator can edit on the right. The answer is one of: approved as is (go ahead \
                 with approved_text), answered (fold their choice, edits and note into one \
                 version and call fold_final), rejected, or closed. Use kind `requirement` for \
-                text proposed for docs/requirements.md.",
+                text proposed for docs/requirements.md. Use kind `choices` with `questions` \
+                (each: question, header, options of {label, description, preview}, multiSelect) \
+                for multiple choice: the operator picks, and answers come back per question.",
             "inputSchema": {
                 "type": "object",
                 "required": ["question"],
@@ -496,7 +529,34 @@ fn tools() -> Vec<Value> {
                         "items": {"type": "string", "maxLength": MAX_LABEL_BYTES}
                     },
                     "example": {"type": "string", "maxLength": MAX_FOLD_TEXT_BYTES},
-                    "kind": {"type": "string", "enum": ["question", "requirement"]}
+                    "kind": {"type": "string", "enum": ["question", "requirement", "choices"]},
+                    "questions": {
+                        "type": "array",
+                        "maxItems": MAX_FOLD_QUESTIONS,
+                        "items": {
+                            "type": "object",
+                            "required": ["question", "options"],
+                            "properties": {
+                                "question": {"type": "string", "maxLength": MAX_LABEL_BYTES},
+                                "header": {"type": "string", "maxLength": MAX_LABEL_BYTES},
+                                "multiSelect": {"type": "boolean"},
+                                "options": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": MAX_FOLD_CHOICES,
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["label"],
+                                        "properties": {
+                                            "label": {"type": "string", "maxLength": MAX_LABEL_BYTES},
+                                            "description": {"type": "string", "maxLength": MAX_LABEL_BYTES},
+                                            "preview": {"type": "string", "maxLength": MAX_FOLD_TEXT_BYTES}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }),
@@ -648,6 +708,7 @@ mod tests {
                 choice: Some(1),
                 text: "Kinds are Rust, once.".to_owned(),
                 note: "shorter".to_owned(),
+                picks: Vec::new(),
             }])]),
             ..Operator::default()
         };
@@ -704,6 +765,7 @@ mod tests {
                     choice: Some(1),
                     text: edited.to_owned(),
                     note: "this is final".to_owned(),
+                    picks: Vec::new(),
                 },
                 FoldStep::Approve {
                     text: edited.to_owned(),
@@ -796,5 +858,67 @@ mod tests {
             assert_eq!(line["result"]["isError"], true, "{line}");
         }
         assert_eq!(lines.len(), 5);
+    }
+
+    /// Any AI asks multiple choice through `fold_ask` and gets the answers
+    /// per question, in the same words Claude's own tool would.
+    #[test]
+    fn a_choices_round_tells_the_ai_each_answer() {
+        use dpl_grant::fold::{choices_text, ChoicePick};
+        let arguments = json!({
+            "question": "Two things",
+            "kind": "choices",
+            "questions": [
+                {"question": "Where?", "header": "Where", "multiSelect": false,
+                 "options": [{"label": "Native window"}, {"label": "VS Code panel"}]},
+                {"question": "Measure what?", "multiSelect": true,
+                 "options": [{"label": "Tokens"}, {"label": "Time"}]}
+            ]
+        });
+        let questions = crate::permission::questions_from(&arguments).expect("reads");
+        let mut round = FoldRound::ask(
+            FoldAsk {
+                id: "choices-1-1".to_owned(),
+                kind: FoldKind::Choices,
+                host: "cursor".to_owned(),
+                session: "s".to_owned(),
+                question: "Two things".to_owned(),
+                choices: Vec::new(),
+                example: String::new(),
+                scopes: Vec::new(),
+                questions,
+            },
+            1,
+        )
+        .expect("asks");
+        let picks = vec![
+            ChoicePick {
+                picked: vec![0],
+                other: String::new(),
+            },
+            ChoicePick {
+                picked: vec![0, 1],
+                other: String::new(),
+            },
+        ];
+        let text = choices_text(round.questions(), &picks);
+        round
+            .apply(
+                2,
+                FoldStep::Answer {
+                    choice: None,
+                    text: text.clone(),
+                    note: String::new(),
+                    picks,
+                },
+            )
+            .expect("answers");
+        round
+            .apply(3, FoldStep::Approve { text, scope: None })
+            .expect("approves");
+        let told = outcome(&round);
+        assert_eq!(told["stage"], "answered");
+        assert_eq!(told["answers"]["Where?"], "Native window");
+        assert_eq!(told["answers"]["Measure what?"], "Tokens, Time");
     }
 }

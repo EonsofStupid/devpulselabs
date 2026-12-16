@@ -48,6 +48,7 @@ pub(crate) const fn kind_name(kind: FoldKind) -> &'static str {
         FoldKind::Question => "question",
         FoldKind::Requirement => "requirement",
         FoldKind::Permission => "permission",
+        FoldKind::Choices => "choices",
     }
 }
 
@@ -148,6 +149,7 @@ mod tests {
                 choices: Vec::new(),
                 example: "v1".to_owned(),
                 scopes: Vec::new(),
+                questions: Vec::new(),
             },
             1,
         )
