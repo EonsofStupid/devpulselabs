@@ -533,9 +533,9 @@ commit as the audit table.
     1024×768 (the `chat-rail-at-size` experiment, 2026-12-14). CS1 puts
     each AI's chats directly under its row; the experiment's arms are
     rewritten for it but not rerun (#18).
-22. **Design-system drift: 242 named bypasses** of ColdLight, counted by
+22. **Design-system drift: 241 named bypasses** of ColdLight, counted by
     the drift ratchet (merge 9).
-    - By kind: stock fonts 93, controls outside the trait system 78,
+    - By kind: stock fonts 92, controls outside the trait system 78,
       hand-typed colours 28, old bespoke frames 25, hand alphas 18.
     - The worst crates: chat window, Coach hub and Workbench.
     - It is baselined, so `cargo green` fails on any increase; each count

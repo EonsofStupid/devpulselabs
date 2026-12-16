@@ -824,7 +824,7 @@ impl ChatWindow {
                     ui.label(RichText::new(title).strong().color(cl::ink::STRONG));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let close = cl::tip(
-                            ui.button("Close"),
+                            icon_word_button(ui, "close", "Close", true, false),
                             &format!("Close {title} and go back to your chat"),
                         );
                         ui.pilot_track(
