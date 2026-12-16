@@ -1,81 +1,71 @@
-# Retired merges done; the approval card shows multiple choice
+# CS1 in progress; the retired merges and the card landed
 
-Plans: [`plans/retired-merges.md`](../plans/retired-merges.md) (finished),
-[`plans/ai-folder.md`](../plans/ai-folder.md) §4.5c (the card). The
-operator, 2026-12-14 and 2026-12-15: merge every retired branch on green;
-then "get the branches merged"; then fix the card ("it is not properly
-showing the multiple choice or the ability to check boxes").
+Plans: [`plans/cs1-chat-layout.md`](../plans/cs1-chat-layout.md) (the pass),
+[chat program](../plans/chat-native-program.md) §4.8.5 (the ruled design).
+The operator, 2026-12-15: "I WANT MY CODE RESTORED … THE FEATURES"; quotes
+and requirement cards are not wanted. Merge on the local gate (R304) and
+then read `main`'s run.
 
 ## Done so far
 
-- **Every retired branch is on `main` (#366–#383).**
-  - All 16 `retired/*` tags and PR #209 (`a7706148`) are ancestors of
-    `origin/main`.
-  - Ports were squash-merged: 10a–10c.
-  - Record merges used `--merge`, keeping `main`'s tree: 10d, 12, 13, 14
-    and 11.
-  - Two tags the plan had missed (`stale-chat-draft`, `old-clone-main`)
-    became merges 13 and 14.
-  - Merge 11 built the real helper supervisor: `dpl_proc::supervised`, the
-    video loop's ffmpeg leak (known broken #19) and bounded one-shots.
-- **The approval card (branch `fix/card-choices`, committed, gate not run
-  yet):**
-  - Claude Code's `AskUserQuestion` opens a choices round, with rings for
-    one pick, boxes for several, "Other" and a preview pane;
-  - the picks go back as `updatedInput.answers`;
-  - the buttons are laid out first, so they never leave the window;
-  - `fold_ask` takes kind `choices`.
-  - **Proven live:** the operator answered two questions in it
-    (`.ai/fold/choices-1797381787743-55432.json`).
-- **Rulings this session (status lists each; their requirement cards are
-  owed):**
-  - the chat layout, CS1 (chat program §4.8.5): the top bar names the open
-    chat; the rail holds the activated AIs, each unfolding its chats;
-  - the multiple-choice card serves any AI, as a pattern, with linked
-    question workflows;
-  - requirements are authored senior-dev style, with assumptions asked;
-  - the companion window: native ColdLight, prose vs structured replies
-    decided by measurement, four measurements, one `.ai` kit.
+- **Retired merges done** (#366–#383): all 16 tags and PR #209 are in
+  `main`'s history.
+- **No code was dropped.** Retired-merges §4e: each of the 125 Rust items
+  the branches added and `main` lacks by name is either renamed, replaced
+  by a working version, or left out by a named ruling.
+- **The approval card shows multiple choice** (#384), proven live.
+- **`main`'s runs are green** through #384.
+- **CS1, branch `feat/chat-layout-cs1`:**
+  - commit `183cd981`: the audit table and status;
+  - commit `23d112fd`: the pass plan;
+  - step 1, the accordion lifted into `cl::patterns` (`unfold`,
+    `accordion_body`): the shell uses it, its 37 tests pass, drift is 242.
 
 ## Exact next step
 
-1. `cargo green` on `fix/card-choices`, then push it, open the PR, and merge
-   it once the three hosted lanes pass (`--squash`).
-2. **The owed requirement cards** (the operator's pick, made in the new
-   card):
-   - write each up senior-dev style from the operator's words;
-   - ask its assumptions as multiple choice;
-   - record it through the requirement card (`fold_ask`, kind
-     `requirement`). The fold MCP server timed out at this session's start;
-     `/mcp` reconnects it.
-   - The list is in `docs/status.md` "Now". The quotes are readable at
-     their tags.
-3. Then the companion window and its measurement, then CS1.
+CS1 step 2 (plan §4): `crates/chat/window/src/rail.rs`, the rail's model
+with no painting.
+
+- **The activated AIs**, replacing `connected_tabs`
+  (`crates/chat/window/src/lib.rs:3090`).
+- **Each AI's chats:** live sessions from `runtime.provider_views()` plus
+  history rows (`history_rows`, about :3341). General first, then by
+  workspace string, newest first; the latest five until "Show all".
+- **The open set** (`BTreeSet<ProviderId>`): the open chat's AI is forced
+  open.
+- **A find filter** by title.
+- **Unit tests.**
+
+Then steps 3 to 8: paint the rail, the People and Content overlays, the top
+bar (rename intent), the narrow rail, the deletions, then the tests,
+scenarios and shots.
+
+The grounding map, with line numbers for the strip (`title_and_tabs`
+2423), the rail (`ai_sidebar` 2628, `provider_roster` 3148, `session_groups`
+3365, `presence_rail` 2986), the tests and the 8 scenarios to change, is
+summarised in the plan's §3.
 
 ## Landmines
 
-- **`feat/egui-038`** is another session's live work in
+- **`SelectDomain(Ai)` carries "General selects its backing".** It moves to
+  `SelectClyffy` when the tabs go.
+- **Pilot ids to keep:** `PROVIDERS_ID`, `SESSIONS_ID`,
+  `HISTORY_SECTION_ID`, `CLYFFY_ROW_ID`, `NEW_CHAT_ID`,
+  `PROVIDER_CATALOG_ID`.
+- **The drift ratchet** is 242. New rail code uses ColdLight patterns and
+  tokens only.
+- **`feat/egui-038`** is another session's work in
   `D:\projects\devpulselabs-egui`; leave it alone.
-- **The permission card's hook builds `dpl-dev-fold` from the working
-  tree** (`cargo run`). A broken build there means Claude's own prompt
-  shows instead.
-- **A proof run with `DPL_BACKEND_HOME` pointing to an empty folder starts
-  a scratch Postgres that outlives the app.** Stop it with the depot's
-  `pg_ctl stop -D <its data> -m fast`.
-- **`--screenshot` photographs the main window.** The chat window's proof
-  is `chat-native-proof --state <mode>`; the card's is `dpl-dev-fold card
-  <round.json> --window WxH --screenshot <png>`.
-- **EguiPilotAI scenarios stall on this machine** (known broken #1 and #18;
-  an A/B with `main` showed the same).
-- **The requirements guard blocks any shell command that names the
-  requirements file,** even inside a script's text. Put such scripts in a
-  file.
+- **EguiPilotAI scenarios stall on this machine** (known broken #1 and #18).
+  Window tests (kittest) and `chat-native-proof` shots are the proof.
+- **A proof run with `DPL_BACKEND_HOME` on an empty folder leaves a
+  scratch Postgres running;** stop it with `pg_ctl stop`.
 
 ## Verify commands
 
 ```sh
 git fetch -q origin && git status --short --branch
 gh pr list --state open
-for t in $(git tag -l 'retired/*'); do git merge-base --is-ancestor $t origin/main || echo "NOT on main: $t"; done
 cargo xtask baseline check
+gh run list --branch main --limit 2
 ```
