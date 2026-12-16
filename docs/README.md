@@ -128,7 +128,6 @@ and its proof folder are preserved historical evidence, not current acceptance.
 | Doc | Truth for |
 |---|---|
 | [`plans/chat-native-program.md`](plans/chat-native-program.md) | **The** chat + AI program: one chat, one plan; the §4.8 passes (R301-R303). |
-| [`plans/cs1-chat-layout.md`](plans/cs1-chat-layout.md) | Pass CS1 (chat program §4.8.5): the top bar names the open chat; the rail holds each activated AI unfolding its chats, Add an AI, and People and Content. Deleted when it lands. |
 | [`plans/chat-provider-runtime-adr.md`](plans/chat-provider-runtime-adr.md) | The provider runtime exception to the no-IPC law. |
 | [`plans/chat-project-storage.md`](plans/chat-project-storage.md) | R292: PC1a project archives, drafts, selection and machine awareness passed local and native verification. Standalone links and native resume remain PC1b qualification. |
 | [`plans/chat-project-native-execution.md`](plans/chat-project-native-execution.md) | Authorized PC1b execution and qualification gates for native resume and standalone project clients. |
