@@ -1766,10 +1766,10 @@ impl Shell {
             .iter()
             .map(|h| {
                 let id = h.spec().id;
-                ui.ctx().animate_bool_with_time(
+                cl::patterns::unfold(
+                    ui.ctx(),
                     egui::Id::new(("dpl_rail_unfold", id.0)),
                     self.open_house == Some(id),
-                    0.18,
                 )
             })
             .collect();
@@ -1840,44 +1840,27 @@ impl Shell {
                                 toggled = Some(spec.id);
                             }
                             let mut block = r.rect;
-                            // The unfold: the section allocates its full height
-                            // scaled by the factor and clip-reveals from the top —
-                            // subroutes extend DOWN, the houses below push down.
-                            if f > 0.001 {
-                                let w = ui.available_width();
-                                let gap = ui.spacing().item_spacing.y;
-                                let rows = spec.subroutes.len() as f32;
-                                let full_h = 8.0 + rows * 26.0 + (rows - 1.0).max(0.0) * gap;
-                                let (rect, _) = ui
-                                    .allocate_exact_size(egui::vec2(w, full_h * f), Sense::hover());
-                                block = block.union(rect);
-                                let mut child = ui.new_child(
-                                    egui::UiBuilder::new()
-                                        .max_rect(Rect::from_min_size(
-                                            rect.min,
-                                            egui::vec2(w, full_h),
-                                        ))
-                                        .layout(Layout::top_down(Align::Min)),
-                                );
-                                child.set_clip_rect(rect.intersect(ui.clip_rect()));
-                                // The unfold PLATE: the open house's subroutes sit on
-                                // their own recessed background — visibly a different
-                                // layer than the rail (operator ask: "slightly
-                                // indented with a different background").
-                                child.painter().rect_filled(
-                                    Rect::from_min_size(rect.min, egui::vec2(w, full_h)),
-                                    CornerRadius::same(cl::RADIUS_SM),
-                                    cl::surface::BASE,
-                                );
+                            // The unfold: the section opens downward and the
+                            // houses below are pushed down (cl::patterns). Its
+                            // plate is recessed, a different layer than the rail
+                            // (operator ask: "slightly indented with a different
+                            // background").
+                            let gap = ui.spacing().item_spacing.y;
+                            let rows = spec.subroutes.len() as f32;
+                            let full_h = 8.0 + rows * 26.0 + (rows - 1.0).max(0.0) * gap;
+                            let body = cl::patterns::accordion_body(ui, f, full_h, |child| {
                                 // The boot-rolled mood strip — the "random mood on
                                 // reload", carried over from the flyout it replaces.
-                                let strip = Rect::from_min_size(rect.min, egui::vec2(w, 3.0));
+                                let strip = Rect::from_min_size(
+                                    child.max_rect().min,
+                                    egui::vec2(child.max_rect().width(), 3.0),
+                                );
                                 cl::mood_gradient(child.painter(), strip, mood);
                                 child.add_space(8.0);
                                 for sub in spec.subroutes {
                                     let selected = active && sub.id == route.sub;
                                     let response = cl::tip(
-                                        sub_item(&mut child, sub.label, spec.tone, selected),
+                                        sub_item(child, sub.label, spec.tone, selected),
                                         sub.blurb,
                                     );
                                     child.pilot_track(
@@ -1899,6 +1882,9 @@ impl Shell {
                                         });
                                     }
                                 }
+                            });
+                            if let Some(rect) = body {
+                                block = block.union(rect);
                             }
                             if open {
                                 let visible = block.intersect(ui.clip_rect());
