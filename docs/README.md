@@ -100,7 +100,7 @@ named first and the others are marked **P2**: they merge into it during
 | [`plans/entity-inspector-scaffold.md`](plans/entity-inspector-scaffold.md) | Entity inspector (not yet built). |
 | [`design/slide-type-checklist.md`](design/slide-type-checklist.md) | Slide-type checklist (draft). **P2**. |
 | [`plans/ai-folder.md`](plans/ai-folder.md) | Approved 2026-12-02, decision (a): one home in `.ai/` for the coding AIs (A1), the devtools gate and the approval card (A2), the golden patterns and the requirements guard (A3), the ledger view (A4), and devtools in one place (A5). |
-| [`plans/retired-merges.md`](plans/retired-merges.md) | R300, restated 2026-12-14: every `retired/*` tag merged onto `main`, one PR each, on green. Twelve merges: the fourteen tags (eleven merges) and PR #209, smallest first, each as a real merge commit. |
+| [`plans/retired-merges.md`](plans/retired-merges.md) | R300, restated 2026-12-14: every `retired/*` tag merged onto `main`. **Done** (#366–#383): all 16 tags and PR #209 are in `main`'s history, and §4e shows no code was dropped. |
 | [`../.ai/patterns/README.md`](../.ai/patterns/README.md) | The golden patterns: where every new kind and instance goes, boundary by boundary, and what each boundary still owes. Approved through the approval card, 2026-12-04 to 2026-12-06. |
 | [`plans/run-on-any-screen.md`](plans/run-on-any-screen.md) | R314, proposed: Run on whatever displays the system reports (the ask, the picker, Settings › Presenting), one key and click map for both windows, and a clean second copy (RS1, RS2). |
 
@@ -128,6 +128,7 @@ and its proof folder are preserved historical evidence, not current acceptance.
 | Doc | Truth for |
 |---|---|
 | [`plans/chat-native-program.md`](plans/chat-native-program.md) | **The** chat + AI program: one chat, one plan; the §4.8 passes (R301-R303). |
+| [`plans/cs1-chat-layout.md`](plans/cs1-chat-layout.md) | Pass CS1 (chat program §4.8.5): the top bar names the open chat; the rail holds each activated AI unfolding its chats, Add an AI, and People and Content. Deleted when it lands. |
 | [`plans/chat-provider-runtime-adr.md`](plans/chat-provider-runtime-adr.md) | The provider runtime exception to the no-IPC law. |
 | [`plans/chat-project-storage.md`](plans/chat-project-storage.md) | R292: PC1a project archives, drafts, selection and machine awareness passed local and native verification. Standalone links and native resume remain PC1b qualification. |
 | [`plans/chat-project-native-execution.md`](plans/chat-project-native-execution.md) | Authorized PC1b execution and qualification gates for native resume and standalone project clients. |
