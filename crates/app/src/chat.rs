@@ -24,7 +24,6 @@ use dpl_ai_core::usage::TokenUsage;
 use dpl_ai_imagine::{ImagineCache, ImagineClient, ImaginePolicy, SystemImagineClient};
 use dpl_ai_profiles::ProviderProfileDraft;
 #[cfg(feature = "eguipilotai-devtools")]
-use dpl_chat_core::ChatDomain;
 use dpl_chat_core::{
     ChatEvent, ChatEventId, ChatSessionId, ContentChapter, ContentEpisode, ContentEpisodeId,
     ContentSlide, ContentSpine, ContentView, SessionGroup, SessionState, SessionSummary,
@@ -835,17 +834,17 @@ impl ChatWindowCoordinator {
                 }
                 ChatProofMode::Social => {
                     window
-                        .apply(dpl_chat_window::ChatWindowIntent::SelectDomain(
-                            ChatDomain::Social,
-                        ))
-                        .expect("the authored Social domain is valid");
+                        .apply(dpl_chat_window::ChatWindowIntent::SetOverlay(Some(
+                            dpl_chat_window::DomainOverlay::People,
+                        )))
+                        .expect("People opens over the chat");
                 }
                 ChatProofMode::Content => {
                     window
-                        .apply(dpl_chat_window::ChatWindowIntent::SelectDomain(
-                            ChatDomain::Content,
-                        ))
-                        .expect("the Content domain is valid");
+                        .apply(dpl_chat_window::ChatWindowIntent::SetOverlay(Some(
+                            dpl_chat_window::DomainOverlay::Content,
+                        )))
+                        .expect("Content opens over the chat");
                     // Load a REAL spine so the proof shows slides, not an
                     // empty board: the first census row, whatever it is.
                     if let Some(first) = window.content_episode_ids().first().cloned() {

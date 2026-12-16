@@ -4,10 +4,11 @@
 //! sessions and the transcripts on this machine, and paints what this says.
 
 use super::{
-    activation_color, cl, group_awaiting, icon_word_button, micro_heading, provider_mark,
-    provider_status, provider_tone, rail_subscriptions, sidebar_destination_button, sidebar_row,
-    status_dot, ChatWindow, ChatWindowIntent, DomainOverlay, NodeMetadata, PilotId, PilotKey,
-    ProviderView, Role, Tone, UiPilotExt, CLYFFY_ROW_ID, NEW_CHAT_ID, PROVIDERS_ID, SESSIONS_ID,
+    activation_color, active_session_count, cl, group_awaiting, icon_button, icon_word_button,
+    micro_heading, provider_mark, provider_status, provider_tone, rail_subscriptions,
+    sidebar_destination_button, sidebar_row, status_dot, ChatWindow, ChatWindowIntent,
+    DomainOverlay, NodeMetadata, PilotId, PilotKey, ProviderView, Role, Tone, UiPilotExt,
+    CLYFFY_ROW_ID, NEW_CHAT_ID, PROVIDERS_ID, SESSIONS_ID,
 };
 use dpl_ai_core::capability::Capability;
 use dpl_ai_core::provider::ProviderId;
@@ -401,60 +402,74 @@ impl ChatWindow {
         cl::patterns::accordion_body(ui, factor, full, |child| {
             let top = child.cursor().min.y;
             child.add_space(4.0);
-            // A failed scan of this computer's saved chats is said, not
-            // hidden behind "No chats yet".
-            if let Some(error) = self
-                .histories
-                .get(&id)
-                .and_then(|history| history.error.as_deref())
-            {
-                child.label(RichText::new(error).small().color(Tone::Coral.color()));
-            }
-            if unfolded.groups.is_empty() {
-                let empty = if self.rail.find.trim().is_empty() {
-                    "No chats yet"
-                } else {
-                    "No chat matches"
-                };
-                child.label(RichText::new(empty).small().color(cl::ink::SUBTLE));
-            }
-            for group in &unfolded.groups {
-                let heading = child
-                    .scope(|ui| micro_heading(ui, &group.heading.to_uppercase()))
-                    .response;
-                if !group.workspace.is_empty() {
-                    let _ = cl::tip(heading, &group.workspace);
-                }
-                for chat in &group.chats {
-                    self.chat_row(child, provider, chat, intents);
-                }
-            }
-            if unfolded.hidden > 0 {
-                let more = cl::tip(
-                    sidebar_destination_button(
-                        child,
-                        &format!("Show all ({} more)", unfolded.hidden),
-                        true,
-                    ),
-                    "Show every chat with this AI",
-                );
-                child.pilot_track(
-                    &more,
-                    NodeMetadata::new(
-                        SHOW_ALL_ID.child(&PilotKey::new(id.0)),
-                        Role::Button,
-                        "Show all",
-                    ),
-                );
-                if more.clicked() {
-                    intents.push(ChatWindowIntent::ShowAllChats(id));
-                }
-            }
+            self.ai_chats(child, provider, &unfolded, intents);
             child.add_space(4.0);
             let height = child.cursor().min.y - top;
             child.ctx().data_mut(|d| d.insert_temp(measured, height));
         });
         ui.add_space(2.0);
+    }
+
+    /// One AI's chats as the rail lists them: a failed scan said plainly,
+    /// the chats grouped General first then by project, and Show all. The
+    /// wide rail's accordion and the narrow rail's flyout both paint this.
+    fn ai_chats(
+        &self,
+        ui: &mut egui::Ui,
+        provider: &ProviderView,
+        unfolded: &Unfolded,
+        intents: &mut Vec<ChatWindowIntent>,
+    ) {
+        let id = provider.registration.manifest.descriptor.id;
+        // A failed scan of this computer's saved chats is said, not
+        // hidden behind "No chats yet".
+        if let Some(error) = self
+            .histories
+            .get(&id)
+            .and_then(|history| history.error.as_deref())
+        {
+            ui.label(RichText::new(error).small().color(Tone::Coral.color()));
+        }
+        if unfolded.groups.is_empty() {
+            let empty = if self.rail.find.trim().is_empty() {
+                "No chats yet"
+            } else {
+                "No chat matches"
+            };
+            ui.label(RichText::new(empty).small().color(cl::ink::SUBTLE));
+        }
+        for group in &unfolded.groups {
+            let heading = ui
+                .scope(|ui| micro_heading(ui, &group.heading.to_uppercase()))
+                .response;
+            if !group.workspace.is_empty() {
+                let _ = cl::tip(heading, &group.workspace);
+            }
+            for chat in &group.chats {
+                self.chat_row(ui, provider, chat, intents);
+            }
+        }
+        if unfolded.hidden > 0 {
+            let more = cl::tip(
+                sidebar_destination_button(
+                    ui,
+                    &format!("Show all ({} more)", unfolded.hidden),
+                    true,
+                ),
+                "Show every chat with this AI",
+            );
+            ui.pilot_track(
+                &more,
+                NodeMetadata::new(
+                    SHOW_ALL_ID.child(&PilotKey::new(id.0)),
+                    Role::Button,
+                    "Show all",
+                ),
+            );
+            if more.clicked() {
+                intents.push(ChatWindowIntent::ShowAllChats(id));
+            }
+        }
     }
 
     /// One chat under its AI: a live session or a transcript on this
@@ -523,31 +538,232 @@ impl ChatWindow {
     /// People and Content, as icons: their counts on hover, an overlay on
     /// click.
     pub(super) fn domain_icons(&self, ui: &mut egui::Ui, intents: &mut Vec<ChatWindowIntent>) {
-        ui.horizontal(|ui| {
-            let conversations = self.social.conversations().len();
-            let unread = self.social.total_unread();
-            let people = cl::tip(
-                icon_word_button(ui, "people", "People", true, false),
-                &format!("People: {conversations} conversations, {unread} unread"),
+        ui.horizontal(|ui| self.people_and_content(ui, true, intents));
+    }
+
+    /// People and Content, with their words in the wide rail and as icons
+    /// alone in the narrow one. The counts are in the tooltip either way.
+    fn people_and_content(
+        &self,
+        ui: &mut egui::Ui,
+        words: bool,
+        intents: &mut Vec<ChatWindowIntent>,
+    ) {
+        let conversations = self.social.conversations().len();
+        let unread = self.social.total_unread();
+        let people = if words {
+            icon_word_button(ui, "people", "People", true, false)
+        } else {
+            icon_button(ui, "people")
+        };
+        let people = cl::tip(
+            people,
+            &format!("People: {conversations} conversations, {unread} unread"),
+        );
+        let mut metadata = NodeMetadata::new(PEOPLE_ID, Role::Button, "People");
+        metadata.value = Some(format!("{conversations} conversations, {unread} unread"));
+        ui.pilot_track(&people, metadata);
+        if people.clicked() {
+            intents.push(ChatWindowIntent::SetOverlay(Some(DomainOverlay::People)));
+        }
+        let episodes = self.content.episodes.len();
+        let content = if words {
+            icon_word_button(ui, "content", "Content", true, false)
+        } else {
+            icon_button(ui, "content")
+        };
+        let content = cl::tip(
+            content,
+            &format!("Content: {episodes} episodes and templates"),
+        );
+        let mut metadata = NodeMetadata::new(CONTENT_ICON_ID, Role::Button, "Content");
+        metadata.value = Some(format!("{episodes} episodes"));
+        ui.pilot_track(&content, metadata);
+        if content.clicked() {
+            intents.push(ChatWindowIntent::SetOverlay(Some(DomainOverlay::Content)));
+        }
+    }
+
+    /// The narrow rail (CS1), for a window too narrow for the full one:
+    /// icons with tooltips. New chat, General, each signed-in AI (its chats
+    /// open beside it), Add an AI, People and Content, and the whole rail
+    /// in a list.
+    pub(super) fn narrow_rail(&self, ui: &mut egui::Ui, intents: &mut Vec<ChatWindowIntent>) {
+        let providers = self.runtime.provider_views();
+        let current = self.runtime.selected_provider_id();
+        ui.vertical_centered(|ui| {
+            ui.spacing_mut().item_spacing.y = cl::space::S2;
+            let target = self.runtime.selected_provider().map(|provider| {
+                (
+                    provider.registration.manifest.descriptor.id,
+                    provider.registration.manifest.descriptor.label,
+                )
+            });
+            let new_chat = cl::tip(
+                icon_button(ui, "new-chat"),
+                &match target {
+                    Some((_, label)) => format!("New chat with {label}"),
+                    None => "New chat — add an AI first".to_owned(),
+                },
             );
-            let mut metadata = NodeMetadata::new(PEOPLE_ID, Role::Button, "People");
-            metadata.value = Some(format!("{conversations} conversations, {unread} unread"));
-            ui.pilot_track(&people, metadata);
-            if people.clicked() {
-                intents.push(ChatWindowIntent::SetOverlay(Some(DomainOverlay::People)));
+            ui.pilot_track(
+                &new_chat,
+                NodeMetadata::new(
+                    NEW_CHAT_ID.child(&PilotKey::new("narrow")),
+                    Role::Button,
+                    "New chat",
+                ),
+            );
+            if new_chat.clicked() {
+                intents.push(ChatWindowIntent::OpenNewChat(target.map(|(id, _)| id)));
             }
-            let episodes = self.content.episodes.len();
-            let content = cl::tip(
-                icon_word_button(ui, "content", "Content", true, false),
-                &format!("Content: {episodes} episodes and templates"),
+
+            if self.clyffy.present {
+                let general = cl::tip(
+                    icon_word_button(ui, "general", "", true, self.general_open),
+                    "General — your chat with Clyffy, DevPULSE's own AI",
+                );
+                let mut metadata = NodeMetadata::new(
+                    CLYFFY_ROW_ID.child(&PilotKey::new("narrow")),
+                    Role::Tab,
+                    "General",
+                );
+                metadata.selected = Some(self.general_open);
+                ui.pilot_track(&general, metadata);
+                if general.clicked() {
+                    intents.push(ChatWindowIntent::SelectClyffy);
+                }
+            }
+
+            for provider in rail_subscriptions(&providers) {
+                self.narrow_ai(ui, provider, current, intents);
+            }
+
+            let add = cl::tip(
+                cl::patterns::bleed_glyph(
+                    ui,
+                    egui::Id::new("dpl_chat_providers_bleed_compact"),
+                    self.bleed,
+                ),
+                "Add an AI — a subscription you hold, or an API endpoint",
             );
-            let mut metadata = NodeMetadata::new(CONTENT_ICON_ID, Role::Button, "Content");
-            metadata.value = Some(format!("{episodes} episodes"));
-            ui.pilot_track(&content, metadata);
-            if content.clicked() {
-                intents.push(ChatWindowIntent::SetOverlay(Some(DomainOverlay::Content)));
+            let mut metadata = NodeMetadata::new(
+                PROVIDERS_ID.child(&PilotKey::new("compact")),
+                Role::Button,
+                "Add an AI",
+            );
+            metadata.value = Some(format!(
+                "{} active session{}",
+                active_session_count(&providers),
+                if active_session_count(&providers) == 1 {
+                    ""
+                } else {
+                    "s"
+                }
+            ));
+            ui.pilot_track(&add, metadata);
+            if add.clicked() {
+                intents.push(ChatWindowIntent::SetOverlay(Some(
+                    DomainOverlay::ProviderCatalog,
+                )));
+            }
+
+            self.people_and_content(ui, false, intents);
+
+            let everything = cl::tip(
+                ui.pilot_button(PilotId::new("chat.sidebar.picker"), "•••"),
+                "Show the whole list: every AI and its chats",
+            );
+            if everything.clicked() {
+                intents.push(ChatWindowIntent::SetOverlay(Some(DomainOverlay::Picker)));
             }
         });
+    }
+
+    /// One AI in the narrow rail: its mark, ringed while its chat is open,
+    /// with how many of its chats are working. A click opens its chats
+    /// beside it.
+    fn narrow_ai(
+        &self,
+        ui: &mut egui::Ui,
+        provider: &ProviderView,
+        current: Option<ProviderId>,
+        intents: &mut Vec<ChatWindowIntent>,
+    ) {
+        let descriptor = provider.registration.manifest.descriptor;
+        let id = descriptor.id;
+        let chats = self.rail_chats(provider);
+        let working = running(&chats);
+        let selected = current == Some(id) && !self.general_open;
+        let mark = ui
+            .scope(|ui| provider_mark(ui, descriptor.accent))
+            .response
+            .interact(Sense::click());
+        if selected {
+            ui.painter().circle_stroke(
+                mark.rect.center(),
+                mark.rect.width() * 0.5,
+                egui::Stroke::new(1.5, Tone::Cyan.color()),
+            );
+        }
+        if working > 0 {
+            ui.painter().circle_filled(
+                mark.rect.right_top() + egui::vec2(-4.0, 4.0),
+                4.0,
+                Tone::Cyan.color(),
+            );
+        }
+        let status = provider_status(&provider.registration);
+        let working_words = if working > 0 {
+            format!(" · {working} working")
+        } else {
+            String::new()
+        };
+        let mark = cl::tip(
+            mark,
+            &format!("{} — {status}{working_words}", descriptor.label),
+        );
+        let mut metadata = NodeMetadata::new(
+            AI_ROW_ID
+                .child(&PilotKey::new(id.0))
+                .child(&PilotKey::new("narrow")),
+            Role::Button,
+            descriptor.label,
+        );
+        metadata.value = Some(status);
+        metadata.selected = Some(selected);
+        ui.pilot_track(&mark, metadata);
+        let unfolded = unfold_chats(chats, &self.rail.find, self.rail.shows_all(id));
+        egui::Popup::menu(&mark)
+            .id(egui::Id::new(("chat.rail.flyout", id.0)))
+            .align(egui::RectAlign::RIGHT_START)
+            .width(260.0)
+            .show(|ui| {
+                ui.label(
+                    RichText::new(descriptor.label)
+                        .strong()
+                        .color(cl::ink::STRONG),
+                );
+                egui::ScrollArea::vertical()
+                    .id_salt(("chat.rail.flyout.scroll", id.0))
+                    .max_height(360.0)
+                    .show(ui, |ui| self.ai_chats(ui, provider, &unfolded, intents));
+                let new_chat = cl::tip(
+                    sidebar_destination_button(ui, "+  New chat", true),
+                    &format!("Start a new chat with {}", descriptor.label),
+                );
+                ui.pilot_track(
+                    &new_chat,
+                    NodeMetadata::new(
+                        NEW_CHAT_ID.child(&PilotKey::new(id.0)),
+                        Role::Button,
+                        format!("New chat with {}", descriptor.label),
+                    ),
+                );
+                if new_chat.clicked() {
+                    intents.push(ChatWindowIntent::OpenNewChat(Some(id)));
+                }
+            });
     }
 }
 
@@ -556,7 +772,7 @@ impl ChatWindow {
     /// a window. People keeps the selected conversation's draft, which the
     /// Social tab's composer used to hold.
     pub(super) fn domain_overlay(&self, ui: &mut egui::Ui, intents: &mut Vec<ChatWindowIntent>) {
-        let overlay = self.domain_states.ai.overlay.clone();
+        let overlay = self.overlay.clone();
         let (title, id) = match overlay {
             Some(DomainOverlay::People) => ("People", PEOPLE_ID),
             Some(DomainOverlay::Content) => ("Content", CONTENT_ICON_ID),
@@ -646,6 +862,16 @@ impl ChatWindow {
                 value: draft,
             });
         }
+        // Sending waits on a connected transport; the button says why.
+        let reason = self.social.transport().reason();
+        let send = cl::tip(ui.add_enabled(false, egui::Button::new("Send")), reason);
+        let mut metadata = NodeMetadata::new(
+            PEOPLE_ID.child(&PilotKey::new("send")),
+            Role::Button,
+            "Send message",
+        );
+        metadata.description = Some(reason.to_owned());
+        ui.pilot_track(&send, metadata);
     }
 }
 

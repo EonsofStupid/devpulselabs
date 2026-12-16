@@ -72,16 +72,28 @@ before it merges.
    it, its project and its state. General's header folds in, so each fact
    shows once.
 6. **The narrow rail** shows icons with tooltips; an AI's icon opens its
-   chats as a flyout.
+   chats as a flyout. From the top: New chat, General, each signed-in AI,
+   Add an AI, People and Content, and the whole rail in a list. The flyout
+   and the wide rail paint one shared chat list.
 7. **Delete what CS1 replaces:**
    - the tabs: `AiTab`, `SelectProviderTab`, `SelectMoreAis`,
      `connected_tabs`, `focused_provider_tab`, `provider_tab_header`,
      `ModeTab`;
    - the More AIs page;
    - the tab pilot ids;
-   - the More AIs proof modes.
+   - the More AIs proof modes;
+   - *(amended 2026-12-15, reality: the overlays of step 4 replaced
+     them)* the full-page Content and Social views: `ChatDomain`,
+     `SelectDomain`, the per-domain view state, and the composer's Content
+     and Social branches. One `overlay` field remains.
 
-   General's backing moves to `SelectClyffy`.
+   General's backing moves to `SelectClyffy`. What a deleted view said
+   moves, not drops:
+   - More AIs' next step, scan words and reason go onto the catalog's
+     tiles, and the catalog lists the AIs you can act on first;
+   - the Social composer's disabled Send, with the transport's reason,
+     goes into the People overlay;
+   - the Social and Content proof modes open the overlays.
 8. **Tests, scenarios, proof:**
    - the window tests and the eight scenarios that named tabs are rewritten;
    - new: a two-AI switch scenario, and a People/Content overlay scenario;
@@ -94,8 +106,11 @@ The window only paints and asks. The host keeps:
 - the history catalog;
 - the archive, to which a rename's title is written.
 
-New intents: `ToggleAiRow`, `ShowAllChats`, `RenameChat`, and
-`SetOverlay(People | Content)`.
+New intents: `ToggleAiRow`, `ShowAllChats`, `FindChats`, `RenameChat`,
+and `SetOverlay(People | Content)`. Gone: `SelectProviderTab`,
+`SelectMoreAis`, `SelectDomain`. The runtime gains `rename_session`
+(trimmed; an empty or overlong name is refused); the host's autosave
+keeps the archive, so a rename needs no host change.
 
 ## 6. Proof
 
@@ -103,7 +118,8 @@ New intents: `ToggleAiRow`, `ShowAllChats`, `RenameChat`, and
 - **Window tests:** no tab row; two AIs open; the top bar follows the
   selected chat; renaming; the overlays; the narrow rail.
 - **Shots** of the real window at the three sizes, sequentially.
-- **The operator's review** before merge.
+- **The operator's review** on the rebuilt exe, after the merge on the
+  local gate (R304; the operator, 2026-12-15: merge on green).
 
 ## 7. Risks
 
@@ -115,4 +131,13 @@ New intents: `ToggleAiRow`, `ShowAllChats`, `RenameChat`, and
 
 ## 8. Evidence
 
-To fill as steps land.
+- Step 1: `cl::patterns::unfold` and `accordion_body`; the shell rail uses
+  them; shell tests pass (37).
+- Step 2: `rail.rs` model with unit tests.
+- Steps 3–4: the rail and the People/Content overlays; window tests 97.
+- Step 5: `open_chat.rs`; runtime `rename_session` with its test; window
+  tests cover the bar, renaming (Enter keeps, Esc leaves) and the bar at
+  720 px.
+- Steps 6–7: the narrow rail with its flyout test; the tabs, More AIs,
+  `ChatDomain` and the full-page views deleted; window tests 96, core 29,
+  ColdLight 73.
