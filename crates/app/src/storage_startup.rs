@@ -1047,11 +1047,6 @@ mod tests {
         let mut startup = page(&program, true, None);
         startup.bring = Some(bring_in(&program, &program, &startup.ctx).unwrap());
         let mut harness = pages(startup);
-        harness.run_steps(1);
-        assert!(
-            harness.query_by_label("Quit").is_none(),
-            "no quitting mid-copy"
-        );
         until_opened(&mut harness);
         assert!(harness.state().opened, "{:?}", harness.state().error);
         let library = program.join("library");
@@ -1084,6 +1079,28 @@ mod tests {
             locations,
             "the old tree's record is only read"
         );
+    }
+
+    /// While the first start's copy runs, its progress shows and there is
+    /// no Quit: quitting would leave half a copy behind. The copy here never
+    /// ends, so the check can't race a fast machine.
+    #[test]
+    fn no_quit_while_the_first_start_copies() {
+        let program = folder("program");
+        let mut startup = page(&program, true, None);
+        let (_send, done) = mpsc::channel();
+        startup.bring = Some(Moving {
+            progress: Arc::new(dpl_roots::MoveProgress::default()),
+            done,
+        });
+        let mut harness = pages(startup);
+        harness.run_steps(2);
+        assert!(harness.query_by_label("Bringing in your library").is_some());
+        assert!(
+            harness.query_by_label("Quit").is_none(),
+            "no quitting mid-copy"
+        );
+        assert!(!harness.state().opened);
     }
 
     /// A first start whose copy can't happen says why, touches nothing, and
