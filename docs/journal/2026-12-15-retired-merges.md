@@ -23,27 +23,36 @@ then read `main`'s run.
 
 ## Exact next step
 
-Step 2 is done: `crates/chat/window/src/rail.rs` (`RailChat`, `ChatKey`,
-`unfold_chats`, `running`, `RailState`), with 5 tests. Its items are unused
-until step 3 wires them in, so expect dead-code warnings until then.
+Steps 1 to 4 are committed on `feat/chat-layout-cs1` (latest `e3801fb7`).
+- The rail is live in `crates/chat/window/src/rail.rs` (`ai_rail`,
+  `rail_top`, `ai_section`, `chat_row`, `domain_icons`, `domain_overlay`).
+- 97 window tests pass and drift is 242.
+- A real-window shot (`chat-native-proof --state ai`) shows the rail.
 
-**CS1 step 3: paint the rail** (`ai_sidebar`,
-`crates/chat/window/src/lib.rs` about 2628):
-- add a `rail: rail::RailState` field to `ChatWindow`;
-- build each activated AI's `RailChat`s from `provider.sessions` (live,
-  recency `u64::MAX - index`) and its history index (saved, recency
-  `modified_millis`);
-- paint, from the top: Find a chat (binds `rail.find`) and New chat; Clyffy,
-  pinned; each AI's row through `cl::patterns::unfold` and `accordion_body`,
-  with group headings and "Show all"; Add an AI
-  (`SetOverlay(Some(ProviderCatalog))`); People and Content icons; the
-  footer.
-- New intents: `ToggleAiRow(ProviderId)` and `ShowAllChats(ProviderId)`.
-- Keep the pilot ids `SESSIONS_ID/<provider>/<session>`,
-  `…/history/<locator>`, `CLYFFY_ROW_ID` and `NEW_CHAT_ID/sidebar`.
+**CS1 step 5: the top bar names the open chat.** `title_and_tabs`
+(`crates/chat/window/src/lib.rs`, about 2423) becomes `open_chat_bar`:
+- the brand mark, the open chat's title, the AI's accent and name, its
+  project (`rail::project_name`), and Ready or Thinking;
+- the window controls, as now;
+- a rename intent, `RenameChat { provider, session, title }`, which writes
+  the session's title (find where the runtime holds titles).
 
-Then steps 4 to 8: the overlays, the top bar, the narrow rail, the
-deletions, then the tests, scenarios and shots (plan §4).
+Fold `general_header` (about 4036) and the provider header row (about
+3870) into it, so each fact shows once.
+
+**Then step 7, the deletions:**
+- `AiTab`, `SelectProviderTab`, `SelectMoreAis`, `connected_tabs`,
+  `focused_provider_tab`, `ModeTab`;
+- the More AIs page;
+- the tab ids;
+- the `MoreAis` proof modes in `crates/app/src/chat.rs` and
+  `chat_native_proof.rs`.
+
+`SelectDomain(Ai)` carries "General selects its backing": move that to
+`SelectClyffy`.
+
+**Then:** step 6 (the narrow rail), step 8 (the tests, the 8 scenarios and
+the 3 shots), the gate, the PR, and the operator's review.
 
 ## Landmines
 
