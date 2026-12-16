@@ -52,6 +52,7 @@ mod bots;
 pub mod connectors;
 pub mod new_chat;
 mod projects;
+mod rail;
 pub use projects::{
     ProjectChoice, ProjectView, PROJECTS_ID, PROJECT_COPY_ID, PROJECT_LABEL_ID, PROJECT_OPEN_ID,
     PROJECT_RETRY_ID, PROJECT_SELECT_ID, PROJECT_SETUP_ID, PROJECT_WORKSPACE_ID,
