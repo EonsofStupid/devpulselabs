@@ -464,8 +464,8 @@ impl Drive {
                     "next": "The operator said no. Do not retry this action; their note says why."
                 }));
             }
-            FoldAction::Send | FoldAction::ApproveEdited => {
-                // A permission card offers neither; keep it open.
+            FoldAction::Send | FoldAction::ApproveEdited | FoldAction::Choose => {
+                // A permission card offers none of these; keep it open.
                 self.pending = Some(pending);
             }
         }

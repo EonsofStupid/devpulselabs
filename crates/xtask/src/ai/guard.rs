@@ -403,6 +403,7 @@ mod tests {
                 choices: Vec::new(),
                 example: TEXT.to_owned(),
                 scopes: Vec::new(),
+                questions: Vec::new(),
             },
             1,
         )
