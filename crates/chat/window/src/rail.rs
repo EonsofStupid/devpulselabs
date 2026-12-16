@@ -438,16 +438,37 @@ impl ChatWindow {
             };
             ui.label(RichText::new(empty).small().color(cl::ink::SUBTLE));
         }
-        for group in &unfolded.groups {
-            let heading = ui
-                .scope(|ui| micro_heading(ui, &group.heading.to_uppercase()))
+        if !unfolded.groups.is_empty() {
+            // The list exists only when there are chats, so "it is visible"
+            // is the honest test that an AI's chats surfaced.
+            let list = ui
+                .scope(|ui| {
+                    for group in &unfolded.groups {
+                        let heading = ui
+                            .scope(|ui| micro_heading(ui, &group.heading.to_uppercase()))
+                            .response;
+                        if !group.workspace.is_empty() {
+                            let _ = cl::tip(heading, &group.workspace);
+                        }
+                        for chat in &group.chats {
+                            self.chat_row(ui, provider, chat, intents);
+                        }
+                    }
+                })
                 .response;
-            if !group.workspace.is_empty() {
-                let _ = cl::tip(heading, &group.workspace);
-            }
-            for chat in &group.chats {
-                self.chat_row(ui, provider, chat, intents);
-            }
+            let shown: usize = unfolded.groups.iter().map(|group| group.chats.len()).sum();
+            let mut metadata = NodeMetadata::new(
+                AI_ROW_ID
+                    .child(&PilotKey::new(id.0))
+                    .child(&PilotKey::new("chats")),
+                Role::List,
+                format!(
+                    "{}'s chats",
+                    provider.registration.manifest.descriptor.label
+                ),
+            );
+            metadata.value = Some(format!("{} chats", shown + unfolded.hidden));
+            ui.pilot_track(&list, metadata);
         }
         if unfolded.hidden > 0 {
             let more = cl::tip(
@@ -783,12 +804,11 @@ impl ChatWindow {
             (ui.max_rect().width() * 0.86).max(fluid.panel_width() * 2.0),
             ui.max_rect().height() * 0.82,
         );
-        let mut open = true;
         egui::Window::new(title)
             .id(egui::Id::new(id.as_str()))
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .fixed_size(size)
-            .open(&mut open)
+            .title_bar(false)
             .collapsible(false)
             .frame(
                 egui::Frame::new()
@@ -798,6 +818,29 @@ impl ChatWindow {
                     .inner_margin(egui::Margin::same(12)),
             )
             .show(ui.ctx(), |ui| {
+                // Its own header, so the one way to close it has a name an
+                // agent and a screen reader can find.
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(title).strong().color(cl::ink::STRONG));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let close = cl::tip(
+                            ui.button("Close"),
+                            &format!("Close {title} and go back to your chat"),
+                        );
+                        ui.pilot_track(
+                            &close,
+                            NodeMetadata::new(
+                                id.child(&PilotKey::new("close")),
+                                Role::Button,
+                                format!("Close {title}"),
+                            ),
+                        );
+                        if close.clicked() {
+                            intents.push(ChatWindowIntent::SetOverlay(None));
+                        }
+                    });
+                });
+                ui.separator();
                 let height = ui.available_height();
                 let left = (ui.available_width() * 0.32).clamp(220.0, 320.0);
                 ui.horizontal_top(|ui| {
@@ -823,9 +866,6 @@ impl ChatWindow {
                     );
                 });
             });
-        if !open {
-            intents.push(ChatWindowIntent::SetOverlay(None));
-        }
     }
 
     /// The selected conversation's draft, kept as it is typed.

@@ -94,9 +94,6 @@ pub const CONTENT_REFRESH_ID: PilotId = PilotId::new("chat.sidebar.content.refre
 pub const CONTENT_BOARD_ID: PilotId = PilotId::new("chat.content.board");
 /// The banner naming which past transcript the pane is drawing.
 pub const HISTORY_BANNER_ID: PilotId = PilotId::new("chat.history.banner");
-/// The RECENT CHATS heading. It exists ONLY when transcripts were found, so
-/// its presence is the honest assertion for "the operator's chats surfaced".
-pub const HISTORY_SECTION_ID: PilotId = PilotId::new("chat.sidebar.sessions.history");
 pub const ROUTE_ID: PilotId = PilotId::new("chat.context.route");
 pub const SHOW_MAIN_ID: PilotId = PilotId::new("chat.window.show-main");
 pub const QUIT_ID: PilotId = PilotId::new("chat.window.quit");

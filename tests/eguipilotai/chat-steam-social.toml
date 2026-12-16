@@ -29,7 +29,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.ai"
+id = "chat.primary/chat.open"
 
 [[steps]]
 kind = "expect"
@@ -38,7 +38,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.social"
+id = "chat.primary/chat.rail.people"
 
 [[steps]]
 kind = "expect"
@@ -101,7 +101,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.mode.social"
+id = "chat.primary/chat.rail.people"
 
 [[steps]]
 kind = "expect"
@@ -123,7 +123,7 @@ kind = "expect"
 type = "disabled"
 
 [steps.expectation.target]
-id = "chat.primary/chat.composer.send"
+id = "chat.primary/chat.rail.people/send"
 
 [[steps]]
 kind = "action"
@@ -132,7 +132,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.mode.ai"
+id = "chat.primary/chat.rail.people/close"
 
 [[steps]]
 kind = "action"

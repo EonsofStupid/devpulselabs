@@ -295,8 +295,8 @@ new crate:
 crates/chat/window/src/
   lib.rs            ChatWindow — composes the screen from the modules below
   launcher.rs       status-bar launcher (the WindowAccessory hookup)
-  tabs.rs           provider tabs (R7, R31, R34) — presence dot, unread badge
-  sidebar.rs        the extended sidebar: that provider's sessions, general + per project (R31, R9)
+  open_chat.rs      the bar naming the open chat, renamed in place (CS1)
+  rail.rs           the rail: each activated AI and its chats, general + per project; People and Content (CS1; R31, R9)
   conversation.rs   message list, streaming text + caret, tool/result rows
   composer.rs       text field, Enter sends (R20), chips (Assist, Attach, Media, model), route chip (R3)
   commands.rs       /route /model /routines typeahead with guided values (R20)

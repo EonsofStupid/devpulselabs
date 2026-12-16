@@ -1,16 +1,18 @@
-# C2b proof: Chat opens on General, then one tab per ready AI, then More AIs;
-# the composer carries one `+` menu and mode chips. Every step asserts the
-# accessibility checklist as it goes: the control's role and name (located by
-# them), its value or selected state, the popup's focus trap and focus return.
+# C2b proof, under CS1: Chat opens on General, which the bar names; General's
+# one control picks the signed-in AI that powers it; the rail holds each
+# activated AI; Add an AI says what every other AI needs; the composer
+# carries one `+` menu and mode chips. Every step asserts the accessibility
+# checklist as it goes: the control's role and name (located by them), its
+# value or selected state, the popup's focus trap and focus return.
 #
 # `chat-authored` is deterministic: Codex is Ready and Gemini Experimental
-# (both earn a tab), Claude is Blocked and Grok is signed out (both live under
-# More AIs). The fixture's Codex advertises Tools, Plans, Attachments and
-# Images but not Modes, so Thinking is withheld and Web search is offered.
+# (both activated), Claude is Blocked and Grok is signed out (neither). The
+# fixture's Codex advertises Tools, Plans, Attachments and Images but not
+# Modes, so Thinking is withheld and Web search is offered.
 #
 # Nothing here signs in or sends: the Grok sign-in button is only asserted
 # present, and no message is typed.
-id = "chat-general-tabs-composer"
+id = "chat-general-composer"
 fixture = "chat-authored"
 record = true
 
@@ -46,31 +48,18 @@ type = "click"
 [steps.action.target]
 id = "chat.primary/chat.overlay/interaction-1003/reject"
 
-# General is first and open: a tab by role and name, saying it is selected.
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "visible"
-
-[steps.expectation.target]
-role = "tab"
-name = "General"
-
-[steps.expectation.target.viewport]
-key = "chat.primary"
-
+# General is open, and the bar names it.
 [[steps]]
 kind = "expect"
 
 [steps.expectation]
 type = "value"
-value = "selected"
+value = "General"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.ai"
+id = "chat.primary/chat.open"
 
+# Its one control: which signed-in AI powers it.
 [[steps]]
 kind = "expect"
 
@@ -78,11 +67,27 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
+role = "button"
+name = "Choose what powers General"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
 id = "chat.primary/chat.general"
 
-# Its backing is chosen from the signed-in AIs only: Codex and Gemini, never
-# the signed-out Grok.
+[[steps]]
+kind = "wait"
+milliseconds = 300
 
+# Chosen from the signed-in AIs only: Codex and Gemini, never the
+# signed-out Grok.
 [[steps]]
 kind = "expect"
 
@@ -115,29 +120,38 @@ value = 0
 [steps.expectation.target]
 id = "chat.primary/chat.general.backing/grok"
 
-# The ready AIs have tabs; the others do not.
-
 [[steps]]
-kind = "expect"
+kind = "action"
 
-[steps.expectation]
-type = "visible"
+[steps.action]
+type = "press"
+key = "Escape"
 
-[steps.expectation.target]
-role = "tab"
-name = "Codex"
-
-[steps.expectation.target.viewport]
+[steps.action.viewport]
 key = "chat.primary"
 
 [[steps]]
+kind = "wait"
+milliseconds = 300
+
+# The activated AIs have rows in the rail; the others do not.
+[[steps]]
 kind = "expect"
 
 [steps.expectation]
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.provider/gemini"
+id = "chat.primary/chat.rail.ai/codex"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.rail.ai/gemini"
 
 [[steps]]
 kind = "expect"
@@ -147,7 +161,7 @@ type = "count"
 value = 0
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.provider/grok"
+id = "chat.primary/chat.rail.ai/grok"
 
 [[steps]]
 kind = "expect"
@@ -157,33 +171,9 @@ type = "count"
 value = 0
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.provider/claude"
+id = "chat.primary/chat.rail.ai/claude"
 
-# MORE AIS — a tab page listing every other AI with its state.
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "visible"
-
-[steps.expectation.target]
-role = "tab"
-name = "More AIs"
-
-[steps.expectation.target.viewport]
-key = "chat.primary"
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "value"
-value = "not selected"
-
-[steps.expectation.target]
-id = "chat.primary/chat.mode.more-ais"
-
+# ADD AN AI — the catalog says what every other AI needs next.
 [[steps]]
 kind = "action"
 
@@ -191,7 +181,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.mode.more-ais"
+id = "chat.primary/chat.sidebar.providers"
 
 [[steps]]
 kind = "wait"
@@ -201,31 +191,11 @@ milliseconds = 300
 kind = "expect"
 
 [steps.expectation]
-type = "value"
-value = "selected"
-
-[steps.expectation.target]
-id = "chat.primary/chat.mode.more-ais"
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "value"
-value = "not selected"
-
-[steps.expectation.target]
-id = "chat.primary/chat.mode.ai"
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
 type = "visible"
 
 [steps.expectation.target]
-role = "list"
-name = "More AIs"
+role = "dialog"
+name = "AI provider catalog"
 
 [steps.expectation.target.viewport]
 key = "chat.primary"
@@ -238,7 +208,7 @@ type = "value"
 value = "Sign in"
 
 [steps.expectation.target]
-id = "chat.primary/chat.more-ais/grok"
+id = "chat.primary/chat.provider.catalog/grok"
 
 [[steps]]
 kind = "expect"
@@ -248,21 +218,10 @@ type = "value"
 value = "Not on this computer"
 
 [steps.expectation.target]
-id = "chat.primary/chat.more-ais/claude"
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "count"
-value = 0
-
-[steps.expectation.target]
-id = "chat.primary/chat.more-ais/codex"
+id = "chat.primary/chat.provider.catalog/claude"
 
 # One tap leads into the existing setup flow: the connection card and its
-# sign-in button appear on the same page. The button is NOT pressed.
-
+# sign-in button appear in the chat pane.
 [[steps]]
 kind = "action"
 
@@ -270,7 +229,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.more-ais/grok"
+id = "chat.primary/chat.provider.catalog/grok"
 
 [[steps]]
 kind = "wait"
@@ -285,7 +244,19 @@ type = "visible"
 [steps.expectation.target]
 id = "chat.primary/chat.provider.login/grok"
 
-# A READY TAB — the rail scopes to it and the tab says so.
+# A Codex chat: the bar names it, and the composer below is Codex's.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.rail.ai/codex"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
 
 [[steps]]
 kind = "action"
@@ -294,7 +265,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.mode.provider/codex"
+id = "chat.primary/chat.sidebar.sessions/codex/chat-101"
 
 [[steps]]
 kind = "wait"
@@ -305,20 +276,10 @@ kind = "expect"
 
 [steps.expectation]
 type = "value"
-value = "selected"
+value = "Choice poll redesign"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.provider/codex"
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "value"
-value = "not selected"
-
-[steps.expectation.target]
-id = "chat.primary/chat.mode.more-ais"
+id = "chat.primary/chat.open"
 
 # THE `+` MENU — one control, closed until asked.
 
@@ -612,7 +573,6 @@ value = "off"
 id = "chat.primary/chat.composer.mode/web-search"
 
 # General is the way back.
-
 [[steps]]
 kind = "action"
 
@@ -620,7 +580,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.mode.ai"
+id = "chat.primary/chat.clyffy.session"
 
 [[steps]]
 kind = "wait"
@@ -631,10 +591,10 @@ kind = "expect"
 
 [steps.expectation]
 type = "value"
-value = "selected"
+value = "General"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.ai"
+id = "chat.primary/chat.open"
 
 [[steps]]
 kind = "action"
