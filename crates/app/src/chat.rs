@@ -96,11 +96,6 @@ pub enum ChatProofMode {
     ProjectsCompact,
     NewChat,
     NewChatCompact,
-    /// The More AIs tab at 1100x700 (AH1a). View-only, so it also runs live,
-    /// on this machine's real catalog and scan.
-    MoreAis,
-    /// The More AIs tab at the 720x560 minimum.
-    MoreAisCompact,
     /// The connectors panel over Codex, with authored servers in every
     /// state a live Codex reports (retired merge 10b).
     Connectors,
@@ -108,12 +103,6 @@ pub enum ChatProofMode {
 
 #[cfg(feature = "eguipilotai-devtools")]
 impl ChatProofMode {
-    /// A state that only arranges the view, so it may run without the
-    /// authored fixture: it cannot activate a provider or reach Social.
-    pub const fn view_only(self) -> bool {
-        matches!(self, Self::MoreAis | Self::MoreAisCompact)
-    }
-
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "approval" => Some(Self::Approval),
@@ -137,8 +126,6 @@ impl ChatProofMode {
             "new-chat-compact" => Some(Self::NewChatCompact),
             "projects" => Some(Self::Projects),
             "projects-compact" => Some(Self::ProjectsCompact),
-            "more-ais" => Some(Self::MoreAis),
-            "more-ais-compact" => Some(Self::MoreAisCompact),
             "connectors" => Some(Self::Connectors),
             _ => None,
         }
@@ -768,21 +755,11 @@ impl ChatWindowCoordinator {
             #[cfg(feature = "eguipilotai-devtools")]
             if matches!(
                 proof_mode,
-                Some(
-                    ChatProofMode::Compact
-                        | ChatProofMode::MoreAisCompact
-                        | ChatProofMode::NewChatCompact
-                )
+                Some(ChatProofMode::Compact | ChatProofMode::NewChatCompact)
             ) {
                 registry
                     .update_geometry(id, Some([32, 32]), WindowGeometry::MINIMUM)
                     .expect("the authored compact proof geometry is valid");
-            }
-            #[cfg(feature = "eguipilotai-devtools")]
-            if proof_mode == Some(ChatProofMode::MoreAis) {
-                registry
-                    .update_geometry(id, Some([32, 32]), [1100, 700])
-                    .expect("the More AIs proof geometry is valid");
             }
             #[cfg(feature = "eguipilotai-devtools")]
             if matches!(
@@ -839,14 +816,7 @@ impl ChatWindowCoordinator {
             window.observe_content(read_content_view());
         }
         #[cfg(feature = "eguipilotai-devtools")]
-        if let Some(mode) = proof_mode.filter(|mode| mode.view_only()) {
-            window
-                .apply(dpl_chat_window::ChatWindowIntent::SelectMoreAis)
-                .expect("More AIs is always a tab");
-            tracing::debug!(?mode, "More AIs proof view");
-        }
-        #[cfg(feature = "eguipilotai-devtools")]
-        if let Some(mode) = proof_mode.filter(|mode| !mode.view_only()) {
+        if let Some(mode) = proof_mode {
             if mode != ChatProofMode::Approval {
                 window
                     .apply(dpl_chat_window::ChatWindowIntent::DismissInteraction(
@@ -1074,9 +1044,7 @@ impl ChatWindowCoordinator {
                 | ChatProofMode::Compact
                 | ChatProofMode::Snapped
                 | ChatProofMode::Projects
-                | ChatProofMode::ProjectsCompact
-                | ChatProofMode::MoreAis
-                | ChatProofMode::MoreAisCompact => {}
+                | ChatProofMode::ProjectsCompact => {}
             }
         }
         #[cfg(feature = "eguipilotai-devtools")]

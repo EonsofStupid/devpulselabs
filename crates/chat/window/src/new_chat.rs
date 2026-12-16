@@ -102,7 +102,7 @@ impl ChatWindow {
         self.history_page = None;
         self.library_open = false;
         self.domain = ChatDomain::Ai;
-        self.ai_tab = AiTab::Provider(provider);
+        self.general_open = false;
         self.request_composer_focus();
         Ok(())
     }

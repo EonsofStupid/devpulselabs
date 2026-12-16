@@ -78,6 +78,30 @@ pub(crate) fn project_name(workspace: &str) -> String {
         .to_owned()
 }
 
+/// A chat's state in plain words, the same in the rail and the open-chat
+/// bar. A chat not started yet is ready.
+pub(crate) fn state_word(state: Option<SessionState>) -> &'static str {
+    match state {
+        Some(SessionState::Running) => "working",
+        Some(SessionState::Attention) => "needs attention",
+        Some(SessionState::Failed) => "failed",
+        Some(SessionState::Expired) => "expired",
+        Some(SessionState::ReadOnly) => "read only",
+        Some(SessionState::Idle) | None => "ready",
+    }
+}
+
+/// The colour that carries [`state_word`].
+pub(crate) fn state_tone(state: Option<SessionState>) -> egui::Color32 {
+    match state {
+        Some(SessionState::Running) => Tone::Cyan.color(),
+        Some(SessionState::Attention | SessionState::ReadOnly) => Tone::Amber.color(),
+        Some(SessionState::Failed) => Tone::Coral.color(),
+        Some(SessionState::Expired) => cl::ink::SUBTLE,
+        Some(SessionState::Idle) | None => Tone::Lime.color(),
+    }
+}
+
 /// Orders, filters and caps one AI's chats. `find` keeps the chats whose
 /// title contains it (ignoring case). The newest [`LATEST`] are shown unless
 /// `show_all`, and the cap is taken before grouping, so the newest chats are
@@ -447,14 +471,7 @@ impl ChatWindow {
             ChatKey::Live(session) => {
                 let selected = self.runtime.selected_provider_id() == Some(id)
                     && provider.active_session == Some(session);
-                let state = match chat.state {
-                    Some(SessionState::Running) => "working",
-                    Some(SessionState::Attention) => "needs attention",
-                    Some(SessionState::Failed) => "failed",
-                    Some(SessionState::Expired) => "expired",
-                    Some(SessionState::ReadOnly) => "read only",
-                    Some(SessionState::Idle) | None => "ready",
-                };
+                let state = state_word(chat.state);
                 let response = sidebar_row(ui, &format!("{}\n   {state}", chat.title), selected);
                 let mut metadata = NodeMetadata::new(
                     SESSIONS_ID

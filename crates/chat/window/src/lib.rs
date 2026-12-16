@@ -51,6 +51,7 @@ use std::path::PathBuf;
 mod bots;
 pub mod connectors;
 pub mod new_chat;
+mod open_chat;
 mod projects;
 mod rail;
 pub use projects::{
@@ -63,13 +64,6 @@ pub const RESUME_CHAT_ID: PilotId = PilotId::new("chat.session.resume");
 pub const REFRESH_NATIVE_CHATS_ID: PilotId = PilotId::new("chat.sessions.refresh-native");
 
 pub const LAUNCHER_ID: PilotId = PilotId::new("shell.window.chat");
-/// The General tab — the AI domain's home, Clyffy's house session. Its id
-/// predates the name and stays, so every scenario that drives it still does.
-pub const AI_MODE_ID: PilotId = PilotId::new("chat.mode.ai");
-/// The More AIs tab: every known AI that has not earned a tab of its own.
-pub const MORE_AIS_TAB_ID: PilotId = PilotId::new("chat.mode.more-ais");
-/// The More AIs page; each row is `chat.more-ais/<provider>`.
-pub const MORE_AIS_ID: PilotId = PilotId::new("chat.more-ais");
 /// The trust dialog (AH1b) and its parts: `chat.trust/read|change|run|allow|deny`.
 pub const TRUST_ID: PilotId = PilotId::new("chat.trust");
 /// The "Trust…" button in an AI's header: `chat.trust.edit/<provider>`.
@@ -86,15 +80,13 @@ struct TrustDialog {
     project: String,
     draft: Grant,
 }
-/// The General tab's header: Clyffy's house session and what backs it.
+/// General's picker in the open-chat bar: which signed-in AI powers
+/// Clyffy's house session.
 pub const GENERAL_ID: PilotId = PilotId::new("chat.general");
 /// One "backed by" choice per signed-in AI: `chat.general.backing/<provider>`.
 pub const GENERAL_BACKING_ID: PilotId = PilotId::new("chat.general.backing");
 pub const ROOM_LIBRARY_ID: PilotId = PilotId::new("chat.library");
 
-pub const SOCIAL_MODE_ID: PilotId = PilotId::new("chat.mode.social");
-pub const CONTENT_MODE_ID: PilotId = PilotId::new("chat.mode.content");
-pub const PROVIDER_TAB_ID: PilotId = PilotId::new("chat.mode.provider");
 pub const CONTENT_ID: PilotId = PilotId::new("chat.sidebar.content");
 /// Its OWN id, not a child of [`CONTENT_ID`] — census children are keyed by
 /// show name, and a show called "refresh" would otherwise collide with it.
@@ -261,25 +253,9 @@ impl Composition {
     }
 }
 
-/// Which tab the AI domain is showing.
-///
-/// The strip reads, left to right: General, one tab per AI that is installed
-/// and signed in, then More AIs. A provider tab is earned by activation and
-/// nothing else, so signing out takes the tab away without an intent.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum AiTab {
-    /// Clyffy's house session, backed by the AI the operator assigned.
-    #[default]
-    General,
-    /// One AI that is installed and signed in.
-    Provider(ProviderId),
-    /// Every other known AI, its state, and one tap into its setup.
-    MoreAis,
-}
-
-/// What an AI on the More AIs page needs before it can earn a tab.
+/// What an AI that is not ready yet needs next, as the catalog says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MoreAiState {
+pub enum SetupStep {
     /// Installed; it needs the operator to sign in.
     SignIn,
     /// A desktop app the scan found: DevPULSE can open it (or bring it to
@@ -291,7 +267,7 @@ pub enum MoreAiState {
     NotOnThisComputer,
 }
 
-impl MoreAiState {
+impl SetupStep {
     pub const fn label(self) -> &'static str {
         match self {
             Self::SignIn => "Sign in",
@@ -301,8 +277,30 @@ impl MoreAiState {
         }
     }
 
-    /// The order More AIs lists its rows in: what the operator can act on
-    /// first, then what needs an install, then what this computer cannot run.
+    /// The colour the step reads in: amber to sign in, lime to open, cyan to
+    /// install, quiet when there is nothing to do here yet.
+    fn tone(self) -> Color32 {
+        match self {
+            Self::SignIn => Tone::Amber.color(),
+            Self::Open => Tone::Lime.color(),
+            Self::Install => Tone::Cyan.color(),
+            Self::NotOnThisComputer => cl::ink::SUBTLE,
+        }
+    }
+
+    /// What a tap leads to, in the tile's tooltip.
+    const fn next(self) -> &'static str {
+        match self {
+            Self::SignIn => "sign in",
+            Self::Open => "open it",
+            Self::Install => "install it",
+            Self::NotOnThisComputer => "see what it needs",
+        }
+    }
+
+    /// The order the catalog lists AIs that are not ready: what the operator
+    /// can act on first, then what needs an install, then what this computer
+    /// cannot run.
     const fn rank(self) -> u8 {
         match self {
             Self::SignIn => 0,
@@ -312,9 +310,9 @@ impl MoreAiState {
         }
     }
 
-    /// The state an AI that has not earned a tab is in. Read from its
-    /// activation and the first way back it offers, so the page never
-    /// promises a step the setup flow cannot take.
+    /// The step an AI that is not ready needs. Read from its activation and
+    /// the first way back it offers, so the catalog never promises a step
+    /// the setup flow cannot take.
     pub fn of(activation: &ActivationState) -> Self {
         let first = activation.recovery().first().map(|action| action.kind);
         match activation {
@@ -341,12 +339,12 @@ impl MoreAiState {
     }
 }
 
-/// One row of the More AIs page.
+/// What the catalog says about an AI that is not ready yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MoreAiRow {
+pub struct SetupRow {
     pub provider: ProviderId,
     pub label: &'static str,
-    pub state: MoreAiState,
+    pub step: SetupStep,
     /// The provider's own words for why it is not ready, when it gave any.
     pub reason: Option<String>,
     /// What the scan of this computer saw ("On this computer · running now"),
@@ -377,30 +375,26 @@ pub fn on_machine_words(on_machine: Option<OnMachine>) -> Option<&'static str> {
     }
 }
 
-/// The tab model, pure: the ready AIs that earn a tab (registration order,
-/// so the strip never reshuffles under a finger) and every other AI, which
-/// More AIs lists grouped by what the operator can do (catalog order within
-/// a group).
-pub fn tab_model(providers: &[ProviderView]) -> (Vec<ProviderId>, Vec<MoreAiRow>) {
-    let mut ready = Vec::new();
-    let mut more = Vec::new();
-    for provider in providers {
-        let descriptor = provider.registration.manifest.descriptor;
-        let activation = &provider.registration.activation;
-        if activation.is_activated() {
-            ready.push(descriptor.id);
-        } else {
-            more.push(MoreAiRow {
-                provider: descriptor.id,
-                label: descriptor.label,
-                state: MoreAiState::of(activation),
-                reason: activation.reason().map(str::to_owned),
-                on_machine: on_machine_words(provider.registration.on_machine),
-            });
-        }
-    }
-    more.sort_by_key(|row| row.state.rank());
-    (ready, more)
+/// The setup facts of one AI, or `None` when it is ready.
+pub fn setup_row(provider: &ProviderView) -> Option<SetupRow> {
+    let descriptor = provider.registration.manifest.descriptor;
+    let activation = &provider.registration.activation;
+    (!activation.is_activated()).then(|| SetupRow {
+        provider: descriptor.id,
+        label: descriptor.label,
+        step: SetupStep::of(activation),
+        reason: activation.reason().map(str::to_owned),
+        on_machine: on_machine_words(provider.registration.on_machine),
+    })
+}
+
+/// The catalog's order: the ready AIs first, in registration order, so a
+/// row never reshuffles under a finger; then every other AI by what the
+/// operator can do with it, in catalog order within a step.
+pub fn catalog_order(providers: &[ProviderView]) -> Vec<&ProviderView> {
+    let mut ordered: Vec<&ProviderView> = providers.iter().collect();
+    ordered.sort_by_key(|provider| setup_row(provider).map(|row| row.step.rank() + 1));
+    ordered
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -534,11 +528,12 @@ pub enum ChatWindowIntent {
     RetryProjectSave,
     SelectDomain(ChatDomain),
     SelectProvider(ProviderId),
-    /// Scope the AI domain to one connected provider — the tab beside
-    /// AI/Social that a provider earns once it is activated.
-    SelectProviderTab(ProviderId),
-    /// Open the More AIs tab: every AI without a tab of its own.
-    SelectMoreAis,
+    /// Give a live chat a new name, from the open-chat bar.
+    RenameChat {
+        provider: ProviderId,
+        session: ChatSessionId,
+        title: String,
+    },
     /// Unfold or fold one AI's chats in the rail.
     ToggleAiRow(ProviderId),
     /// Show every chat under one AI, not only the newest.
@@ -1080,7 +1075,9 @@ pub struct ChatWindow {
     domain: ChatDomain,
     /// Which AI tab is showing: General (the roster and Clyffy's house
     /// session), one connected provider, or More AIs.
-    ai_tab: AiTab,
+    /// General (Clyffy's house session) is the open chat, rather than one
+    /// of an AI's own chats.
+    general_open: bool,
     /// The operator's content, as the host last read it. Host-pushed —
     /// the window never reaches for a filesystem.
     content: ContentView,
@@ -1251,7 +1248,7 @@ impl ChatWindow {
             provider_trace_expanded: HashMap::new(),
             composer_focus_requested: false,
             domain: ChatDomain::Ai,
-            ai_tab: AiTab::General,
+            general_open: true,
             content: ContentView::default(),
             content_focus: None,
             domain_states,
@@ -1537,8 +1534,9 @@ impl ChatWindow {
     }
 
     /// Which AI tab is showing.
-    pub fn ai_tab(&self) -> AiTab {
-        self.ai_tab
+    /// Whether General is the open chat.
+    pub fn general_open(&self) -> bool {
+        self.general_open
     }
 
     /// What the AI the composer speaks to advertises — the census reads this
@@ -1576,7 +1574,7 @@ impl ChatWindow {
     /// The AI backing General, when it is signed in right now.
     fn general_backing(&self) -> Option<ProviderId> {
         let backing = self.clyffy.backing?;
-        self.connected_tabs()
+        self.signed_in_ais()
             .into_iter()
             .any(|(id, _, _)| id == backing)
             .then_some(backing)
@@ -1688,33 +1686,25 @@ impl ChatWindow {
             ChatWindowIntent::RetryProjectSave => Ok(Some(HostIntent::RetryProjectSave)),
             ChatWindowIntent::SelectDomain(domain) => {
                 self.domain = domain;
-                self.ai_tab = AiTab::General;
-                // General speaks through the AI that backs it, when that AI
-                // is signed in; otherwise the selection stays where it was.
-                if domain == ChatDomain::Ai {
-                    if let Some(backing) = self.general_backing() {
-                        if self.runtime.selected_provider_id() != Some(backing) {
-                            self.runtime.select_provider(backing)?;
-                            self.retain_offered_modes();
-                            return Ok(Some(HostIntent::ProviderSelected(backing)));
-                        }
-                    }
-                }
                 Ok(None)
             }
             ChatWindowIntent::SelectProvider(provider) => {
+                // The runtime call leads so a rejected provider leaves the
+                // open chat exactly where it was.
                 self.runtime.select_provider(provider)?;
+                self.general_open = false;
                 self.retain_offered_modes();
                 Ok(Some(HostIntent::ProviderSelected(provider)))
             }
-            ChatWindowIntent::SelectProviderTab(provider) => {
-                // The runtime call leads so a rejected provider leaves the
-                // tab focus exactly where it was.
-                self.runtime.select_provider(provider)?;
-                self.domain = ChatDomain::Ai;
-                self.ai_tab = AiTab::Provider(provider);
-                self.retain_offered_modes();
-                Ok(Some(HostIntent::ProviderSelected(provider)))
+            ChatWindowIntent::RenameChat {
+                provider,
+                session,
+                title,
+            } => {
+                // The host saves the project's chats when they change, so
+                // the new name is kept with them.
+                self.runtime.rename_session(provider, session, &title)?;
+                Ok(None)
             }
             ChatWindowIntent::ToggleAiRow(provider) => {
                 let current = self.runtime.selected_provider_id();
@@ -1729,16 +1719,11 @@ impl ChatWindow {
                 self.rail.find = text;
                 Ok(None)
             }
-            ChatWindowIntent::SelectMoreAis => {
-                self.domain = ChatDomain::Ai;
-                self.ai_tab = AiTab::MoreAis;
-                Ok(None)
-            }
             ChatWindowIntent::AssignGeneralBacking(provider) => {
                 // Only a signed-in AI can back General; the runtime call
                 // leads so a rejected id changes nothing.
                 if !self
-                    .connected_tabs()
+                    .signed_in_ais()
                     .into_iter()
                     .any(|(id, _, _)| id == provider)
                 {
@@ -1774,6 +1759,7 @@ impl ChatWindow {
             ChatWindowIntent::RefreshContent => Ok(Some(HostIntent::RefreshContent)),
             ChatWindowIntent::SelectSession { provider, session } => {
                 self.runtime.select_session(provider, session)?;
+                self.general_open = false;
                 // Choosing a LIVE session leaves the transcript reader, or the
                 // pane would keep drawing a past conversation over a live one.
                 self.history_focus = None;
@@ -1799,9 +1785,10 @@ impl ChatWindow {
                 // Record the focus and drop the stale page in the same beat,
                 // so the pane never shows the PREVIOUS transcript under the
                 // newly selected row's banner while the host reads disk.
+                self.runtime.select_provider(provider)?;
+                self.general_open = false;
                 self.history_focus = Some((provider, locator));
                 self.history_page = None;
-                self.runtime.select_provider(provider)?;
                 Ok(Some(HostIntent::LoadHistoryPage { provider, locator }))
             }
             ChatWindowIntent::UpdateProviderProfileDraft(draft) => {
@@ -1986,7 +1973,25 @@ impl ChatWindow {
             ChatWindowIntent::BrainstormRedo => Ok(Some(HostIntent::BrainstormRedo)),
             ChatWindowIntent::BrainstormAssist => Ok(Some(HostIntent::BrainstormAssist)),
             ChatWindowIntent::PromoteBrainstorm => Ok(Some(HostIntent::PromoteBrainstorm)),
-            ChatWindowIntent::SelectClyffy => Ok(Some(HostIntent::SelectClyffy)),
+            ChatWindowIntent::SelectClyffy => {
+                // General speaks through the AI that backs it, when that AI
+                // is signed in; otherwise the host says why it cannot yet.
+                let backing = self.general_backing();
+                if let Some(backing) = backing {
+                    self.runtime.select_provider(backing)?;
+                }
+                self.domain = ChatDomain::Ai;
+                self.general_open = true;
+                self.history_focus = None;
+                self.history_page = None;
+                match backing {
+                    Some(backing) => {
+                        self.retain_offered_modes();
+                        Ok(Some(HostIntent::ProviderSelected(backing)))
+                    }
+                    None => Ok(Some(HostIntent::SelectClyffy)),
+                }
+            }
             // The chip never flips itself: the desired state crosses the
             // typed host boundary and the HOST projects the outcome back
             // (consent may stand between).
@@ -2412,7 +2417,7 @@ impl ChatWindow {
                 let gap = fluid.sp_2();
                 // The window controls are laid out FIRST and claim their real
                 // width. Everything to their left shares only what remains,
-                // so a tab can never be drawn underneath them.
+                // so the bar can never be drawn underneath them.
                 let controls = ui
                     .scope_builder(
                         UiBuilder::new()
@@ -2432,192 +2437,11 @@ impl ChatWindow {
                         .layout(Layout::left_to_right(Align::Center)),
                     |ui| {
                         ui.set_clip_rect(left.intersect(ui.clip_rect()));
-                        self.title_and_tabs(ui, &fluid, intents);
+                        self.open_chat_bar(ui, &fluid, intents);
                     },
                 );
                 ui.advance_cursor_after_rect(row);
             });
-    }
-
-    /// The title, the mode tabs, the search field and the availability word,
-    /// fitted into the room the window controls left.
-    ///
-    /// When the room runs out the strip sheds in a fixed order — the search
-    /// field, then the word "available" (its dots stay and carry it as a
-    /// tooltip), then the title's words (the brand mark stays and still
-    /// drags the window) — and only then do the tabs narrow. A tab is clipped
-    /// to its own slot, so its label ends in "…" instead of running into the
-    /// next tab.
-    fn title_and_tabs(
-        &self,
-        ui: &mut egui::Ui,
-        fluid: &cl::Fluid,
-        intents: &mut Vec<ChatWindowIntent>,
-    ) {
-        let gap = fluid.sp_2();
-        let spacing = ui.spacing().item_spacing.x;
-        let title_font = egui::FontId::proportional(fluid.fs_body_lg());
-        let tab_font = egui::FontId::proportional(fluid.fs_body());
-        let word_font = egui::TextStyle::Small.resolve(ui.style());
-
-        let connected = self.connected_tabs();
-        let social_label = if self.domain_states.social.unread > 0 {
-            format!("Social  {}", self.domain_states.social.unread)
-        } else {
-            "Social".to_owned()
-        };
-        // General, the ready AIs, More AIs, then the two other domains.
-        let tab_count = connected.len() + 4;
-        let widest_label = ["General", "More AIs", "Content", social_label.as_str()]
-            .into_iter()
-            .chain(connected.iter().map(|(_, _, short_label)| *short_label))
-            .map(|label| text_width(ui, label, tab_font.clone()))
-            .fold(0.0_f32, f32::max);
-        let natural_tab = ModeTab::chrome(fluid) + widest_label;
-        let title_text = text_width(ui, "DevPULSE Chat", title_font.clone()) + spacing;
-        let word = text_width(ui, "available", word_font) + spacing;
-        let search_width = fluid.rail_expanded();
-        let brand = fluid.ctl_icon();
-        let dots = status_dots_width(ui, fluid);
-
-        let gaps = spacing * (tab_count - 1) as f32;
-        let tabs_natural = natural_tab * tab_count as f32 + gaps;
-        let room = ui.available_width() - brand - spacing - gap * 2.0 - dots;
-        let mut spare = room - tabs_natural;
-        let show_search = spare >= title_text + word + search_width + gap;
-        if show_search {
-            spare -= search_width + gap;
-        }
-        let show_word = spare >= title_text + word;
-        if show_word {
-            spare -= word;
-        }
-        let show_title = spare >= title_text;
-        if show_title {
-            spare -= title_text;
-        }
-        let tab = ModeTab {
-            width: if spare >= 0.0 {
-                natural_tab
-            } else {
-                ((tabs_natural + spare - gaps) / tab_count as f32).max(0.0)
-            },
-            height: ui.available_height(),
-            font: tab_font,
-            fluid: *fluid,
-        };
-
-        let title = ui
-            .scope(|ui| {
-                brand_mark(ui, brand);
-                if show_title {
-                    ui.label(
-                        RichText::new("DevPULSE Chat")
-                            .strong()
-                            .font(title_font)
-                            .color(cl::ink::STRONG),
-                    );
-                }
-            })
-            .response
-            .interact(Sense::click_and_drag());
-        let title = cl::tip(title, "Drag to move Chat. Double-click to maximize it.");
-        if title.drag_started() {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
-        }
-        if title.double_clicked() {
-            let maximized = ui
-                .ctx()
-                .input(|input| input.viewport().maximized.unwrap_or(false));
-            ui.ctx()
-                .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-        }
-        ui.add_space(gap);
-        let focused_tab = self.focused_provider_tab();
-        let in_ai = self.domain == ChatDomain::Ai;
-        let more_open = in_ai && self.ai_tab == AiTab::MoreAis;
-        let general = cl::tip(
-            tab.show(
-                ui,
-                AI_MODE_ID,
-                "General",
-                in_ai && focused_tab.is_none() && !more_open,
-            ),
-            "Your general chat with Clyffy, powered by the AI you choose",
-        );
-        if general.clicked() {
-            intents.push(ChatWindowIntent::SelectDomain(ChatDomain::Ai));
-        }
-        for (id, label, short_label) in connected {
-            let selected = in_ai && focused_tab == Some(id);
-            // A tab carries the SHORT label — "ChatGPT / Codex" clips to
-            // nonsense at this size. The full name rides in the tooltip.
-            let response = cl::tip(
-                tab.show(
-                    ui,
-                    PROVIDER_TAB_ID.child(&PilotKey::new(id.0)),
-                    short_label,
-                    selected,
-                ),
-                &format!("Chat with {label}"),
-            );
-            if response.clicked() {
-                intents.push(ChatWindowIntent::SelectProviderTab(id));
-            }
-        }
-        let more = cl::tip(
-            tab.show(ui, MORE_AIS_TAB_ID, "More AIs", more_open),
-            "Every other AI DevPULSE knows — sign one in or install it to give it a tab",
-        );
-        if more.clicked() {
-            intents.push(ChatWindowIntent::SelectMoreAis);
-        }
-        let content = cl::tip(
-            tab.show(
-                ui,
-                CONTENT_MODE_ID,
-                "Content",
-                self.domain == ChatDomain::Content,
-            ),
-            "Your shows and episodes, to talk about with an AI",
-        );
-        if content.clicked() {
-            intents.push(ChatWindowIntent::SelectDomain(ChatDomain::Content));
-        }
-        let social = cl::tip(
-            tab.show(
-                ui,
-                SOCIAL_MODE_ID,
-                &social_label,
-                self.domain == ChatDomain::Social,
-            ),
-            "Conversations with people",
-        );
-        if social.clicked() {
-            intents.push(ChatWindowIntent::SelectDomain(ChatDomain::Social));
-        }
-        if show_search {
-            ui.add_space(gap);
-            let mut search_value = String::new();
-            let search = ui.add_sized(
-                [search_width, fluid.ctl_btn() - fluid.sp_2()],
-                egui::TextEdit::singleline(&mut search_value).hint_text("Search DevPULSE"),
-            );
-            ui.pilot_track(
-                &search,
-                NodeMetadata::new(PilotId::new("chat.search"), Role::TextInput, "Search Chat"),
-            );
-        }
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if show_word {
-                ui.label(RichText::new("available").small().color(Tone::Lime.color()));
-            }
-            let status = ui
-                .scope(|ui| status_dots(ui, fluid))
-                .response
-                .interact(Sense::hover());
-            let _ = cl::tip(status, "Chat is available");
-        });
     }
 
     fn sidebar(
@@ -3070,11 +2894,10 @@ impl ChatWindow {
         });
     }
 
-    /// The providers that have earned a tab beside AI and Social. A tab is
-    /// the reward for being connected, so the predicate is activation and
-    /// nothing else; registration order is preserved so the strip never
-    /// reshuffles under the operator's finger.
-    fn connected_tabs(&self) -> Vec<(ProviderId, &'static str, &'static str)> {
+    /// The AIs that are installed and signed in, in registration order: the
+    /// ones General can speak through. The predicate is activation and
+    /// nothing else.
+    fn signed_in_ais(&self) -> Vec<(ProviderId, &'static str, &'static str)> {
         self.runtime
             .provider_views()
             .iter()
@@ -3084,19 +2907,6 @@ impl ChatWindow {
                 (descriptor.id, descriptor.label, descriptor.short_label)
             })
             .collect()
-    }
-
-    /// The provider the rail is scoped to: the provider tab, but only while it
-    /// still names a connected provider. Sign-out therefore drops the tab
-    /// AND returns the roster without anyone having to send an intent.
-    fn focused_provider_tab(&self) -> Option<ProviderId> {
-        let AiTab::Provider(focus) = self.ai_tab else {
-            return None;
-        };
-        self.connected_tabs()
-            .into_iter()
-            .find(|(id, _, _)| *id == focus)
-            .map(|(id, _, _)| id)
     }
 
     /// The rail's provider section: ONE control into the catalog, then the
@@ -3511,14 +3321,6 @@ impl ChatWindow {
             self.room_library_view(ui, intents);
             return;
         }
-        if self.ai_tab == AiTab::MoreAis {
-            self.more_ais_page(ui, intents);
-            return;
-        }
-        if self.focused_provider_tab().is_none() {
-            self.general_header(ui, intents);
-            ui.add_space(cl::space::S2);
-        }
         let Some(provider) = self.runtime.selected_provider() else {
             empty_state(
                 ui,
@@ -3528,21 +3330,9 @@ impl ChatWindow {
             return;
         };
         let descriptor = provider.registration.manifest.descriptor;
+        // The chat's name, AI and state are in the open-chat bar; this row
+        // holds what the operator can change about the AI here.
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(descriptor.label)
-                    .strong()
-                    .size(18.0)
-                    .color(cl::ink::STRONG),
-            );
-            ui.label(
-                RichText::new(provider_status(&provider.registration))
-                    .small()
-                    .color(activation_color(
-                        &provider.registration.activation,
-                        provider_tone(descriptor.accent),
-                    )),
-            );
             let offered = self.permission_modes.get(&descriptor.id).copied();
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(
@@ -3581,12 +3371,6 @@ impl ChatWindow {
                 }
             });
         });
-        if let Some(session) = provider
-            .active_session
-            .and_then(|id| provider.sessions.iter().find(|item| item.id == id))
-        {
-            ui.label(RichText::new(&session.title).small().color(cl::ink::MUTED));
-        }
         ui.separator();
         self.trust_blocked_strip(ui, &provider, intents);
 
@@ -3689,70 +3473,6 @@ impl ChatWindow {
                     empty_state(ui, "No messages in this session", detail);
                 }
             });
-    }
-
-    /// General's header: Clyffy's house session, and one choice per
-    /// signed-in AI for what powers it. The choice is saved by the host in
-    /// chat settings; Clyffy's own modes and router arrive with CL1.
-    fn general_header(&self, ui: &mut egui::Ui, intents: &mut Vec<ChatWindowIntent>) {
-        let connected = self.connected_tabs();
-        let backing = self.clyffy.backing;
-        let response = egui::Frame::new()
-            .fill(chat::panel::RAISED)
-            .stroke(Stroke::new(1.0, chat::panel::EDGE))
-            .corner_radius(CornerRadius::same(cl::RADIUS_SM))
-            .inner_margin(egui::Margin::symmetric(
-                cl::space::S3 as i8,
-                cl::space::S2 as i8,
-            ))
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("General").strong().color(cl::ink::STRONG));
-                    ui.label(
-                        RichText::new("Clyffy, DevPULSE's own chat · powered by")
-                            .small()
-                            .color(cl::ink::MUTED),
-                    );
-                    if connected.is_empty() {
-                        ui.label(
-                            RichText::new("no AI is signed in yet — sign one in under More AIs")
-                                .small()
-                                .color(Tone::Amber.color()),
-                        );
-                    }
-                    for (id, label, short_label) in connected {
-                        let chosen = backing == Some(id);
-                        let choice = cl::tip(
-                            chat_chip(ui, None, short_label, true, chosen),
-                            &format!("Power General with {label}. DevPULSE remembers your choice."),
-                        );
-                        let mut metadata = NodeMetadata::new(
-                            GENERAL_BACKING_ID.child(&PilotKey::new(id.0)),
-                            Role::Radio,
-                            format!("Power General with {label}"),
-                        );
-                        metadata.checked = Some(chosen);
-                        metadata.selected = Some(chosen);
-                        metadata.value =
-                            Some(if chosen { "selected" } else { "not selected" }.to_owned());
-                        ui.pilot_track(&choice, metadata);
-                        if choice.clicked() && !chosen {
-                            intents.push(ChatWindowIntent::AssignGeneralBacking(id));
-                        }
-                    }
-                });
-            })
-            .response;
-        let mut metadata = NodeMetadata::new(GENERAL_ID, Role::Region, "General chat");
-        metadata.value = Some(
-            backing
-                .map(|id| id.0.to_owned())
-                .unwrap_or_else(|| "no backing yet".to_owned()),
-        );
-        metadata.description =
-            Some("Clyffy's house session, powered by the signed-in AI you choose.".to_owned());
-        ui.pilot_track(&response, metadata);
     }
 
     /// The trust dialog (AH1b): before an AI works in a project folder, the
@@ -3943,99 +3663,6 @@ impl ChatWindow {
                 }
             });
         });
-    }
-
-    /// The More AIs tab: every known AI that has not earned a tab, with its
-    /// state in plain words. One tap selects it, and its setup — the same
-    /// connection card the conversation pane has always shown — opens directly
-    /// under that row, so the way in is the existing sign-in and install flow
-    /// and it is never below fifty other rows, out of sight.
-    fn more_ais_page(&self, ui: &mut egui::Ui, intents: &mut Vec<ChatWindowIntent>) {
-        let providers = self.runtime.provider_views();
-        let (_, rows) = tab_model(&providers);
-        ui.label(
-            RichText::new("More AIs")
-                .strong()
-                .size(18.0)
-                .color(cl::ink::STRONG),
-        );
-        ui.label(
-            RichText::new(
-                "AIs DevPULSE knows that are not ready on this computer yet. Tap one to set it up.",
-            )
-            .small()
-            .color(cl::ink::MUTED),
-        );
-        ui.separator();
-        let selected = self.runtime.selected_provider_id();
-        // About fifty AIs: the list scrolls, so none is clipped out of reach.
-        let list = egui::ScrollArea::vertical()
-            .id_salt("chat.more-ais.scroll")
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = cl::space::S1;
-                    if rows.is_empty() {
-                        ui.label(
-                            RichText::new(
-                                "Every AI DevPULSE knows is signed in and has its own tab.",
-                            )
-                            .small()
-                            .color(cl::ink::SUBTLE),
-                        );
-                    }
-                    for row in &rows {
-                        let chosen = selected == Some(row.provider);
-                        let next = match row.state {
-                            MoreAiState::SignIn => "sign in",
-                            MoreAiState::Open => "open it",
-                            MoreAiState::Install => "install it",
-                            MoreAiState::NotOnThisComputer => "see what it needs",
-                        };
-                        let response = cl::tip(
-                            more_ai_row(ui, row, chosen),
-                            &format!("{} — {}. Tap to {next}.", row.label, row.state.label()),
-                        );
-                        let mut metadata = NodeMetadata::new(
-                            MORE_AIS_ID.child(&PilotKey::new(row.provider.0)),
-                            Role::Button,
-                            row.label,
-                        );
-                        metadata.value = Some(row.state.label().to_owned());
-                        metadata.selected = Some(chosen);
-                        metadata.description = match (row.on_machine, &row.reason) {
-                            (Some(seen), Some(reason)) => Some(format!("{seen}. {reason}")),
-                            (Some(seen), None) => Some(seen.to_owned()),
-                            (None, reason) => reason.clone(),
-                        };
-                        ui.pilot_track(&response, metadata);
-                        if response.clicked() {
-                            intents.push(ChatWindowIntent::SelectProvider(row.provider));
-                            // Its setup card opens under it next frame; bring the
-                            // row to the top so the card has room to be seen.
-                            response.scroll_to_me(Some(Align::Min));
-                        }
-                        if chosen {
-                            if let Some(provider) = providers.iter().find(|provider| {
-                                provider.registration.manifest.descriptor.id == row.provider
-                            }) {
-                                ui.indent(
-                                    MORE_AIS_ID.child(&PilotKey::new(row.provider.0)),
-                                    |ui| {
-                                        self.provider_activation_ceremony(ui, provider, intents);
-                                    },
-                                );
-                                ui.add_space(cl::space::S2);
-                            }
-                        }
-                    }
-                })
-                .response
-            })
-            .inner;
-        let mut metadata = NodeMetadata::new(MORE_AIS_ID, Role::List, "More AIs");
-        metadata.value = Some(rows.len().to_string());
-        ui.pilot_track(&list, metadata);
     }
 
     /// The composer `+` — the only plus on the composer (the way into AI
@@ -5828,7 +5455,7 @@ impl ChatWindow {
             "chat.provider.catalog.subscriptions",
             cl::patterns::lift_reserve(SUB_TILE).y + cl::space::S3,
             |ui| {
-                for provider in providers {
+                for provider in catalog_order(providers) {
                     self.subscription_tile(ui, provider, intents);
                 }
             },
@@ -5923,7 +5550,9 @@ impl ChatWindow {
         }
     }
 
-    /// One subscription, as a large tile carrying its live presence.
+    /// One subscription, as a large tile carrying its live presence. An AI
+    /// that is not ready says what it needs next; its tooltip adds what the
+    /// scan of this computer saw and the AI's own reason.
     fn subscription_tile(
         &self,
         ui: &mut egui::Ui,
@@ -5935,6 +5564,7 @@ impl ChatWindow {
         let tone = provider_tone(descriptor.accent);
         let status = provider_status(&provider.registration);
         let presence = activation_color(&provider.registration.activation, tone);
+        let setup = setup_row(provider);
         let (response, ()) = cl::patterns::lift_tile(
             ui,
             ("chat.provider.catalog.subscription", descriptor.id.0),
@@ -5951,14 +5581,31 @@ impl ChatWindow {
                 );
                 ui.horizontal(|ui| {
                     status_dot(ui, presence);
-                    ui.label(RichText::new(&status).small().color(presence));
+                    match &setup {
+                        Some(setup) => ui.label(
+                            RichText::new(setup.step.label())
+                                .small()
+                                .color(setup.step.tone()),
+                        ),
+                        None => ui.label(RichText::new(&status).small().color(presence)),
+                    };
                 });
             },
         );
+        let seen = setup.as_ref().map_or_else(String::new, |setup| {
+            [setup.on_machine.map(str::to_owned), setup.reason.clone()]
+                .into_iter()
+                .flatten()
+                .map(|fact| format!(" {fact}."))
+                .collect()
+        });
+        let next = setup
+            .as_ref()
+            .map_or("chat with it", |setup| setup.step.next());
         let response = cl::tip(
             response,
             &format!(
-                "{} — {status}. {} Tap to chat with it.",
+                "{} — {status}.{seen} {} Tap to {next}.",
                 descriptor.label, descriptor.summary
             ),
         );
@@ -5968,10 +5615,16 @@ impl ChatWindow {
             descriptor.label,
         );
         metadata.selected = Some(selected);
-        metadata.value = Some(status);
-        metadata.description = Some(descriptor.summary.to_owned());
+        metadata.value = Some(
+            setup
+                .as_ref()
+                .map_or(status, |setup| setup.step.label().to_owned()),
+        );
+        metadata.description = Some(format!("{}{seen}", descriptor.summary));
         ui.pilot_track(&response, metadata);
         if response.clicked() {
+            // A tile that is not ready opens its setup in the chat pane: the
+            // same sign-in and install card the pane has always shown.
             intents.push(ChatWindowIntent::SelectProvider(descriptor.id));
             intents.push(ChatWindowIntent::SetOverlay(None));
         }
@@ -7152,114 +6805,6 @@ fn provider_sign_in_strip(
     ui.add_space(fluid.sp_1());
 }
 
-/// One slot in the title-bar tab strip. Every slot in a strip shares the
-/// width the strip's budget gave it; its insets and type come from Fluid.
-struct ModeTab {
-    width: f32,
-    height: f32,
-    font: egui::FontId,
-    fluid: cl::Fluid,
-}
-
-impl ModeTab {
-    /// Everything in a tab but its label: the inset, the dot, the gap after
-    /// the dot and the closing inset.
-    fn chrome(fluid: &cl::Fluid) -> f32 {
-        fluid.sp_2() * 3.0 + fluid.sp_1()
-    }
-
-    fn show(
-        &self,
-        ui: &mut egui::Ui,
-        path: impl Into<PilotPath>,
-        label: &str,
-        selected: bool,
-    ) -> egui::Response {
-        let path = path.into();
-        let pad = self.fluid.sp_2();
-        let dot = self.fluid.sp_1();
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(self.width, self.height), Sense::click());
-        let fill = if selected {
-            chat::tab::SELECTED
-        } else if response.hovered() {
-            chat::tab::HOVER
-        } else {
-            chat::tab::IDLE
-        };
-        let stroke = if response.has_focus() {
-            Stroke::new(1.5, Tone::Cyan.color())
-        } else if selected {
-            Stroke::new(1.0, chat::tab::SELECTED_EDGE)
-        } else {
-            Stroke::new(1.0, cl::surface::HAIRLINE)
-        };
-        let radius = self.fluid.r_md().round() as u8;
-        // Everything a tab paints stays inside its own slot.
-        let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-        painter.rect(
-            rect,
-            CornerRadius {
-                nw: radius,
-                ne: radius,
-                sw: 0,
-                se: 0,
-            },
-            fill,
-            stroke,
-            egui::StrokeKind::Inside,
-        );
-        if selected {
-            let underline = Stroke::new(2.5, Tone::Cyan.color());
-            let y = rect.top() + underline.width * 0.5;
-            painter.line_segment(
-                [
-                    egui::pos2(rect.left() + pad, y),
-                    egui::pos2(rect.right() - pad, y),
-                ],
-                underline,
-            );
-        }
-        // Violet is Social's colour alone; AI and every provider tab under it
-        // are cyan, so a provider tab never reads as the other domain.
-        let accent = if path == SOCIAL_MODE_ID.path() {
-            Tone::Violet.color()
-        } else {
-            Tone::Cyan.color()
-        };
-        painter.circle_filled(
-            egui::pos2(rect.left() + pad + dot * 0.5, rect.center().y),
-            dot * 0.5,
-            if selected { accent } else { cl::ink::SUBTLE },
-        );
-        let ink = if selected {
-            cl::ink::STRONG
-        } else {
-            cl::ink::MUTED
-        };
-        let text_left = rect.left() + pad + dot + pad;
-        let mut job = egui::text::LayoutJob::single_section(
-            label.to_owned(),
-            egui::TextFormat::simple(self.font.clone(), ink),
-        );
-        job.wrap =
-            egui::text::TextWrapping::truncate_at_width((rect.right() - pad - text_left).max(0.0));
-        let galley = painter.layout_job(job);
-        painter.galley(
-            egui::pos2(text_left, rect.center().y - galley.size().y * 0.5),
-            galley,
-            ink,
-        );
-        let mut metadata = NodeMetadata::new(path, Role::Tab, label.to_owned());
-        metadata.selected = Some(selected);
-        // Said in words as well as flagged, so a reader that only hears the
-        // value still hears which tab is open.
-        metadata.value = Some(if selected { "selected" } else { "not selected" }.to_owned());
-        ui.pilot_track(&response, metadata);
-        response
-    }
-}
-
 /// The four window buttons, right to left from the strip's edge.
 fn window_controls(ui: &mut egui::Ui, intents: &mut Vec<ChatWindowIntent>) {
     if quiet_button(ui, CLOSE_ID, "×", "Close Chat").clicked() {
@@ -7801,54 +7346,6 @@ fn chat_chip(
         cl::draw_icon(ui.painter(), icon, rect, ink);
     }
     laid.response
-}
-
-/// One row of the More AIs page: the AI's name, and its state in the tone
-/// that state reads in — amber to sign in, cyan to install, quiet when there
-/// is nothing to do here yet.
-fn more_ai_row(ui: &mut egui::Ui, row: &MoreAiRow, chosen: bool) -> egui::Response {
-    let state_tone = match row.state {
-        MoreAiState::SignIn => Tone::Amber.color(),
-        MoreAiState::Open => Tone::Lime.color(),
-        MoreAiState::Install => Tone::Cyan.color(),
-        MoreAiState::NotOnThisComputer => cl::ink::SUBTLE,
-    };
-    egui::Frame::new()
-        .fill(if chosen {
-            chat::rail::SELECTED
-        } else {
-            chat::rail::FILL
-        })
-        .stroke(Stroke::new(
-            1.0,
-            if chosen {
-                chat::rail::SELECTED_EDGE
-            } else {
-                chat::panel::EDGE
-            },
-        ))
-        .corner_radius(CornerRadius::same(cl::RADIUS_SM))
-        .inner_margin(egui::Margin::symmetric(
-            cl::space::S3 as i8,
-            cl::space::S2 as i8,
-        ))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(row.label).strong().color(cl::ink::STRONG));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(row.state.label()).small().color(state_tone));
-                });
-            });
-            if let Some(seen) = row.on_machine {
-                ui.label(RichText::new(seen).small().color(Tone::Lime.color()));
-            }
-            if let Some(reason) = &row.reason {
-                ui.label(RichText::new(reason).small().color(cl::ink::MUTED));
-            }
-        })
-        .response
-        .interact(Sense::click())
 }
 
 fn micro_heading(ui: &mut egui::Ui, text: &str) {
@@ -8572,17 +8069,15 @@ mod tests {
         }
     }
 
-    /// The compact proof's tab bar at the 720 px minimum, with every
-    /// provider connected: no tab may overlap the next one or reach under
-    /// the window controls, and the availability word may not cover a tab.
+    /// The open-chat bar at the 720 px minimum, with a long title and a
+    /// project: the title narrows before anything overlaps, its state stays
+    /// readable, and nothing reaches under the window controls.
     #[test]
-    fn the_title_bar_tabs_fit_at_the_minimum_window_width() {
+    fn the_open_chat_bar_fits_at_the_minimum_window_width() {
         use egui_kittest::kittest::Queryable;
         let manifests = [
             tab_manifest("codex", "ChatGPT / Codex", "Codex"),
             tab_manifest("claude", "Claude Code", "Claude"),
-            tab_manifest("gemini", "Gemini CLI", "Gemini"),
-            tab_manifest("grok", "Grok Build", "Grok"),
         ];
         let runtime = ChatRuntime::try_from_registrations(manifests.map(|manifest| {
             let mut registration = ProviderRegistration::planned(manifest);
@@ -8590,12 +8085,33 @@ mod tests {
             registration
         }))
         .expect("runtime");
-        let window = ChatWindow::new(
+        let mut window = ChatWindow::new(
             runtime,
             ROUTE,
             &HistoryCatalog::default(),
             vec![("Library".into(), ROUTE)],
         );
+        let title = "Outline every lesson of the spring course, with a quiz for each one";
+        window
+            .upsert_provider_session(
+                ProviderId("codex"),
+                SessionSummary {
+                    id: ChatSessionId(1),
+                    provider_id: ProviderId("codex"),
+                    provider_session_id: None,
+                    title: title.into(),
+                    workspace: "C:/work/spring-course".into(),
+                    group: SessionGroup::Active,
+                    state: SessionState::Running,
+                },
+            )
+            .expect("session");
+        window
+            .apply(ChatWindowIntent::SelectSession {
+                provider: ProviderId("codex"),
+                session: ChatSessionId(1),
+            })
+            .expect("select");
         let width = 720.0;
         let mut harness = Harness::builder().with_size([width, 560.0]).build_ui_state(
             |ui, window: &mut ChatWindow| {
@@ -8604,37 +8120,19 @@ mod tests {
             window,
         );
         harness.run_steps(2);
-        let tabs: Vec<egui::Rect> = [
-            "General", "Codex", "Claude", "Gemini", "Grok", "More AIs", "Content", "Social",
-        ]
-        .into_iter()
-        .map(|label| {
-            harness
-                .get_by_role_and_label(egui::accesskit::Role::Button, label)
-                .rect()
-        })
-        .collect();
-        for pair in tabs.windows(2) {
-            assert!(
-                pair[0].right() <= pair[1].left(),
-                "tabs overlap: {:?} then {:?}",
-                pair[0],
-                pair[1]
-            );
-        }
+        let title = harness.get_by_label(&format!("Rename {title}")).rect();
+        let state = harness.get_by_label("Chat state").rect();
         let controls = harness.get_by_label("Show Main").rect();
-        let last = tabs.last().expect("eight tabs");
         assert!(
-            last.right() < controls.left(),
-            "Social {last:?} reaches under the window controls {controls:?}"
+            title.right() <= state.left(),
+            "the title {title:?} runs into its state {state:?}"
         );
-        if let Some(word) = harness.query_by_label("available") {
-            assert!(
-                word.rect().left() >= last.right(),
-                "the availability word covers Social"
-            );
-        }
-        assert!(last.right() <= width);
+        assert!(
+            state.right() < controls.left(),
+            "the state {state:?} reaches under the window controls {controls:?}"
+        );
+        assert!(title.width() >= 48.0, "the title keeps a readable width");
+        assert!(controls.right() <= width);
     }
 
     #[test]
@@ -9168,7 +8666,7 @@ mod tests {
     }
 
     #[test]
-    fn only_activated_providers_earn_a_tab() {
+    fn only_signed_in_ais_can_power_general() {
         let mut ready = ProviderRegistration::planned(MANIFEST);
         ready.activation = ActivationState::Ready;
         let mut signed_out = ProviderRegistration::planned(SECOND_MANIFEST);
@@ -9183,9 +8681,9 @@ mod tests {
             &HistoryCatalog::default(),
             vec![("Library".into(), ROUTE)],
         );
-        let tabs = window.connected_tabs();
-        assert_eq!(tabs.len(), 1, "a signed-out provider has not earned a tab");
-        assert_eq!(tabs[0].0, PROVIDER);
+        let signed_in = window.signed_in_ais();
+        assert_eq!(signed_in.len(), 1, "a signed-out AI cannot power General");
+        assert_eq!(signed_in[0].0, PROVIDER);
     }
 
     fn ready_and_signed_out_window() -> ChatWindow {
@@ -9299,39 +8797,32 @@ mod tests {
     }
 
     #[test]
-    fn a_provider_tab_selects_its_provider() {
+    fn picking_an_ai_leaves_general_and_clyffy_brings_it_back() {
         let mut window = multi_provider_window();
+        assert!(window.general_open(), "a window opens on General");
         window
-            .apply(ChatWindowIntent::SelectProviderTab(SECOND_PROVIDER))
-            .expect("provider tab intent");
-        assert_eq!(window.domain, ChatDomain::Ai);
-        assert_eq!(window.focused_provider_tab(), Some(SECOND_PROVIDER));
+            .apply(ChatWindowIntent::SelectProvider(SECOND_PROVIDER))
+            .expect("select provider");
+        assert!(!window.general_open());
         assert_eq!(window.runtime.selected_provider_id(), Some(SECOND_PROVIDER));
-    }
-
-    #[test]
-    fn selecting_a_domain_clears_the_provider_tab() {
-        let mut window = multi_provider_window();
-        window
-            .apply(ChatWindowIntent::SelectProviderTab(SECOND_PROVIDER))
-            .expect("provider tab intent");
-        window
-            .apply(ChatWindowIntent::SelectDomain(ChatDomain::Ai))
-            .expect("domain intent");
+        // No AI backs General yet, so the host is asked to say why.
         assert_eq!(
-            window.focused_provider_tab(),
-            None,
-            "the AI tab is the roster fallback"
+            window
+                .apply(ChatWindowIntent::SelectClyffy)
+                .expect("select Clyffy"),
+            Some(HostIntent::SelectClyffy)
         );
+        assert!(window.general_open());
+        assert_eq!(window.open_chat().title, "General");
+        assert_eq!(window.open_chat().state, "no AI powers it yet");
     }
 
     #[test]
-    fn signing_out_drops_the_tab_and_its_focus() {
+    fn a_signed_out_ai_says_so_in_the_open_chat_bar() {
         let mut window = multi_provider_window();
         window
-            .apply(ChatWindowIntent::SelectProviderTab(SECOND_PROVIDER))
-            .expect("provider tab intent");
-        assert_eq!(window.focused_provider_tab(), Some(SECOND_PROVIDER));
+            .apply(ChatWindowIntent::SelectProvider(SECOND_PROVIDER))
+            .expect("select provider");
         window
             .runtime
             .set_activation(
@@ -9344,16 +8835,14 @@ mod tests {
             .expect("activation");
         assert!(
             window
-                .connected_tabs()
+                .signed_in_ais()
                 .iter()
                 .all(|(id, _, _)| *id != SECOND_PROVIDER),
-            "a signed-out provider loses its tab"
+            "a signed-out AI cannot power General"
         );
-        assert_eq!(
-            window.focused_provider_tab(),
-            None,
-            "and the rail falls back to the roster with no intent"
-        );
+        let open = window.open_chat();
+        assert_eq!(open.state, "Signed out");
+        assert_eq!(open.ai.map(|ai| ai.id), Some(SECOND_PROVIDER));
     }
 
     #[test]
@@ -10210,7 +9699,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tab_model_splits_ready_ais_from_more_ais() {
+    fn the_catalog_lists_ready_ais_first_then_by_setup_step() {
         let manifests = [
             tab_manifest("codex", "ChatGPT / Codex", "Codex"),
             tab_manifest("gemini", "Gemini CLI", "Gemini"),
@@ -10269,36 +9758,42 @@ mod tests {
             ),
         ])
         .expect("runtime");
-        let (ready, more) = tab_model(&runtime.provider_views());
+        let views = runtime.provider_views();
+        let order: Vec<(&str, Option<SetupStep>)> = catalog_order(&views)
+            .into_iter()
+            .map(|provider| {
+                (
+                    provider.registration.manifest.descriptor.id.0,
+                    setup_row(provider).map(|row| row.step),
+                )
+            })
+            .collect();
         assert_eq!(
-            ready,
-            vec![ProviderId("codex"), ProviderId("gemini")],
-            "Ready and Experimental earn a tab, in registration order"
-        );
-        let states: Vec<(&str, MoreAiState)> =
-            more.iter().map(|row| (row.provider.0, row.state)).collect();
-        assert_eq!(
-            states,
+            order,
             vec![
-                ("grok", MoreAiState::SignIn),
-                ("hermes", MoreAiState::SignIn),
-                ("kimi", MoreAiState::Install),
-                ("claude", MoreAiState::NotOnThisComputer),
-                ("qwen", MoreAiState::NotOnThisComputer),
+                ("codex", None),
+                ("gemini", None),
+                ("grok", Some(SetupStep::SignIn)),
+                ("hermes", Some(SetupStep::SignIn)),
+                ("kimi", Some(SetupStep::Install)),
+                ("claude", Some(SetupStep::NotOnThisComputer)),
+                ("qwen", Some(SetupStep::NotOnThisComputer)),
             ],
-            "grouped by what the operator can do, registration order within a group"
+            "Ready and Experimental first in registration order, then grouped \
+             by what the operator can do, registration order within a group"
         );
-        assert_eq!(more[0].reason.as_deref(), Some("Signed out"));
-        assert_eq!(MoreAiState::Install.label(), "Install");
-        assert_eq!(
-            MoreAiState::NotOnThisComputer.label(),
-            "Not on this computer"
-        );
+        let grok = views
+            .iter()
+            .find(|view| view.registration.manifest.descriptor.id == ProviderId("grok"))
+            .and_then(setup_row)
+            .expect("grok needs setup");
+        assert_eq!(grok.reason.as_deref(), Some("Signed out"));
+        assert_eq!(SetupStep::Install.label(), "Install");
+        assert_eq!(SetupStep::NotOnThisComputer.label(), "Not on this computer");
     }
 
-    /// The real AI catalog in More AIs: every AI is listed, and the setup of
-    /// the LAST one opens where it can be seen in a compact window, instead
-    /// of under fifty other rows.
+    /// The real AI catalog: every AI is a tile, and the setup of the LAST one
+    /// opens where it can be seen in a compact window.
     #[test]
     fn the_whole_catalog_scrolls_and_the_last_ais_setup_is_in_view() {
         use egui_kittest::kittest::Queryable;
@@ -10319,20 +9814,28 @@ mod tests {
             registration
         });
         let runtime = ChatRuntime::try_from_registrations(registrations).expect("runtime");
-        let (_, rows) = tab_model(&runtime.provider_views());
+        let views = runtime.provider_views();
+        let rows: Vec<SetupRow> = catalog_order(&views)
+            .into_iter()
+            .filter_map(setup_row)
+            .collect();
         assert_eq!(
             rows.len(),
             catalog.entries.len() - 1,
-            "every other AI is listed"
+            "every other AI needs setup"
         );
-        let first = rows.first().expect("rows").label;
         let last = rows.last().expect("rows").label;
-        let window = ChatWindow::new(
+        let mut window = ChatWindow::new(
             runtime,
             ROUTE,
             &HistoryCatalog::default(),
             vec![("Library".into(), ROUTE)],
         );
+        window
+            .apply(ChatWindowIntent::SetOverlay(Some(
+                DomainOverlay::ProviderCatalog,
+            )))
+            .expect("open the catalog");
         let mut harness = Harness::builder().with_size([720.0, 560.0]).build_ui_state(
             |ui, window: &mut ChatWindow| {
                 for intent in window.ui(ui) {
@@ -10342,22 +9845,10 @@ mod tests {
             window,
         );
         harness.run_steps(2);
-        harness.get_by_label("More AIs").click();
-        harness.run_steps(2);
-        // Scroll to the end, as a person would, then tap the last AI.
-        let list = harness
-            .get_by_role_and_label(egui::accesskit::Role::Button, first)
-            .rect();
+        // Scroll the row to the end, as a person would, then tap the last AI.
         harness
-            .input_mut()
-            .events
-            .push(egui::Event::PointerMoved(list.center()));
-        harness.input_mut().events.push(egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Point,
-            delta: egui::vec2(0.0, -100_000.0),
-            modifiers: egui::Modifiers::NONE,
-            phase: egui::TouchPhase::Move,
-        });
+            .get_by_role_and_label(egui::accesskit::Role::Button, last)
+            .scroll_to_me();
         harness.run_steps(4);
         harness
             .get_by_role_and_label(egui::accesskit::Role::Button, last)
@@ -10461,17 +9952,17 @@ mod tests {
                 "Bring Claude app to the front",
             )],
         };
-        assert_eq!(MoreAiState::of(&open), MoreAiState::Open);
-        assert_eq!(MoreAiState::Open.label(), "Open app");
+        assert_eq!(SetupStep::of(&open), SetupStep::Open);
+        assert_eq!(SetupStep::Open.label(), "Open app");
         let mut found = registration_in(tab_manifest("claude-desktop", "Claude", "Claude"), open);
         found.on_machine = Some(OnMachine {
             installed: true,
             running: true,
         });
         let runtime = ChatRuntime::try_from_registrations([found]).expect("runtime");
-        let (_, more) = tab_model(&runtime.provider_views());
-        assert_eq!(more[0].state, MoreAiState::Open);
-        assert_eq!(more[0].on_machine, Some("On this computer · running now"));
+        let row = setup_row(&runtime.provider_views()[0]).expect("needs setup");
+        assert_eq!(row.step, SetupStep::Open);
+        assert_eq!(row.on_machine, Some("On this computer · running now"));
     }
 
     #[test]
@@ -10501,8 +9992,35 @@ mod tests {
     }
 
     #[test]
-    fn more_ais_is_a_tab_and_one_tap_opens_the_existing_setup() {
+    fn the_bar_names_the_open_chat_and_renames_it_in_place() {
         use egui_kittest::kittest::Queryable;
+        let mut window = ready_and_signed_out_window();
+        window
+            .upsert_provider_session(
+                PROVIDER,
+                SessionSummary {
+                    id: ChatSessionId(7),
+                    provider_id: PROVIDER,
+                    provider_session_id: None,
+                    title: "Draft the intro".into(),
+                    workspace: "C:/work/lesson-12".into(),
+                    group: SessionGroup::Active,
+                    state: SessionState::Idle,
+                },
+            )
+            .expect("session");
+        window
+            .apply(ChatWindowIntent::SelectSession {
+                provider: PROVIDER,
+                session: ChatSessionId(7),
+            })
+            .expect("select session");
+        let open = window.open_chat();
+        assert_eq!(open.title, "Draft the intro");
+        assert_eq!(open.workspace, "C:/work/lesson-12");
+        assert_eq!(open.state, "ready");
+        assert_eq!(open.renames(), Some((PROVIDER, ChatSessionId(7))));
+
         let mut harness = Harness::builder()
             .with_size([1280.0, 800.0])
             .build_ui_state(
@@ -10511,30 +10029,34 @@ mod tests {
                         let _ = window.apply(intent);
                     }
                 },
-                ready_and_signed_out_window(),
+                window,
             );
         harness.run_steps(2);
-        harness.get_by_label("More AIs").click();
+        // The bar names the project by its folder, not its whole path.
+        assert!(harness.query_all_by_label("lesson-12").count() >= 1);
+        harness.get_by_label("Rename Draft the intro").click();
         harness.run_steps(2);
-        assert_eq!(harness.state().ai_tab(), AiTab::MoreAis);
-        // The signed-out AI is listed there, and only there.
+        // The field opens with the whole name selected, so typing replaces it.
         harness
-            .get_by_role_and_label(egui::accesskit::Role::Button, "Second AI")
-            .click();
+            .get_by_label("Chat name")
+            .type_text("Lesson 12 intro");
+        harness.run_steps(1);
+        harness.key_press(egui::Key::Enter);
         harness.run_steps(2);
         assert_eq!(
-            harness.state().runtime.selected_provider_id(),
-            Some(SECOND_PROVIDER)
+            harness.state().open_chat().title,
+            "Lesson 12 intro",
+            "Enter keeps the new name"
         );
-        assert_eq!(
-            harness.state().ai_tab(),
-            AiTab::MoreAis,
-            "the setup opens on the same page, not somewhere else"
-        );
-        // General is the way back, and it speaks through what backs it.
-        harness.get_by_label("General").click();
+
+        // Esc leaves the name as it was.
+        harness.get_by_label("Rename Lesson 12 intro").click();
         harness.run_steps(2);
-        assert_eq!(harness.state().ai_tab(), AiTab::General);
+        harness.get_by_label("Chat name").type_text(" (draft)");
+        harness.run_steps(1);
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(2);
+        assert_eq!(harness.state().open_chat().title, "Lesson 12 intro");
     }
 
     #[test]
@@ -10561,7 +10083,7 @@ mod tests {
     }
 
     #[test]
-    fn the_general_tab_speaks_through_its_backing() {
+    fn general_speaks_through_its_backing() {
         let mut window = multi_provider_window();
         window.observe_clyffy(ClyffyView {
             present: true,
@@ -10570,17 +10092,21 @@ mod tests {
             events: 0,
         });
         window
-            .apply(ChatWindowIntent::SelectProviderTab(PROVIDER))
-            .expect("provider tab");
+            .apply(ChatWindowIntent::SelectProvider(PROVIDER))
+            .expect("select provider");
         assert_eq!(window.runtime.selected_provider_id(), Some(PROVIDER));
         assert_eq!(
             window
-                .apply(ChatWindowIntent::SelectDomain(ChatDomain::Ai))
+                .apply(ChatWindowIntent::SelectClyffy)
                 .expect("general"),
             Some(HostIntent::ProviderSelected(SECOND_PROVIDER))
         );
-        assert_eq!(window.ai_tab(), AiTab::General);
+        assert!(window.general_open());
         assert_eq!(window.runtime.selected_provider_id(), Some(SECOND_PROVIDER));
+        let open = window.open_chat();
+        assert_eq!(open.title, "General");
+        assert_eq!(open.ai.map(|ai| ai.id), Some(SECOND_PROVIDER));
+        assert_eq!(open.renames(), None, "General keeps its name");
     }
 
     /// Two ready AIs whose manifests DECLARE Tools, so a test can qualify it
@@ -10666,8 +10192,8 @@ mod tests {
 
         // Switching to an AI without Tools drops Web search and says so.
         window
-            .apply(ChatWindowIntent::SelectProviderTab(SECOND_PROVIDER))
-            .expect("tab");
+            .apply(ChatWindowIntent::SelectProvider(SECOND_PROVIDER))
+            .expect("select provider");
         assert!(!window.composer_modes().is_active("web-search"));
         assert!(window.composer_modes().is_active("brainstorm"));
         assert!(window
