@@ -11,7 +11,30 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-15)
+## Now (2026-12-16)
+
+**The app opens without asking, and browses like any app (#386).** The
+operator, 2026-12-16: a normal app opens and lets you browse to folders; it
+doesn't ask a question first or make you type paths.
+- **A first start asks nothing.** A computer with no library gets "My
+  library" in the program's own `library\` (the project's, for a build),
+  and the app opens. Old-layout folders beside the program are copied in
+  first, with progress; the originals stay as they are. On the release exe
+  from a scratch folder holding old folders, the copy and the open took
+  about 0.1 s, and every file arrived
+  ([shot](proof/open-and-browse-first-start.png)).
+- **No typed paths.** Locate…, the Disconnected page's other library and
+  the Library card's move open the system's own folder browser (`rfd` 0.18,
+  inventory row 73; Linux uses the desktop portal).
+- **The Library card** (status bar) gains Open another library… (DevPULSE
+  restarts on it; the open one stays as it is) and Add a folder… (joined to
+  the library where it is, nothing copied).
+- **Gone:** the first-launch question, its name field, Bring in's fields and
+  `--bring-in`. In the devtools build `DPL_PICK_FOLDER` answers for the
+  browser, so `st3-ask` picks; unit tests never open a system window.
+- **Not yet seen:** the folder browser on screen. It is the system's own
+  window, which the proofs don't capture; the operator sees it at first
+  use.
 
 **CS1 landed (#385; chat program §4.8.5): the chat window's layout.** The
 pass plan is deleted; its evidence is in the PR and below.
@@ -555,9 +578,14 @@ commit as the audit table.
 
 ## Waiting on the operator
 
-**Look at CS1 on the real window** (the rebuilt release exe): the top bar,
-the rail, People and Content, and the narrow window. It merged on the local
-gate (R304; the operator, 2026-12-15).
+**Start DevPULSE once** (dev run or the release exe): your old folders come
+into `D:\projects\devpulselabs\library` by themselves, a copy, and it opens.
+Then the Library card (status bar) has Open another library… and Add a
+folder…, in the system's folder browser.
+
+**Look at CS1 on the real window**: the top bar, the rail, People and
+Content, and the narrow window. It merged on the local gate (R304; the
+operator, 2026-12-15).
 
 **Owed on the operator's own setup:**
 - **A1, A2 and A1b in Cursor:** open Cursor once in this repo. There should
@@ -624,8 +652,8 @@ gate (R304; the operator, 2026-12-15).
 0b. **CS2 to CS6** (chat program §4.8.5), in order, starting with the
    project axis.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
-2. **The operator's Move it** (in the test build); then M8's done-when
-   checks on the real library. Then the USB check and `video`/`audio`.
+2. **M8's done-when checks on the real library,** once its first start has
+   brought the old folders in. Then the USB check and `video`/`audio`.
 3. **The egui 0.38 migration,** a milestone with its own plan: the whole
    family at once, the screenshot harness and EguiPilotAI on the new
    capture API, and `Id::new` at 623 call sites.

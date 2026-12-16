@@ -1,4 +1,4 @@
-//! The system's own folder browser (plan `open-and-browse` step 1).
+//! The system's own folder browser (`open-and-browse`, #386 step 1).
 //!
 //! It opens on its own thread, so the window keeps painting while the
 //! person browses; the answer comes back over a channel. In the devtools

@@ -67,9 +67,10 @@ themselves.
 This is THE checkout (`D:\projects\devpulselabs`), on `main` — operator
 ruling 2026-10-10. It holds the operator's library and the staged depot.
 The library is still the old layout (`content/`, `assets/` and `.userdata/`
-at the repo root; operator data, see below) until the operator taps **Move
-it**, which brings it into `library/` (M8, `plans/organize-code-and-data.md`
-§4.4). The
+at the repo root; operator data, see below) until the app's first start on
+this computer brings it into `library/` by itself, a copy (M8,
+`plans/organize-code-and-data.md` §4.4; since 2026-12-16 with no question).
+The
 clone at `D:\localdev\devpulselabs` is NOT used (empty library); never work
 in it, never delete it.
 
@@ -194,7 +195,7 @@ The tool depot is staged beside it from
   (`libraries.json` in the machine-local state folder, M8). A computer that
   has opened none asks nothing: it makes "My library" in the program's own
   `library\` (the project's, for a build), bringing in any old-layout
-  folders beside the program first, a copy (plan `open-and-browse`).
+  folders beside the program first, a copy (`open-and-browse`, #386).
   - The workspace test phase of `cargo green` supplies private scratch roots
     under `target/gate-tests`. Direct consumer `cargo test` commands must
     set `CONTENT_ROOT` to a disposable absolute scratch content folder;

@@ -235,7 +235,7 @@ holds no operator data. Seeds stay embedded material (DQ7).
     carries its choice with it. Locate… points a program folder without one
     through the list, never by making one.
 - **First launch with no `roots.toml` and nothing on this computer's list:**
-  no question (plan `open-and-browse`, 2026-12-16): the app makes "My
+  no question (`open-and-browse`, #386, 2026-12-16): the app makes "My
   library" with the program, bringing in old-layout folders beside it
   first. It can go anywhere later, from the Library card.
 - **Switching (ST3):**
@@ -311,7 +311,7 @@ holds no operator data. Seeds stay embedded material (DQ7).
 
 After ST1 the app no longer finds today's folders, so the move comes next,
 ahead of ST2.
-- **The first start brings them in (R291; plan `open-and-browse`,
+- **The first start brings them in (R291; `open-and-browse`, #386,
   2026-12-16).** On a computer with no library, the program folder's own
   `content\`, `assets\` and `.userdata\` (for a build, the project's) are
   copied into its `library\` with no question, and the copy is shown. The

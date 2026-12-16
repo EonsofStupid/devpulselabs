@@ -93,7 +93,7 @@ fn main() -> eframe::Result {
     // A missing drive must never become an empty library somewhere else:
     // without its library, the window opens on the library pages (ST2a). A
     // computer with no library at all opens one with the program, bringing
-    // in old folders beside it first (plan `open-and-browse`).
+    // in old folders beside it first (`open-and-browse`, #386).
     // ST2b: every document write asks the library first, so nothing is
     // written while it is unplugged or onto a drive that took its letter.
     dpl_doc::set_write_guard(dpl_roots::writable);

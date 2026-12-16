@@ -56,7 +56,7 @@ fn stage_roots(arguments: &[String]) -> Result<(), String> {
 
 /// ST1b's dry run (ruled 2026-10-26): what bringing in the old folders
 /// would copy, and where, without writing anything. The copy itself happens
-/// in the app, at its first start (plan `open-and-browse`).
+/// in the app, at its first start (`open-and-browse`, #386).
 fn move_library(arguments: &[String]) -> Result<(), String> {
     const USAGE: &str = "usage: cargo xtask move-library --dry-run <source> [<library>]";
     let (flags, paths): (Vec<&String>, Vec<&String>) =

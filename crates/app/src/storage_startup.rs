@@ -1,6 +1,6 @@
 //! Storage is selected before anything that could open or write library data.
 //!
-//! A computer with no library opens one by itself (plan `open-and-browse`):
+//! A computer with no library opens one by itself (`open-and-browse`, #386):
 //! `ready` makes it in the program's own `library\`, and when old-layout
 //! folders sit beside the program these pages bring them in first, showing
 //! the copy. Nothing asks where the library should live; it can go anywhere

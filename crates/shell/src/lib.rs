@@ -1000,7 +1000,7 @@ pub struct LibraryHome {
     pub drill: bool,
 }
 
-/// What the Library card asks the app (ST3; plan `open-and-browse`). The
+/// What the Library card asks the app (ST3; `open-and-browse`, #386). The
 /// shell never moves anything and never opens a dialog: the app browses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LibraryRequest {
