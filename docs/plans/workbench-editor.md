@@ -859,10 +859,10 @@ exists; it is v1.
 14. **`CLAUDE.md`** harness-flag list + **`docs/design/architecture.md`** + the
     `structure_audit()` table in `crates/xtask/src/main.rs` — same commit
     (the same-commit law).
-15. **Docs** — `docs-history-2026-10-12:docs/STATE.md` corrected; every `author-*.md` plan stamped
-    `SUPERSEDED by workbench-editor.md` (never deleted — the history is why
-    this happened); doctrine §1.3 gets the §3.6 note that the `seeds/` folder
-    rename is a named follow-up.
+15. **Docs** — `docs-history-2026-10-12:docs/STATE.md` corrected; every
+    `author-*.md` plan deleted, this plan replacing them (they are at the tag
+    `docs-history-2026-10-12`); doctrine §1.3 gets the §3.6 note that the
+    `seeds/` folder rename is a named follow-up.
 16. `cargo green`; exe proofs (§6); PR; **double-green** before merge.
 
 ## 5. Boundaries

@@ -127,6 +127,9 @@ fn main() -> eframe::Result {
         (Ok(()), Some(to)) => {
             tracing::info!(to = %to.display(), "moving the library before it opens");
         }
+        (Err(_), _) if dpl_roots::needs_setup() && dpl_roots::legacy_source().is_some() => {
+            tracing::info!("first start: the old folders beside the program come into its library");
+        }
         (Err(error), _) => tracing::warn!(%error, "library startup needs attention"),
     }
     // Same honesty law, applied to AI accounting: name which providers

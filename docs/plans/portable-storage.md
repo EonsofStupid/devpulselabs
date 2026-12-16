@@ -35,7 +35,7 @@ then "Approve" for ST1b (§4.7). The order is now ST1 (done, #297) →
   unsure;
 - Q-ST5-2: "Use location links". A slide points at a file inside a
   location, and there are no per-file symlinks. This supersedes
-  docs-one-truth §4.3's "Per-file links are real symlinks"; existing
+  the 2026-10-12 one-truth plan's §4.3 (in git history)'s "Per-file links are real symlinks"; existing
   symlinks keep working;
 - Q-ST5-3, an offline linked video during Run: "The poster, no label". The
   audience sees the cached still, and the note shows only on the presenter
@@ -103,7 +103,7 @@ It builds on what is already ruled:
 - **ADR-014**, the three-ring root: `content\` (confirmed), `assets\`
   (working) and `.userdata\` (state) as siblings, root-relative paths,
   additive migrations;
-- **R83 and docs-one-truth §4.3, Locations:** existing folders join the
+- **R83 and the 2026-10-12 one-truth plan's §4.3 (in git history), Locations:** existing folders join the
   library in place, show as offline when missing, with Locate… / Remove;
 - **D0 DQ1:** a `roots.toml` beside the exe, with no parent walk and no CWD.
 
@@ -295,7 +295,7 @@ holds no operator data. Seeds stay embedded material (DQ7).
 
 ### 4.6 Growing it: Locations (ST5)
 
-- This is R83 as docs-one-truth §4.3 designed it. An existing folder joins
+- This is R83 as the 2026-10-12 one-truth plan's §4.3 (in git history) designed it. An existing folder joins
   the library in place: its path and its library-style marker are
   recorded, and it is indexed without copying.
 - A missing location shows **offline**. Every location, online or not, has
@@ -361,7 +361,8 @@ and its operator data remain untouched. No open storage PR was found.
    cached OnceLocks. ST2 owns live store teardown/reopen and guarding all
    previously opened IO handles; ST1 does not claim hot-unplug safety.
 3. Gate startup before opening stores, upgrading slides or running drills.
-   No config presents the approved native first-launch choice. Missing,
+   With no config, the first start makes a library by itself, with no
+   question (since `open-and-browse`, #386; §4.2). Missing,
    mismatched, malformed or future-version configuration must leave data
    untouched and show a recoverable startup error; never an empty fallback.
    ST2 adds automatic polling, live disconnection and retained-edit saves.
@@ -497,11 +498,12 @@ What the reading found:
      it reconnects by itself.", with where it was last seen and a quiet
      "Looking…". When the watch finds the library, the app opens with no
      tap.
-   - **Locate…** is a path field with **Check**, like Change where… on the
-     Bring in page. A different library asks "That's 'Spare library'. Open it
-     instead?" before anything changes.
-   - **Use a library on this machine** offers the first screen's choices.
-     Finishing one replaces `roots.toml`, after a line saying the old
+   - **Locate…** opens the system's folder browser (since
+     `open-and-browse`, #386). A different library asks "That's 'Spare
+     library'. Open it instead?" before anything changes.
+   - **Use a library on this machine** offers "Use the library with the
+     program" and "Choose a folder…" (the folder browser). Finishing one
+     replaces `roots.toml`, after a line saying the old
      library won't reconnect by itself any more and that Locate… brings it
      back.
    - **Quit.**
@@ -644,7 +646,7 @@ place** (one PR, after ST2a)
 Read in THE checkout at `050bdee` (#301), by a census of `crates/composer`
 (`packs.rs`, `browse.rs`, `import.rs`), `crates/index`, `crates/roots`,
 `crates/slides/src/elements/media.rs`, `crates/doc` and
-`docs/plans/export-player.md`. The design is docs-one-truth §4.3 (R83) and
+`docs/plans/export-player.md`. The design is the 2026-10-12 one-truth plan's §4.3 (in git history) (R83) and
 R288.
 
 What the reading found:
@@ -763,10 +765,9 @@ What the reading found:
 - **`--add-location <dir>`** lands now, as a headless drill that prints the
   new location's id (it was planned for ST5b). `--pin-pack` goes in ST5b.
 - **At launch** (`open_library`), offline locations are looked for once on
-  the other drive letters before anything paints. While any is still
-  offline, Composer runs a watch that looks every 3 s. Nothing runs while
-  all are online. *(Superseded by ST5a′ below: one app-wide watch, every
-  2 s, while the library is open.)*
+  the other drive letters before anything paints. After that, one app-wide
+  watch (`watch_locations`) looks at every location every 2 s for as long
+  as the library is open (ST5a′ below).
 - **Posters are not stored in the index.** A linked row's poster is
   derived from its reference (`dpl_roots::location_poster`) and cached in
   `common/cache/locations/<id>/…jpg`. The media shelf shows that cached
@@ -1067,7 +1068,9 @@ bar", Q-ST3-2 "Restart, copy, then open"):
      where it lives: "with the program", or "on 'DevPULSE drive'".
    - Tapping it opens a card with the label, the full path, and **Move my
      library…**. The card offers "Keep it with the program" when the library
-     is elsewhere, and "Move it to a drive or folder…".
+     is elsewhere, and "Choose a folder…", which opens the system's folder
+     browser. Since #386 it also offers "Open another library…" and "Add a
+     folder…", both through the folder browser.
    - The plan card shows From, To, files and size, then **Move it** or
      **Not now**.
    - Every control has a tip, and the pilot ids are `shell.library.*`.
@@ -1077,7 +1080,7 @@ bar", Q-ST3-2 "Restart, copy, then open"):
      rename), naming the destination, then restarts (ST2b's Restart now).
    - At launch, a pending `move.toml` is read before anything opens the
      library. It routes to a "Moving your library" startup page, which
-     reuses the Bring-in page's progress.
+     shows the same progress as the first start's copy.
    - That page plans again, copies, checks, switches and retires the old
      copy, then opens the moved library.
    - **On a failure:**
@@ -1328,8 +1331,13 @@ in the same process. Details and boundaries:
   Disconnected screen lives in the same window, so ST2 needs one
   process-wide transport across both. The `test-lab` fixture, which has no
   `CONTENT_ROOT` of its own, now runs in `target/eguipilotai/default`.
-- **Owed to the operator:** the real move — open the rebuilt exe, tap Bring
-  in my existing library…, check the card, tap Move it.
+- **Since #386 (2026-12-16)** there is no Bring in page to tap: the first
+  start on a computer with no library copies the old folders by itself and
+  shows the copy. The page test is now
+  `the_first_start_brings_the_old_folders_in_and_opens`.
+- **The real move** was done on 2026-12-16 by the dev run's first start:
+  the operator's library is in `D:\projects\devpulselabs\library`, and the
+  old folders were left as they were.
 
 **ST2a, 2026-10-27:**
 - **Unit:** `dpl-roots` has 34 tests, 7 of them new:

@@ -3,8 +3,8 @@
 **Status:** DRAFT 2026-08-14. The operator asked for it to be planned
 and built in passes, without rushing (the words are offered as a
 requirement, not quoted here). **T0 landed 2026-12-14** as merge 2 of the
-[retired merges](retired-merges.md) (R300); its pass plan is kept in that
-commit (link in §T0 below).
+retired merges (R300, done); its pass plan is kept in that commit (link in
+§T0 below).
 **Lane:** coach-seam.
 **Related:** [`coach-seam-adr.md`](coach-seam-adr.md) ·
 [`docs-history-2026-10-12:docs/plans/brainstorm-and-clyffy-drive-capture.md`](https://github.com/EonsofStupid/devpulselabs/blob/docs-history-2026-10-12/docs/plans/brainstorm-and-clyffy-drive-capture.md)

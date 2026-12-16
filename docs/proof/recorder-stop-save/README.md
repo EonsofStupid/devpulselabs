@@ -2,7 +2,8 @@
 
 Verified locally on Windows, 2026-11-02. This record covers the implementation in
 `review/guided-workflow-standard`, following
-[the plan](../../plans/recorder-stop-save.md). It does not describe a released build.
+the GF1b pass plan (in git history: `git log --all --
+docs/plans/recorder-stop-save.md`). It does not describe a released build.
 
 ## Implemented contract
 

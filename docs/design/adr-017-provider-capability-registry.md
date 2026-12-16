@@ -57,18 +57,16 @@ coordinators, and the probes, so it is the only place that can be
 authoritative. Every other crate READS. A second writer is how a registry
 starts lying.
 
-### 2. It persists — SUPERSEDED, see the 2026-08-03 amendment
+### 2. It persists
 
-> The original text put the roster in the shared estate's `Tree::Agents`.
-> That was wrong for the reason the amendment gives. The REQUIREMENT it
-> was serving is still right and still binding:
->
-> - a provider that was active last launch is known at boot, before any
->   probe has run — the UI starts truthful instead of empty and correcting;
-> - derived facts (a live process handle) are NOT persisted. What persists
->   is what was true and cheap to re-verify.
->
-> Only the STORE changed. Chat's own store now holds it.
+- a provider that was active last launch is known at boot, before any
+  probe has run — the UI starts truthful instead of empty and correcting;
+- derived facts (a live process handle) are NOT persisted. What persists
+  is what was true and cheap to re-verify.
+
+Which store holds it: chat's own (Amendment 2026-08-03, below). Until that
+migration lands, `crates/app/src/chat.rs` still writes the roster to the
+estate's `Tree::Agents`.
 
 ### 3. It is exposed to agents
 

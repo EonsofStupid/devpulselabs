@@ -116,7 +116,7 @@ impl Roots {
     pub fn layout(&self) -> Result<Layout, String> {
         match &self.state {
             State::Connected(layout) => Ok(layout.clone()),
-            State::Unconfigured => Err("Choose where to keep your library".into()),
+            State::Unconfigured => Err("No library is set up on this computer yet".into()),
             State::Disconnected { reason } | State::Unplugged { reason, .. } => Err(reason.clone()),
         }
     }

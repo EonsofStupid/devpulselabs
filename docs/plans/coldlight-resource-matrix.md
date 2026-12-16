@@ -1,7 +1,7 @@
 # Pass — the ColdLight Resource Matrix (fonts, icons, and every embedded asset)
 
 **Status:** not executed, written 2026-08-04 and kept unmerged until retired
-merge 9 ([plan](retired-merges.md)) brought it onto `main` on 2026-12-15.
+merge 9 (R300) brought it onto `main` on 2026-12-15.
 That merge landed this plan's seam and its measurement, not its steps:
 - `cl::TypeRole`, `cl::type_id` and `cl::styled_type_id` (the seam the
   residency plane lands behind, §3);

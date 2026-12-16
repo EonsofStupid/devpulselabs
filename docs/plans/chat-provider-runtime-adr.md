@@ -92,7 +92,8 @@ Every provider profile declares:
 
 - typed provider/profile identities;
 - an executable identity resolved exclusively by the private portable bundle
-  contract in [`private-tool-depot.md`](private-tool-depot.md),
+  contract of the private tool depot (`dptools-deps`, staged beside the exe;
+  AGENTS.md "The one checkout"),
   plus a supported version range;
 - protocol and schema range;
 - allowed workspace roots;

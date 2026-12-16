@@ -653,15 +653,10 @@ crates/slides/src/
    layer 1). The composer's imported pack files (mogrt/aep/… in
    `content/elements/`) rename to **pack assets** in copy gradually — no code
    churn now, flagged so the Library never shelves two "elements."
-2. **Where treatments+recipes live as data — SETTLED (proposal stands).**
-   `tokens/treatments.json` (semantic bindings) + a `recipes` registry in
-   `dpl-slides` (code-authored state machines, params as data), both
-   generated/registered like `traits.json`.
-   > **Superseded in part, 2026-08-09 — the DECISION holds, the FILENAMES
-   > moved.** "Semantic bindings live as generated token data" is exactly what
-   > shipped; it shipped as **`tokens/roles.json`** over the matrix, not
-   > `treatments.json` over `traits.json` (§2b). `traits.json` is retired
-   > entirely (§0.6). The recipes half is unchanged and still owed (§7.4).
+2. **Where semantic bindings and recipes live as data — SETTLED.**
+   Semantic bindings are generated token data: **`tokens/roles.json`** over
+   the matrix (§2b). Recipes are a `recipes` registry in `dpl-slides`
+   (code-authored state machines, params as data), still owed (§7.4).
 3. **Migration appetite — SETTLED: BIG-BANG.** Once the system stands
    (elements → treatments → recipes → fidelity + the composed renderer), the
    catalog is re-authored onto it in ONE concentrated consistency pass (§7.6),
@@ -674,14 +669,14 @@ crates/slides/src/
 
 **REVISED 2026-08-09** with ground-truthed status. The 2026-07-27 order was
 right about the layers and wrong about two things: it did not know the matrix
-was coming (which cancelled step 3's file), and it assumed the schema could
-carry the system (§4.0 proves it cannot). Status is evidence, not intent.
+was coming (the matrix and `roles.json` took step 3's place), and it assumed
+the schema could carry the system (§4.0 proves it cannot). Status is
+evidence, not intent.
 
 | # | step | status | evidence |
 |---|---|---|---|
 | 1 | **This spec** | ✅ ratified 2026-07-27, revised 2026-08-09 | this file |
 | 2 | **Element library** — categories, census, render gate, `cost_tier` | 🟡 **partial** — `slides/src/elements/census.rs` has `ElementSpec`, `CostTier`, `ElementDemo`, and **7 registered elements, all `Baseline`**. No probe honours the tier (that is step 5). | read 2026-08-09 |
-| 3 | ~~Treatment layer (`tokens/treatments.json`)~~ | ⛔ **CANCELLED** — superseded by the matrix + `roles.json` (§2b). The file was never authored and never will be. | `coldlight-matrix.md`, `tokens/roles.json` |
 | **3′** | **Naming merge + module split** — §0.6's table, in one pass: `Tone→Accent`, kill traits/`Dress`/`compose`, `Treated→Styled`, delete the bespoke frames, generate `space`/`RADIUS`/`surface`/`ink` from one authored source, split `lib.rs` into modules. | ⬜ **NEW, and it goes first** — every later step writes call sites, and writing them twice is the drift this revision exists to stop. | §0.6 |
 | **3″** | **Complete the matrix binding** — every default and every surface in `roles.json` becomes a coordinate. | ⬜ **NEW** — today the matrix paints exactly one role (`wiredfront.chrome`). | §2b |
 | **3‴** | **Migrate the 19 effects to tracks** — each becomes a 2-stop `Track`, proven identical at `t ∈ {0,.25,.5,.75,1}`. | ⬜ **NEW** — 1 of 19 done (`enter-bloom`). | `keyframe-engine.md` §5 |

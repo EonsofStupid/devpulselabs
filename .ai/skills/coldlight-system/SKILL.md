@@ -40,7 +40,7 @@ manifest (generated) ← the Workbench editor reads THIS ("only show what exists
   (what KIND of slide) — a `category` field + registry key, plus open stackable
   `tags` (`topic:*`, `episode:*`, …). Independent of styling.
 
-## The treatments (traits — authored in `tokens/traits.json`, composed per-axis)
+## The treatments (traits — authored in `crates/coldlight/tokens/traits.json`, composed per-axis)
 
 Two BASE treatments + two STACKABLE traits (operator-ratified). Never hand-roll
 any of them; if a variant is missing, author the trait data and regenerate.
@@ -65,7 +65,7 @@ any of them; if a variant is missing, author the trait data and regenerate.
 ## Foundation gate — run BEFORE any slide/UI is built
 
 The pass is not ready to build until, for every ingredient it needs:
-1. The **trait** exists in `tokens/traits.json` and regenerates cleanly.
+1. The **trait** exists in `crates/coldlight/tokens/traits.json` and regenerates cleanly.
 2. The **element/block/template** exists in `crates/slides` and paints ONLY via
    `compose(...)` + coldlight paint fns — never ad-hoc `Color32::from_rgb`, never
    a bespoke `*_frame` helper (the old `brutal_frame`/`clay_frame` are legacy;

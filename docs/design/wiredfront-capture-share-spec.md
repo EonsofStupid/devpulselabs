@@ -1,7 +1,7 @@
 # WIREDFRONT CAPTURE & SHARE SPEC — PixVix + DevPulse Live
 
 > **Repo note (DevPULSE Labs, 2026-07-13):** operator-provided spec, filed verbatim
-> below. THIS repo implements the **rrweb session-capture slice** of the vision:
+> below, except its labels for older docs (reworded 2026-12-16). THIS repo implements the **rrweb session-capture slice** of the vision:
 > capture (in-app window + browser extension) → inbox → review keep/dump → library
 > (see old-app:docs/desktop.md, Pass W). The platform engine concerns — scap/str0m forks,
 > DevPulse Live P2P, Turso/Qortex gallery metadata, AI tagging/highlights, channels —
@@ -100,7 +100,7 @@ They share nothing but the name of the data structure.
 ```
 
 - Enumerates monitors, application windows, and **Chrome tabs individually**.
-- Post-capture actions: **[Share]** → route to a channel (P2P/TEAM); **[To Clyffy]** → feed directly to the orchestrator for analysis. *(Superseded docs say "To Gus"; Gus → Clyffy under current naming.)*
+- Post-capture actions: **[Share]** → route to a channel (P2P/TEAM); **[To Clyffy]** → feed directly to the orchestrator for analysis. *(Older docs say "To Gus"; Gus → Clyffy under current naming.)*
 - Region selection via `RegionOverlay` (GPU-accelerated selector).
 
 ---
@@ -232,8 +232,8 @@ From the Dec 2025 decision: the friends layer is **designed into the bones now, 
 | Concern | Storage | Drift correction applied |
 |---------|---------|--------------------------|
 | Raw media | Filesystem blob store | unchanged |
-| Artifact metadata (Project, Task, AI Tags, capture info, share history) | **Turso DB (CONTROL layer)** | Superseded docs say "libSQL-backed" — libSQL→Turso is locked platform-wide |
-| Visual embeddings (similarity search) | SigLIP2 via `vision.embedder` slot → **Qortex** (TotalRecall) | Superseded docs say "Qdrant"/"cortex fork" — dead → Qortex |
+| Artifact metadata (Project, Task, AI Tags, capture info, share history) | **Turso DB (CONTROL layer)** | Older docs say "libSQL-backed" — libSQL→Turso is locked platform-wide |
+| Visual embeddings (similarity search) | SigLIP2 via `vision.embedder` slot → **Qortex** (TotalRecall) | Older docs say "Qdrant"/"cortex fork" — dead → Qortex |
 | Project association | Filesystem symlinks | unchanged — association without duplication |
 | Storage/usage analytics | DuckDB | unchanged |
 
@@ -241,9 +241,9 @@ Gallery schema itself remains undesigned (OQ-WF2-1).
 
 ---
 
-## 6. Drift Corrections Ledger (superseded → current)
+## 6. Drift Corrections Ledger (older wording → current)
 
-| Superseded material said | Current locked state |
+| Older material said | Current locked state |
 |--------------------------|----------------------|
 | "Gallery libSQL" / "libsql-backed assets" | Turso (CONTROL layer) |
 | Qdrant / `EonsofStupid/cortex` fork | Qortex (TotalRecall fusion) |
@@ -297,7 +297,6 @@ Gallery schema itself remains undesigned (OQ-WF2-1).
 | Version | Date | Changes |
 |---------|------|---------|
 | 2.0.0-draft | 2026-07-13 | Full re-authoring from correct sources (ADR-009, operator's WiredFront living document, Dec 2025 capture spec v1.2.0, April 2026 serialization decision). Supersedes v1.0.0-draft, which misidentified PixVix as an image editor and omitted DevPulse Live, Vix, channels, and the relay architecture entirely. Scope narrowed to capture + share per operator directive; editors and minion-animation (Rive/Blender) parked as separate forks. Drift ledger added. Two-ring-buffers disambiguation added. |
-| 1.0.0-draft | 2026-07-13 | **SUPERSEDED — built from wrong sources.** Retained per archive-never-delete. |
 
 ---
 
