@@ -628,6 +628,10 @@ companion window they ruled the same day (status, owed cards).
   at the 640×420 minimum, with every button inside the window.
 - **The real run:** the next multiple-choice question in a Claude Code
   session is answered in the card, and Claude receives the picks.
+  **Done 2026-12-15:** the operator answered two questions in the card, one
+  with a single pick and one with four boxes ticked
+  (`.ai/fold/choices-1797381787743-55432.json`). Claude received the
+  answers, with the labels joined by ", ".
 
 **Not in this pass:**
 - the companion window and its measurements;
