@@ -34,7 +34,7 @@ type = "click"
 [steps.action.target]
 id = "chat.primary/chat.overlay/interaction-1003/reject"
 
-# Content is its own tab in the strip, beside AI and Social.
+# Content is an icon in the rail; it opens over the chat (CS1).
 [[steps]]
 kind = "expect"
 
@@ -42,17 +42,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.content"
-
-# The AI rail is what shows before Content is chosen.
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "visible"
-
-[steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/codex"
+id = "chat.primary/chat.rail.content"
 
 [[steps]]
 kind = "action"
@@ -61,7 +51,11 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.mode.content"
+id = "chat.primary/chat.rail.content"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
 
 # The census is real: the seed episode is read from seeds/episodes/.
 [[steps]]
@@ -72,17 +66,6 @@ type = "visible"
 
 [steps.expectation.target]
 id = "chat.primary/chat.sidebar.content/template/how-ai-works"
-
-# Content replaced the AI rail — the domains do not bleed.
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "count"
-value = 0
-
-[steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/codex"
 
 # Nothing chosen yet, so no spine has been asked for.
 [[steps]]
@@ -137,6 +120,30 @@ type = "visible"
 
 [steps.expectation.target]
 id = "chat.primary/chat.sidebar.content.refresh"
+
+# Close goes back to the chat.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.rail.content/close"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "count"
+value = 0
+
+[steps.expectation.target]
+id = "chat.primary/chat.sidebar.content/template/how-ai-works"
 
 [[steps]]
 kind = "action"

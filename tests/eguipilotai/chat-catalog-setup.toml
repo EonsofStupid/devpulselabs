@@ -1,4 +1,5 @@
-# AH1a proof: More AIs lists the whole AI catalog, not five hand-written AIs.
+# AH1a proof, kept under CS1: Add an AI opens the whole AI catalog, and an AI
+# that is not ready says what it needs next.
 #
 # Runs on the real providers (`chat-peer`), so it asserts only facts that hold
 # on any machine:
@@ -11,7 +12,7 @@
 #
 # Nothing here installs, opens an app, signs in or sends: the setup button is
 # only asserted present.
-id = "chat-more-ais-catalog"
+id = "chat-catalog-setup"
 fixture = "chat-peer"
 record = true
 
@@ -38,6 +39,7 @@ type = "focus-viewport"
 [steps.action.viewport]
 key = "chat.primary"
 
+# Add an AI.
 [[steps]]
 kind = "action"
 
@@ -45,10 +47,10 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.mode.more-ais"
+id = "chat.primary/chat.sidebar.providers"
 
-[[steps]]
 # The machine scan and the sign-in checks answer on their own threads.
+[[steps]]
 kind = "wait"
 milliseconds = 2500
 
@@ -59,8 +61,8 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-role = "list"
-name = "More AIs"
+role = "dialog"
+name = "AI provider catalog"
 
 [steps.expectation.target.viewport]
 key = "chat.primary"
@@ -73,7 +75,7 @@ type = "value"
 value = "Install"
 
 [steps.expectation.target]
-id = "chat.primary/chat.more-ais/meta-ai"
+id = "chat.primary/chat.provider.catalog/meta-ai"
 
 [[steps]]
 kind = "expect"
@@ -83,7 +85,7 @@ type = "value"
 value = "Install"
 
 [steps.expectation.target]
-id = "chat.primary/chat.more-ais/goose"
+id = "chat.primary/chat.provider.catalog/goose"
 
 [[steps]]
 kind = "expect"
@@ -93,8 +95,18 @@ type = "count"
 value = 0
 
 [steps.expectation.target]
-id = "chat.primary/chat.more-ais/codex-acp"
+id = "chat.primary/chat.provider.catalog/codex-acp"
 
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "scroll-into-view"
+
+[steps.action.target]
+id = "chat.primary/chat.provider.catalog/meta-ai"
+
+# A tap closes the catalog and opens Meta AI's setup in the chat pane.
 [[steps]]
 kind = "action"
 
@@ -102,7 +114,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.more-ais/meta-ai"
+id = "chat.primary/chat.provider.catalog/meta-ai"
 
 [[steps]]
 kind = "wait"
@@ -116,3 +128,12 @@ type = "visible"
 
 [steps.expectation.target]
 id = "chat.primary/chat.provider.setup/meta-ai"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "close-viewport"
+
+[steps.action.viewport]
+key = "chat.primary"

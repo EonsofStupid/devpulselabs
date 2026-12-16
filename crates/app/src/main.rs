@@ -269,14 +269,13 @@ fn main() -> eframe::Result {
     let chat_authored = args.iter().any(|a| a == "--chat-authored");
     // Native proof presets are devtools-only and arrange the deterministic
     // authored fixture. They cannot activate a provider or Social transport.
-    // A view-only preset (More AIs) also runs live, on this machine's truth.
     #[cfg(feature = "eguipilotai-devtools")]
     let chat_proof = args
         .iter()
         .position(|a| a == "--chat-proof")
         .and_then(|i| args.get(i + 1))
         .and_then(|value| chat::ChatProofMode::parse(value))
-        .filter(|mode| chat_authored || mode.view_only());
+        .filter(|_| chat_authored);
     // `--steps-hotkey-drill` — send a REAL Ctrl+Shift+9 through the OS
     // (rdev::simulate) and verify the global hook starts, then stops, the
     // Steps recorder (C2). Real input end-to-end; the pilot never fakes

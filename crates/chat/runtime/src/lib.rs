@@ -53,7 +53,16 @@ pub enum RegistryError {
         expected: ProviderId,
         actual: ProviderId,
     },
+    /// A chat's name must have words in it, and no more than
+    /// [`MAX_TITLE_CHARS`] characters.
+    InvalidTitle {
+        provider: ProviderId,
+        session: ChatSessionId,
+    },
 }
+
+/// The longest name a person may give a chat.
+pub const MAX_TITLE_CHARS: usize = 200;
 
 impl fmt::Display for RegistryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -70,6 +79,10 @@ impl fmt::Display for RegistryError {
             Self::SessionProviderMismatch { expected, actual } => {
                 write!(f, "session belongs to {actual}, not {expected}")
             }
+            Self::InvalidTitle { provider, session } => write!(
+                f,
+                "session {session} of {provider} needs a name of 1 to {MAX_TITLE_CHARS} characters"
+            ),
         }
     }
 }
@@ -214,6 +227,34 @@ impl ChatRuntime {
         if entry.active_session.is_none() {
             entry.active_session = entry.sessions.first().map(|item| item.id);
         }
+        Ok(())
+    }
+
+    /// Give one chat a new name. The name is trimmed; an empty or overlong
+    /// one is refused and the old name stays.
+    pub fn rename_session(
+        &mut self,
+        provider_id: ProviderId,
+        session_id: ChatSessionId,
+        title: &str,
+    ) -> Result<(), RegistryError> {
+        let title = title.trim();
+        if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
+            return Err(RegistryError::InvalidTitle {
+                provider: provider_id,
+                session: session_id,
+            });
+        }
+        let entry = self.entry_mut(provider_id)?;
+        let session = entry
+            .sessions
+            .iter_mut()
+            .find(|session| session.id == session_id)
+            .ok_or(RegistryError::UnknownSession {
+                provider: provider_id,
+                session: session_id,
+            })?;
+        session.title = title.to_owned();
         Ok(())
     }
 
@@ -857,6 +898,48 @@ mod tests {
             .replace_session_history(ID, oversized, Vec::new())
             .is_err());
         assert_eq!(runtime.archive().unwrap(), before);
+    }
+
+    #[test]
+    fn a_chat_is_renamed_and_its_name_is_archived() {
+        let mut runtime =
+            ChatRuntime::try_from_registrations([ProviderRegistration::planned(MANIFEST)]).unwrap();
+        runtime.upsert_session(ID, session(ID, 1, "first")).unwrap();
+        runtime
+            .rename_session(ID, ChatSessionId(1), "  Lesson three outline  ")
+            .unwrap();
+        assert_eq!(
+            runtime.provider_view(ID).unwrap().sessions[0].title,
+            "Lesson three outline"
+        );
+        let archived = runtime.archive().unwrap();
+        let mut restored =
+            ChatRuntime::try_from_registrations([ProviderRegistration::planned(MANIFEST)]).unwrap();
+        restored.restore_archive(&archived).unwrap();
+        assert_eq!(
+            restored.provider_view(ID).unwrap().sessions[0].title,
+            "Lesson three outline"
+        );
+        for refused in ["   ", &"x".repeat(MAX_TITLE_CHARS + 1)] {
+            assert_eq!(
+                runtime.rename_session(ID, ChatSessionId(1), refused),
+                Err(RegistryError::InvalidTitle {
+                    provider: ID,
+                    session: ChatSessionId(1),
+                })
+            );
+        }
+        assert_eq!(
+            runtime.rename_session(ID, ChatSessionId(9), "nobody"),
+            Err(RegistryError::UnknownSession {
+                provider: ID,
+                session: ChatSessionId(9),
+            })
+        );
+        assert_eq!(
+            runtime.provider_view(ID).unwrap().sessions[0].title,
+            "Lesson three outline"
+        );
     }
 
     fn session(provider_id: ProviderId, id: u64, title: &str) -> SessionSummary {

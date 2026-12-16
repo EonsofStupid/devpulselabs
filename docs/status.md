@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-14
-active_lane: retired-merges
-dirty: true
+updated: 2026-12-15
+active_lane: companion-window
+dirty: false
 ---
 
 # Status — where DevPULSE Labs is right now
@@ -11,7 +11,33 @@ and the tag `docs-history-2026-10-12`. Read in this order: this page →
 [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-14)
+## Now (2026-12-15)
+
+**CS1 landed (#385; chat program §4.8.5): the chat window's layout.** The
+pass plan is deleted; its evidence is in the PR and below.
+- **The top bar is the open chat:** its title, its AI, its project (the
+  folder's name) and its state. Click a live chat's title to rename it:
+  Enter keeps the name, Esc leaves it. The runtime refuses an empty or
+  overlong name, and the project archive keeps it. General's header is one
+  "powered by" picker in the bar.
+- **The rail:** Find a chat, New chat, General pinned, each activated AI
+  unfolding its chats (General first, then by project, the latest five
+  until Show all; several open at once), Add an AI, and People and Content
+  as icons with counts on hover. People and Content open over the chat,
+  with a Close.
+- **The narrow rail** (under 840 px): icons with tooltips, and an AI's
+  chats open beside its mark.
+- **Gone:** the tab strip, the More AIs page and the full-page Content and
+  Social views. Nothing they said was dropped: the catalog's tiles carry
+  More AIs' next step, scan words and reason, AIs you can act on first;
+  the People overlay carries Social's disabled Send and its reason.
+- **Proof:** window tests 96, core 29, ColdLight 73, runtime 17; real-window
+  shots at 1100×700, 1440×900 and 720×560 and of People
+  (`docs/proof/cs1-*.png`). The eight scenarios that drove the tabs are
+  rewritten (`chat-two-ais`, `chat-catalog-setup` and
+  `chat-general-composer` replace the old ones), every target id checked
+  against the code; they are not run here (known broken #18).
+- **Owed:** the operator's look at the real window on the rebuilt exe.
 
 **A1b landed (#367; [plan](plans/ai-folder.md) §4.2c):** every hook runs
 the built program directly, and Codex is the third host. It holds from each
@@ -47,8 +73,11 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **The approval card shows multiple choice (branch `fix/card-choices`,
-  plan `ai-folder` §4.5c).**
+- **No retired code was dropped (checked 2026-12-15, retired-merges §4e).**
+  Every Rust item the retired branches added is on `main`, under its own
+  name or a new one, or was left out by a named ruling.
+- **The approval card shows multiple choice (#384, plan `ai-folder`
+  §4.5c).**
   - **What it does now:** Claude Code's `AskUserQuestion` opens the card as
     real choices: a ring for one pick, a box for several, a description
     under each label, an "Other" field and a preview pane. The picks return
@@ -87,11 +116,6 @@ never reached `main` is being merged, one PR each, on green.
   the tag's history with `main`'s tree,
   and its six plan docs checked one by one (plan §4b). The cowork plan's
   owed work is now chat-program passes CS1–CS6 beside C4a.
-- **The chat window's layout is ruled (2026-12-15; chat program §4.8.5,
-  CS1).** The top bar names the open chat; the left rail holds General,
-  each activated AI unfolding its chats (several open, remembered), "Add
-  an AI", and People and Content as icons with counts on hover and an
-  overlay on click. The provider tabs go, whatever C2b built.
 - **Merge 10c, brainstorm, landed (#378):** every AI that
   can propose is asked (Imagine, and Codex in a session the board owns),
   each idea names its proposer ("Codex" on the board), a wave is one undo
@@ -505,13 +529,13 @@ commit as the audit table.
       deleted: private-tool-depot and recorder-stop-save. (coach-seam-s3b
       was deleted with retired merge 5.)
     - `plans/product-vision.md` has awaited the operator since 2026-07-30.
-21. **Recent chats sits below the chat rail's fold** at 1440×900 and at
-    1024×768 (the `chat-rail-at-size` experiment, 2026-12-14). Both arms fail
-    without scrolling, and a scrolled copy passes. The AI roster and
-    Clyffy's row push it down.
-22. **Design-system drift: 242 named bypasses** of ColdLight, counted by
+21. **Recent chats sat below the chat rail's fold** at 1440×900 and at
+    1024×768 (the `chat-rail-at-size` experiment, 2026-12-14). CS1 puts
+    each AI's chats directly under its row; the experiment's arms are
+    rewritten for it but not rerun (#18).
+22. **Design-system drift: 241 named bypasses** of ColdLight, counted by
     the drift ratchet (merge 9).
-    - By kind: stock fonts 93, controls outside the trait system 78,
+    - By kind: stock fonts 92, controls outside the trait system 78,
       hand-typed colours 28, old bespoke frames 25, hand alphas 18.
     - The worst crates: chat window, Coach hub and Workbench.
     - It is baselined, so `cargo green` fails on any increase; each count
@@ -530,6 +554,10 @@ commit as the audit table.
   (RS1).
 
 ## Waiting on the operator
+
+**Look at CS1 on the real window** (the rebuilt release exe): the top bar,
+the rail, People and Content, and the narrow window. It merged on the local
+gate (R304; the operator, 2026-12-15).
 
 **Owed on the operator's own setup:**
 - **A1, A2 and A1b in Cursor:** open Cursor once in this repo. There should
@@ -586,15 +614,15 @@ commit as the audit table.
 
 ## Next, in order
 
-0. **The owed requirement cards**, by the operator's pick (2026-12-15,
-   answered in the new card). Each is written up senior-dev style, its
-   assumptions are asked as multiple choice, and it is recorded through the
-   requirement card (list in "Now"). The retired merges ahead of it are
-   done (#366–#383).
-   - Then the companion window and its measurement, then CS1, the chat
-     layout.
-   - For CS1's first real-window review the operator picked every part: the
-     top bar, the rail accordion, People and Content, and the narrow window.
+0. **The companion window and its measurement** (the operator's answers,
+   2026-12-15): a native ColdLight window that extends the approval card;
+   prose against structured answers decided by measuring both; four
+   metrics to start (tokens and cost per turn, time per step, questions
+   and answers, files and lines changed); one installable `.ai` kit. Its
+   pass plan comes first. The owed quote cards are not worked on: the
+   operator, 2026-12-15, wants code and features, not quotes.
+0b. **CS2 to CS6** (chat program §4.8.5), in order, starting with the
+   project axis.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.

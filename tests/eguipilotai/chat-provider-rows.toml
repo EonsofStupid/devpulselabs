@@ -43,7 +43,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/codex"
+id = "chat.primary/chat.rail.ai/codex"
 
 [[steps]]
 kind = "expect"
@@ -52,7 +52,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/gemini"
+id = "chat.primary/chat.rail.ai/gemini"
 
 # Blocked and signed-out providers are not rows in the rail at all.
 [[steps]]
@@ -63,7 +63,7 @@ type = "count"
 value = 0
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/claude"
+id = "chat.primary/chat.rail.ai/claude"
 
 [[steps]]
 kind = "expect"
@@ -73,7 +73,7 @@ type = "count"
 value = 0
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/grok"
+id = "chat.primary/chat.rail.ai/grok"
 
 # One-click select straight from the rail.
 [[steps]]
@@ -83,7 +83,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "chat.primary/chat.sidebar.providers/gemini"
+id = "chat.primary/chat.rail.ai/gemini"
 
 [[steps]]
 kind = "expect"
@@ -93,9 +93,10 @@ type = "value"
 value = "Experimental"
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/gemini"
+id = "chat.primary/chat.rail.ai/gemini"
 
-# Every other provider is one tap away in the catalog, with its state.
+# Every other provider is one tap away in the catalog, saying what it needs
+# next.
 [[steps]]
 kind = "action"
 
@@ -128,7 +129,7 @@ kind = "expect"
 
 [steps.expectation]
 type = "value"
-value = "Signed out"
+value = "Sign in"
 
 [steps.expectation.target]
 id = "chat.primary/chat.provider.catalog/grok"

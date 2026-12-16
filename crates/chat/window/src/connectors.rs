@@ -71,7 +71,7 @@ impl ChatWindow {
         ui: &mut egui::Ui,
         intents: &mut Vec<ChatWindowIntent>,
     ) {
-        if self.domain_states.ai.overlay != Some(DomainOverlay::Connectors) {
+        if self.overlay != Some(DomainOverlay::Connectors) {
             return;
         }
         let (ai, _) = self.advertised();

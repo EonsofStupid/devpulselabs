@@ -379,6 +379,36 @@ needs a parser, and an imprecise one would teach people to ignore it.
   fake ffmpeg.
 - **The gate:** all three lanes, since platform code is involved.
 
+### 4e Was any code dropped? (checked 2026-12-15)
+
+The operator: "I WANT MY CODE RESTORED … THE FEATURES". **The method:**
+- For each retired tag and PR #209, take every Rust item (`fn`, `struct`,
+  `enum`, `trait`, `type`, `const`, `static`, `mod`) that the branch added
+  in a file it changed, from its fork point off `main` before the merges
+  (`2b528264`).
+- Check each name against every item defined in today's `crates/`.
+
+**Result:** 125 code items (and 75 tests) are not on `main` by that name.
+None is a lost feature:
+
+| Not on `main` by name | Where it is, or why not |
+|---|---|
+| `McpAuthStatus`, `McpStartupState`, `McpServerStatus`, `modes_from_tools`, `set_mcp_servers`, `set_pending_mcp_auth` | Ported in 10b as `McpAuth`, `McpConnection`, `McpServer`, the composer's tool markers and `set_provider_connectors` |
+| `WaveSource`, `dispatch_*_wave`, `land_board_reply`, `Standing` | Ported in 10c (`chat/brainstorm.rs`: `Arrival`, `ask_ai`, `turn_finished`) and 10b (`ModeStanding`) |
+| `ComposerAction`, `COMPOSER_ACTIONS`, `offered_for`, `set_composer_capabilities`, `COMPOSER_PLUS_ID` | `main`'s composer census (`dpl_chat_core::composer`, C2b) |
+| `provider_carousel_overlay`, `supplement_tile`, `open_provider_catalog`, `open_generation`, `LIFT_SECONDS` | The carousel as C2a/C2b (`SUPPLEMENTS`, `lift_tile`, `LIFT`), and the generation overlay |
+| `AI_SUBSYSTEM`, `KERNEL`, `INTERFACE_PREFIXES` | The kernel gate, done another way by A1 (architecture §1) |
+| `STYLE_PERSONALITY` | Not ported: no Codex model supports personality (checked live, 10a) |
+| `seat` crate (`Basis`, `Occupant`, `seat_*`, `propose_seat`, `proposing_seats`) | Not taken (external-reach row 2); carried as the board's `proposer` (10c) |
+| The placebo `ProcessManager` and its statics | Replaced by the real `dpl_proc::supervised` (merge 11) |
+| N1: `FramePatch`, `FrameStyle`, `StrokeSpec`, `WidgetState`, `frame_patch*`, `patch_swatch`, `LINEAGES` | Withdrawn by its author (`f076557c`); traits are replaced, not renamed (§0.6.1) |
+| `apply_theme_preset`, `theme_preset_tray` | Became the look tray (R286) |
+| The gallery: `Bucket`, `Palette`, `palette_*`, `author_card`, `comp_*`, `DraftCard`, `load_drafts` | The four buckets were red-penned (R131); the filmstrip is on `main` (`author.rs`, `filmstrip`) |
+| Stale draft: `RoleChoice`, `MachineObservation`, `probe_program`, `observed_route` | Saved bots (BE2), the "on this computer" line, `ai/host` presence, `RouteContextState` |
+| Stale draft: `PlatformContext`, `platform_*`, `for_platform`, `create_at`, `open_at`, `storage_guard` | The inferred build/library identity that #332 rejected |
+| `read_frames` (stash) | The Codex runtime's reader, rewritten since |
+| `checkpoint_artifact`, `human`, `operation` | False alarms of an earlier run of the check; on `main` |
+
 ## 5. Order
 
 Smallest first, so work lands at once: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 →

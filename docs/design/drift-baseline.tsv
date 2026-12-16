@@ -5,7 +5,7 @@ app	legacy-frame	6
 app	raw-color	2
 backdrop	alpha-op	1
 chat/renderers	legacy-frame	1
-chat/window	family-bypass	5
+chat/window	family-bypass	4
 chat/window	stock-control	34
 coach-overlay	alpha-op	1
 coach-overlay	family-bypass	3

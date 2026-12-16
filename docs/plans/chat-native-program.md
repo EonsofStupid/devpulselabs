@@ -295,8 +295,8 @@ new crate:
 crates/chat/window/src/
   lib.rs            ChatWindow — composes the screen from the modules below
   launcher.rs       status-bar launcher (the WindowAccessory hookup)
-  tabs.rs           provider tabs (R7, R31, R34) — presence dot, unread badge
-  sidebar.rs        the extended sidebar: that provider's sessions, general + per project (R31, R9)
+  open_chat.rs      the bar naming the open chat, renamed in place (CS1)
+  rail.rs           the rail: each activated AI and its chats, general + per project; People and Content (CS1; R31, R9)
   conversation.rs   message list, streaming text + caret, tool/result rows
   composer.rs       text field, Enter sends (R20), chips (Assist, Attach, Media, model), route chip (R3)
   commands.rs       /route /model /routines typeahead with guided values (R20)
@@ -862,7 +862,7 @@ owed). Each is one pass, after §4.8.4's.
 
 | Pass | What | Done when |
 |---|---|---|
-| **CS1** | **The window's layout**, ruled 2026-12-15 (§4.6, decision 7; designed below). `accordion` is lifted out of the shell rail (`crates/shell/src/lib.rs`) into `cl::patterns`. | As in the design below. |
+| **CS1** | **The window's layout**, ruled 2026-12-15 (§4.6, decision 7; designed below). `accordion` is lifted out of the shell rail (`crates/shell/src/lib.rs`) into `cl::patterns`. | **Landed 2026-12-15 (#385).** As in the design below. |
 | **CS2** | **The project axis.** Sessions group as General, then per project, from `IndexedSession.workspace`. A project is its git repository root, never the working-directory string. | Two projects and General each list only their own sessions. |
 | **CS3** | **The context boundary.** A session carries a `ContextScope` (`General` or `Project(id)`), the only way to address stored context. General cannot reach a project, and a project cannot reach another. Lands before any context is written. | A test that addresses across scopes is refused. |
 | **CS4** | **Platform AI.** The first consumer of `providers_that_can` (`crates/fabric/src/lib.rs`) outside chat: a hub asks for a capability and runs a turn. This is pass C4's proof. | A non-chat surface runs a real turn. |
@@ -901,7 +901,8 @@ cannot be used.
     the top bar follows;
   - it opens the People and Content overlays;
   - no tab row remains, and every control has a tooltip and a pilot id;
-  - the operator approves the real window before it merges.
+  - the operator looks at the real window. It merges on the local gate
+    first (R304; the operator, 2026-12-15: merge on green).
 - **Asked and answered (2026-12-15):**
   - the channel name is the open chat's title;
   - People and Content are rail icons, with counts on hover and an overlay

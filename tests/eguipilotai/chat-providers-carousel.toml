@@ -62,7 +62,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/codex"
+id = "chat.primary/chat.rail.ai/codex"
 
 [[steps]]
 kind = "expect"
@@ -71,7 +71,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/gemini"
+id = "chat.primary/chat.rail.ai/gemini"
 
 [[steps]]
 kind = "expect"
@@ -81,7 +81,7 @@ type = "count"
 value = 0
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/claude"
+id = "chat.primary/chat.rail.ai/claude"
 
 [[steps]]
 kind = "expect"
@@ -91,7 +91,7 @@ type = "count"
 value = 0
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.providers/grok"
+id = "chat.primary/chat.rail.ai/grok"
 
 # The composer's second way in.
 [[steps]]
