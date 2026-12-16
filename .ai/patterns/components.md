@@ -62,4 +62,4 @@ Workbench (`crates/hubs/workbench/src/library.rs`).
 | `plans/components-ls4.md` is cited by code but missing from the doc map | unscheduled |
 | `group_chip`, `lift_tile`, `carousel_row` and `tile_grid` (`crates/coldlight/src/patterns.rs`) are used only by the chat window; none is in the slide element census (the operator's 2026-08-03 words; card owed) | unscheduled |
 | The accordion lives inside the shell rail, not in `cl::patterns` | CS1 (chat program §4.8.5) |
-| The provider selection burst and the chips' sporadic hover (the operator's 2026-08-02 words; card owed) are unbuilt; `tokens/motion.json` has neither | unscheduled |
+| The provider selection burst and the chips' sporadic hover (the operator's 2026-08-02 words; card owed) are unbuilt; `crates/coldlight/tokens/motion.json` has neither | unscheduled |

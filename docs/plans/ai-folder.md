@@ -185,7 +185,7 @@ restored).**
 - `.gitignore:26-30`, whose `.chat/` line is for a tool that no longer
   exists;
 - the milestone-loop skill's `emit.sh` paths;
-- four plans: docs-one-truth, external-reach-inventory, internal-build and
+- three plans: external-reach-inventory, internal-build and
   recording-for-ai.
 
 Two places point into the user's home folder rather than the repo, so they
@@ -707,9 +707,8 @@ lands.
    - update `definition-of-done.md` §6, `docs/README.md`, `.gitignore`,
      and `status.md`;
    - update the paths in the two open plans, `external-reach-inventory` and
-     `recording-for-ai`. (Amended 2026-12-03: `docs-one-truth` names the
-     old paths only as the record of a landed pass, and `internal-build`
-     only as general kinds of AI files, so both stay as written.)
+     `recording-for-ai`. (Amended 2026-12-03: `internal-build` names the old
+     paths only as general kinds of AI files, so it stays as written.)
 7. Add the pointer-sync check to the `structure` phase, amending
    `architecture.md` §6 in the same commit.
 

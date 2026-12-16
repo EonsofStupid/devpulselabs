@@ -447,7 +447,8 @@ in place; Linux rebuilt from blank into `/opt/actions-runner`).
   rebuilds nothing it already has only while every phase passes cargo the
   same settings — check with `CARGO_LOG=cargo::core::compiler::fingerprint=info`
   (`ConfigSettingsChanged` = a setting differs between invocations).
-- **The artifact storage quota** (2026-10-29, `docs/plans/ci-exe-upload.md`).
+- **The artifact storage quota** (2026-10-29; the exe-upload pass, now in
+  `green.yml`).
   `upload the windows exe` failed with "Artifact storage quota has been hit"
   while the gate itself was green, and the merge law made every code PR red.
   - Private repos share 500 MB, billed by average use over the billing

@@ -1,6 +1,6 @@
 ---
 name: milestone-loop
-description: The one working loop for every coding AI in this repo, in Claude Code and in Cursor. Boot from disk, target a milestone, plan within caps (≤3 passes, ≤2 researches), work against the plan with drift checks, verify on the real exe, journal at 75-85% context, re-engage from the hook feed, repeat. Every phase writes a ledger event. Use on every new session, after a compact or clear, when starting a milestone, and when context runs high.
+description: The one working loop for every coding AI in this repo, in Claude Code, Cursor and Codex. Boot from disk, target a milestone, plan within caps (≤3 passes, ≤2 researches), work against the plan with drift checks, verify on the real exe, journal at 75-85% context, re-engage from the hook feed, repeat. Every phase writes a ledger event. Use on every new session, after a compact or clear, when starting a milestone, and when context runs high.
 metadata:
   group: planning
 ---
@@ -18,7 +18,7 @@ Run it from the repo root. In Cursor add `--host cursor`. The groups are in
 in `.ai/ledger/README.md`. The hooks write the session events themselves.
 
 This loop composes with the house laws in `AGENTS.md`; it never replaces
-them. The shared index for both hosts is `docs/status.md`, then
+them. The shared index for every host is `docs/status.md`, then
 `docs/requirements.md` (the operator's words), then `docs/README.md` (the map
 of docs). Keep no second NEXT list anywhere else.
 

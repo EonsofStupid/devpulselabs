@@ -7,7 +7,7 @@ documentation merged into cohesive source of truth."*
 This file exists because the visual language is currently spread across
 two mocks that **disagree**, a doctrine that **omits** the base the
 editor depends on, four reference images with **contested ownership**,
-and two ADRs where one is "partially superseded at filing". This
+and two ADRs that split the icon language between them. This
 document merges them, names every conflict with evidence, and marks each
 one **RULED** or **OPEN**.
 
@@ -149,8 +149,7 @@ editor mock's) are **coordinates in the matrix**, not rivals — neither is
 deleted. Align to v3 **now**; the editor-mock palette is expressed later
 as its own coordinate/preset rather than discarded.
 
-This supersedes the "three rival vocabularies" framing in the previous
-draft. The relationship, from `coldlight-matrix.md` §1, §6, §8:
+The relationship, from `coldlight-matrix.md` §1, §6, §8:
 
 - **matrix** = the faceted classification (PMEST: ANCESTOR × STRUCTURE ×
   MATERIAL × ATMOSPHERE, + runtime STATE). Ancestor owns `font`;
@@ -244,33 +243,6 @@ exact untyped-stack defect the matrix was designed to close
 This is the one genuine piece of missing machinery, and it is far better
 defined than "author a liquid-glass trait."
 
-### C2c — superseded framing (kept so the reasoning is auditable)
-
-`visual-language-v3-mock.html:401`, verbatim:
-
-> "the two editor shots map to **flat wells + liquid-glass/cyber chrome +
-> glow spotlights** (WiredFRONT, Guide Workbench)"
-
-And `visual-language-v3-mock.html:76`:
-
-> "LIQUID GLASS (base, **PROPOSED — not yet trait data**)"
-
-So: **the editor's ratified chrome is liquid-glass/cyber over flat
-wells — and liquid glass has never been authored.** It appears in the v3
-mock and is entirely absent from `doctrine.md` and `traits.json`.
-
-**Consequence, recorded honestly:** the icon pass shipped on
-`feat/editor-icons` (commit `2b0dacc`) skinned the editor's controls with
-`cl::brutal` / `cl::treated(neubrutalist)`. Per this section that base is
-**wrong for the editor**. The icons themselves are correct and
-independent of the base; the *treatment* must be redone once liquid glass
-is authored. This is drift introduced by that pass and is named here
-rather than left to be discovered.
-
-The v3 mock's own sequence (`:403`) puts it in order:
-> V3a (registry, no UI) → V3b+V4 (rail wears icons) → **liquid-glass
-> trait pass** → V5 Home showcase.
-
 ### C4b — the matrix's own open item · **carried forward**
 
 `coldlight-matrix.md` §11.5 leaves the facet vocabularies (6 structures,
@@ -287,8 +259,8 @@ front. Nothing here needs re-ratifying.
   show-machine** surface, its own later pass"
 - **Operator, 2026-08-04: it is associated with WORKBENCH.**
 
-**Operator's word supersedes.** The v3 mock's line is superseded and must
-be amended. Recorded here as the ruling.
+**The operator's word rules.** The v3 mock's line must be amended.
+Recorded here as the ruling.
 
 ---
 
@@ -386,12 +358,11 @@ links in userdata). **Requires an ADR-015 amendment. Not yet ratified.**
 
 ### C6 — Two icon ADRs · **needs a merge**
 
-`ADR-016` was filed 2026-07-30 already "PARTIALLY SUPERSEDED AT FILING" —
-a parallel session's duplicate. Its engine decision is dead; its §4
-(styled paint vocabulary) and §5 (operator-SVG-same-pipe) are marked
-still-live. **Truth about the icon language is split across two files.**
-Recommend folding the live parts into ADR-015 and marking 016 fully
-superseded.
+`ADR-016` was filed 2026-07-30 as a parallel session's duplicate. Its
+engine decision did not land (the engine is ADR-015's); its §4 (styled
+paint vocabulary) and §5 (operator-SVG-same-pipe) are still live.
+**Truth about the icon language is split across two files.** Recommend
+folding the live parts into ADR-015 and deleting 016.
 
 ---
 
@@ -429,7 +400,7 @@ Ordered by what blocks the most. **C1 and C4 are RULED; C2 dissolved.**
 4. **Re-treat the editor** — commit `2b0dacc` skinned it neubrutalist.
    Icons stay; the base becomes the coordinate. Follows 1 + 2.
 5. **C5 — amend ADR-015** for pool browsing (measured case in §5).
-6. **C6 — fold ADR-016's live parts into ADR-015**, mark 016 superseded.
+6. **C6 — fold ADR-016's live parts into ADR-015**, then delete 016.
 7. **Present's treatment** is unassigned (C3 consequence).
 8. **Express the editor-mock palette as its own coordinate** (the "both
    in the matrix" half of the C1 ruling).
@@ -441,7 +412,7 @@ Ordered by what blocks the most. **C1 and C4 are RULED; C2 dissolved.**
 switches in `docs-history-2026-10-12:docs/plans/editor-layer-switches.md`). Styling before machinery is what
 produced `2b0dacc`'s wrong base; this order prevents the repeat.
 
-## 8 · Files this document supersedes or amends
+## 8 · Files this document amends or flags
 
 - **Amends** `visual-language-v3-mock.html:401` — `claymorphism-cyber.png`
   → Workbench, not Present (C3, operator-ruled).

@@ -9400,7 +9400,7 @@ mod tests {
         assert!(!survives, "and must not also leave a newline behind");
     }
 
-    // ── C2b: the tab model, General, More AIs, the `+` menu and modes ────
+    // ── setup steps, General's backing, the `+` menu and modes ──────────
 
     fn registration_in(
         manifest: ProviderManifest,

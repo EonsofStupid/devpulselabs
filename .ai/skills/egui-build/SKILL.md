@@ -30,7 +30,7 @@ review-and-improve pass on your own draft before the commit.
   `crates/coldlight/tokens/hues.json` and arrive via `cargo build` (the build.rs
   generator; the never-pure-black floor panics the build).
 - **Sizing comes from Fluid** — `cl::Fluid::of(rect)` (container-based) for anything
-  that must scale; new fluid tokens go in `tokens/fluid.json`. No magic px ladders.
+  that must scale; new fluid tokens go in `crates/coldlight/tokens/fluid.json`. No magic px ladders.
 - **The paint vocabulary** — crisp edges, solid fill + `gradient_tint` mesh, black
   `diffusion` scatter, `sheen`/`seam`/`frame_overlay` for chrome. **Never blur, never
   feathered borders.** `scatter_frame`/`card_frame` for cards.

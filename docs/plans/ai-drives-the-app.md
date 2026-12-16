@@ -92,11 +92,11 @@ at all** (`crates/seam/src/lib.rs:502-511`; then Known broken 19).
 No reversible, scoped grant exists, and "always" is passed straight to the
 provider.
 
-**Subscriptions are shown in five places, none of them whole:**
+**Subscriptions are shown in four places, none of them whole** (five when
+this was read; CS1, #385, deleted chat's More AIs tab on 2026-12-15):
 - the shell's chip and Providers popup;
 - the chat rail;
-- the AI Providers modal;
-- the More AIs tab;
+- the provider catalog (AI Providers), opened by the rail's Add an AI;
 - the new-chat popup.
 
 None shows installed, running and usage together, and usage reaches the
@@ -198,7 +198,7 @@ operator only as a card for each turn.
 - It is built from the existing scan, presence, usage and roster.
   `ProviderCapability` gains installed, running and usage.
 - **Where it lives:** the shell's Providers popup grows into it. The chat
-  rail and the More AIs tab link to it.
+  rail and the provider catalog link to it.
 
 ### 4.5 D4: pre-mapped workflows the AI fills
 

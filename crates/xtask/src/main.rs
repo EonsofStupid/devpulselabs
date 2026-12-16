@@ -1105,7 +1105,9 @@ fn dev_library_note(
     }
     match registered {
         Ok(library) => format!("library {}", library.display()),
-        Err(reason) => format!("no library open yet: the window asks ({reason})"),
+        Err(reason) => {
+            format!("no library open yet ({reason}): the app opens one itself, or says why")
+        }
     }
 }
 
@@ -2814,10 +2816,10 @@ mod dev_tests {
             dev_library_note(&args, false, &registered),
             format!("library {}", PathBuf::from("D:/lib/library").display())
         );
-        let none = Err("Choose where to keep your library".to_owned());
+        let none = Err("No library is set up on this computer yet".to_owned());
         assert_eq!(
             dev_library_note(&args, false, &none),
-            "no library open yet: the window asks (Choose where to keep your library)"
+            "no library open yet (No library is set up on this computer yet): the app opens one itself, or says why"
         );
     }
 

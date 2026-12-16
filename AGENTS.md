@@ -150,8 +150,8 @@ The tool depot is staged beside it from
 - **The product is the EXPERIENCE, not the feature list.** Layman-friendly,
   touch-first, tooltips on controls, finesse. A pass that works but looks/
   feels worse than the old app (`D:\localdev\review-archive\devpulse labs`, READ-ONLY
-  reference) is a regression. The experience inventory (docs/plans/
-  experience-inventory.md, once authored) gates UI passes.
+  reference) is a regression. The experience inventory
+  (`docs/plans/experience-inventory.md`) gates UI passes.
 - **Proof on the real exe**: `cargo green` (fmt+clippy+tests+release build),
   then drills/screenshots. Screenshots at REAL window sizes
   (`--window <w>x<h>`), never only maximized — the footer bug hid there.
@@ -231,10 +231,10 @@ The tool depot is staged beside it from
 - The pre-push hook (`.githooks/pre-push`; fresh clones run
   `git config core.hooksPath .githooks` once) runs formatting and clippy
   only (R295). Never bypass it with --no-verify. The full gate, `cargo
-  green`, runs on both hosted lanes for every PR (see CI below).
+  green`, runs on all three hosted lanes for every PR (see CI below).
 - Never share one `CARGO_TARGET_DIR` between worktrees of this repo: cargo
   reuses another branch's compiled crates and reports false errors.
-- Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-07-27):
+- Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-12-16):
   `--screenshot <png> --shot-frame <n> --route <hub/sub> --focus <id>
   --lib-section <slug> --author-editor --author-layout <id> --author-container <kind>
   --author-draft <n> --card-tab <slug>

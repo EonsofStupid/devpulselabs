@@ -5,9 +5,8 @@
 home is now `egui_pilot_ai_protocol::seam` — typed `SeamVerb` +
 `seam_verb_catalog()` (21 entries: the 20 below **plus `geom`**, which
 shipped 2026-08-01 as an uncataloged alias of `window_geom` — the S2
-census made it a first-class row). §2.1's "own the catalog in
-`dpl-coach-runtime` / daemon JSON" is superseded: the runtime keeps the
-ENGINE, the protocol owns the VOCABULARY, and the daemon is a
+census made it a first-class row). §2.1 names that home: the runtime keeps
+the ENGINE, the protocol owns the VOCABULARY, and the daemon is a
 translator (verbs parse at the HTTP edge; answers are typed
 `EffectContract`s; `/events` emits typed `SeamEvent`s). Extension verbs
 ride the `x.<namespace>.<verb>` arm — additive, never a breaking bump.
@@ -31,8 +30,9 @@ DevPULSE keeps the product law: **our daemon + fabric**, peers as reference.
 
 ## 2. Decision
 
-1. **Own the catalog** in `dpl-coach-runtime` / daemon JSON — typed Rust enums,
-   stable wire names (`snake_case`). Do **not** depend on third-party MCP at
+1. **Own the catalog** in `egui_pilot_ai_protocol::seam` (`SeamVerb`,
+   `seam_verb_catalog()`; amended 2026-08-11) — typed Rust enums, stable
+   wire names (`snake_case`). Do **not** depend on third-party MCP at
    runtime for production Coach.
 2. Every verb targets either:
    - a **fabric address** (seed / path / role+name fingerprint), or

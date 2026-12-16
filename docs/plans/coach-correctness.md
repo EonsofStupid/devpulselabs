@@ -1,7 +1,13 @@
 # GF1c — Coach boundary and matching correctness
 
-Status: open. F3-F6 are not fixed. Two first files for F3 were never wired in and
-are kept in the local tag `retired/guided-workflow-snapshot`, not on main.
+Status: open. F3-F6 are not fixed. Two first files for F3 were never wired in:
+`crates/hubs/coach/src/unavailable.rs` and `crates/xtask/src/production_boundary.rs`.
+The tag `retired/guided-workflow-snapshot` is an ancestor of main since merge 8
+(#374, 2026-12-15), but neither file is in main's tree: the merge left them out
+because the operator ruled on 2026-12-15 that the Coach is built into the
+customer version (`git show 0b5153e6:docs/plans/retired-merges.md`). Both stay
+readable at the tag. F3 below must be reconciled with that ruling before it is
+built.
 
 ## F3 grounded cut
 
