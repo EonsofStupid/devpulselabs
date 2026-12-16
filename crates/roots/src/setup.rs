@@ -85,7 +85,7 @@ pub(crate) fn setup_publishing(
             match std::fs::read_dir(&library) {
                 Ok(mut entries) => {
                     if entries.next().is_some() {
-                        return Err("This folder already contains files but has no library.json. Choose an empty folder or an existing DevPULSE library. To copy today's folders into a new library, use Bring in my existing library".into());
+                        return Err("This folder already holds files but isn't a DevPULSE library (it has no library.json). Choose an empty folder, or the folder that holds your library.".into());
                     }
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}

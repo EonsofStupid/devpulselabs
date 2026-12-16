@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "devpulselabs"
 version.workspace = true
 edition.workspace = true
@@ -78,6 +78,7 @@ egui-pilot-ai-transport = { workspace = true, optional = true }
 dpl-chat-testkit = { workspace = true, optional = true }
 dpl-seam.workspace = true
 dpl-estate.workspace = true
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 
 [[bin]]
 name = "devpulselabs"
