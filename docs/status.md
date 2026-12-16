@@ -35,6 +35,14 @@ doesn't ask a question first or make you type paths.
 - **Not yet seen:** the folder browser on screen. It is the system's own
   window, which the proofs don't capture; the operator sees it at first
   use.
+- **Found on the way, fixed in the same PR: the backend couldn't start.**
+  On 2026-12-16 every port from 56905 to 61000 on this computer refused to
+  bind, with no program on them and no Windows reservation listed (the host
+  network service, which WSL and containers use, and Tailscale were
+  running). The backend looked for a port only in 57400–57599, so neither
+  the gate nor the app could start Postgres. It now lets the system name a
+  free port when that range is taken (`carried.rs`, `free_port_in`, with a
+  test).
 
 **CS1 landed (#385; chat program §4.8.5): the chat window's layout.** The
 pass plan is deleted; its evidence is in the PR and below.
