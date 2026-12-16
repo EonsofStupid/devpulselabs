@@ -23,27 +23,27 @@ then read `main`'s run.
 
 ## Exact next step
 
-CS1 step 2 (plan §4): `crates/chat/window/src/rail.rs`, the rail's model
-with no painting.
+Step 2 is done: `crates/chat/window/src/rail.rs` (`RailChat`, `ChatKey`,
+`unfold_chats`, `running`, `RailState`), with 5 tests. Its items are unused
+until step 3 wires them in, so expect dead-code warnings until then.
 
-- **The activated AIs**, replacing `connected_tabs`
-  (`crates/chat/window/src/lib.rs:3090`).
-- **Each AI's chats:** live sessions from `runtime.provider_views()` plus
-  history rows (`history_rows`, about :3341). General first, then by
-  workspace string, newest first; the latest five until "Show all".
-- **The open set** (`BTreeSet<ProviderId>`): the open chat's AI is forced
-  open.
-- **A find filter** by title.
-- **Unit tests.**
+**CS1 step 3: paint the rail** (`ai_sidebar`,
+`crates/chat/window/src/lib.rs` about 2628):
+- add a `rail: rail::RailState` field to `ChatWindow`;
+- build each activated AI's `RailChat`s from `provider.sessions` (live,
+  recency `u64::MAX - index`) and its history index (saved, recency
+  `modified_millis`);
+- paint, from the top: Find a chat (binds `rail.find`) and New chat; Clyffy,
+  pinned; each AI's row through `cl::patterns::unfold` and `accordion_body`,
+  with group headings and "Show all"; Add an AI
+  (`SetOverlay(Some(ProviderCatalog))`); People and Content icons; the
+  footer.
+- New intents: `ToggleAiRow(ProviderId)` and `ShowAllChats(ProviderId)`.
+- Keep the pilot ids `SESSIONS_ID/<provider>/<session>`,
+  `…/history/<locator>`, `CLYFFY_ROW_ID` and `NEW_CHAT_ID/sidebar`.
 
-Then steps 3 to 8: paint the rail, the People and Content overlays, the top
-bar (rename intent), the narrow rail, the deletions, then the tests,
-scenarios and shots.
-
-The grounding map, with line numbers for the strip (`title_and_tabs`
-2423), the rail (`ai_sidebar` 2628, `provider_roster` 3148, `session_groups`
-3365, `presence_rail` 2986), the tests and the 8 scenarios to change, is
-summarised in the plan's §3.
+Then steps 4 to 8: the overlays, the top bar, the narrow rail, the
+deletions, then the tests, scenarios and shots (plan §4).
 
 ## Landmines
 
