@@ -3380,6 +3380,9 @@ mod tests {
             "utility-redock",
             // Retired merge 10b: the `+` menu's connectors (MCP servers).
             "connectors",
+            // CS1: the rail's People and Content icons.
+            "people",
+            "content",
         ];
         for id in EDITOR_ICONS.iter().chain(CHAT_ICONS) {
             let def = icon_def(id)
