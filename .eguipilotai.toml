@@ -49,6 +49,9 @@ timeout_ms = 120000
 EGUIPILOTAI_ADAPTER_POLICY = "hardware-then-software"
 # As st2-portable: never this computer's list of libraries or backend state.
 LOCALAPPDATA = "target/st3-proof/state"
+# The folder the system's folder browser answers with in this devtools run
+# (plan `open-and-browse`): where st3-ask moves the library.
+DPL_PICK_FOLDER = 'D:\projects\devpulselabs\target\st3-proof\elsewhere\deeper\DevPULSE'
 
 # ST5a′: the devtools debug exe, given time for a drive to be pulled and
 # plugged back in while it runs (tests/eguipilotai/st5-live.toml).

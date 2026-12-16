@@ -1,11 +1,15 @@
 //! Storage is selected before anything that could open or write library data.
 //!
-//! ST1 owns the first-launch choice and an honest retry screen; ST1b brings
-//! today's folders into a new library on the operator's tap. ST2a: these
-//! pages are the first stage of the app's one window, and a library that
-//! isn't connected is looked for every two seconds and opens by itself.
-//! ST3: a move asked for last session runs here, before the library opens.
+//! A computer with no library opens one by itself (plan `open-and-browse`):
+//! `ready` makes it in the program's own `library\`, and when old-layout
+//! folders sit beside the program these pages bring them in first, showing
+//! the copy. Nothing asks where the library should live; it can go anywhere
+//! later, from the Library card. ST2a: these pages are the first stage of the
+//! app's one window, and a library that isn't connected is looked for every
+//! two seconds and opens by itself. ST3: a move asked for last session runs
+//! here, before the library opens.
 
+use crate::folder_pick::{folder_name, FolderPick, Picked};
 use dpl_coldlight::{self as cl, Fluid};
 use dpl_roots::Publish;
 use egui_pilot_ai::protocol::Role;
@@ -17,10 +21,32 @@ use std::sync::{
 };
 use std::time::Duration;
 
+/// The name a library takes when DevPULSE makes it by itself.
+const FIRST_LIBRARY: &str = "My library";
+
 /// Open the configured library, if it is there. `main` asks before any
 /// window, and the pages below ask again when the person chooses.
+///
+/// A computer with no library gets one in the program's own folder, with no
+/// question. Old folders beside the program are brought in by the pages
+/// instead, so the copy can be seen.
 pub fn ready() -> Result<(), String> {
-    let layout = dpl_roots::initialize()?;
+    let layout = match dpl_roots::initialize() {
+        Ok(layout) => layout,
+        Err(_) if dpl_roots::needs_setup() && dpl_roots::legacy_source().is_none() => {
+            let program = dpl_roots::program_folder()?;
+            let home = program.join("library");
+            dpl_roots::setup_imported(&program, FIRST_LIBRARY, Publish::New).map_err(|error| {
+                format!(
+                    "DevPULSE couldn't make your library in {}: {error}",
+                    home.display()
+                )
+            })?;
+            tracing::info!(library = %home.display(), "no library yet: one was made with the program");
+            dpl_roots::initialize()?
+        }
+        Err(error) => return Err(error),
+    };
     if let Some(notice) = dpl_roots::notice() {
         tracing::warn!(%notice, "library opened");
     }
@@ -35,31 +61,32 @@ pub fn ready() -> Result<(), String> {
     Ok(())
 }
 
-/// The library pages: the first-launch choice, Bring in, the Disconnected
-/// page and the honest retry. `main` shows them until `opened`.
+/// The library pages: the first start's copy, the choice when no library
+/// could be made, the Disconnected page and the honest retry. `main` shows
+/// them until `opened`.
 pub struct Startup {
     /// Where `roots.toml` goes, and the program's own `library\`.
     program: PathBuf,
     opened: bool,
+    /// No library is open and none could be made by itself, or the person
+    /// is choosing another from the Disconnected page.
     setup: bool,
     /// The configured library while it isn't connected (ST2a).
     away: Option<dpl_roots::Status>,
-    /// "Use a library on this machine": the first screen's choices,
-    /// replacing `roots.toml` once one finishes.
+    /// Choosing another library from the Disconnected page: the choice
+    /// replaces `roots.toml` once it finishes.
     switching: bool,
-    locating: bool,
-    /// Where the person says the library is now (Locate…).
-    place: String,
+    /// What Locate… found in the folder the person browsed to.
     located: Option<Result<dpl_roots::Located, String>>,
     /// Set by the watch's thread when the library is back.
     found: Arc<AtomicBool>,
     watch: Option<dpl_roots::Watch>,
     ctx: egui::Context,
     error: Option<String>,
-    label: String,
-    folder: String,
-    linked: bool,
-    bring: Option<BringIn>,
+    /// The folder browser this page opened, and what its answer is for.
+    pick: Option<(PagePick, FolderPick)>,
+    /// The program folder's old folders, coming in at the first start.
+    bring: Option<Moving>,
     /// ST3: the library moving where the operator chose, before it opens.
     relocating: Option<Relocating>,
     /// Opens the library once it is chosen: `ready`, outside tests.
@@ -69,19 +96,14 @@ pub struct Startup {
     frames: u32,
 }
 
-/// "Bring in my existing library…": today's folders, copied into a new
-/// library the person places (R291). The source is only ever read.
-struct BringIn {
-    /// Where `roots.toml` goes, and the program's own `library\`.
-    program: PathBuf,
-    publish: Publish,
-    source: String,
-    elsewhere: bool,
-    folder: String,
-    /// The From and destination fields are open.
-    editing: bool,
-    plan: Option<Result<dpl_roots::MovePlan, String>>,
-    moving: Option<Moving>,
+/// What a folder chosen on these pages is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PagePick {
+    /// Where the library that isn't connected is now.
+    Locate,
+    /// A folder for the library: one that holds a library opens it; an
+    /// empty one gets a new library.
+    Library,
 }
 
 struct Moving {
@@ -100,71 +122,34 @@ struct Relocating {
     outcome: Option<Result<Option<String>, String>>,
 }
 
-impl BringIn {
-    fn new(publish: Publish) -> Self {
-        Self {
-            program: dpl_roots::program_folder().unwrap_or_default(),
-            publish,
-            source: dpl_roots::legacy_source()
-                .map(|folder| folder.display().to_string())
-                .unwrap_or_default(),
-            elsewhere: false,
-            folder: String::new(),
-            editing: false,
-            plan: None,
-            moving: None,
-        }
-    }
-
-    /// The program's own `library\` (a build's project), or the folder typed.
-    fn library(&self) -> Result<PathBuf, String> {
-        if !self.elsewhere {
-            return Ok(self.program.join("library"));
-        }
-        let folder = Path::new(self.folder.trim());
-        if folder.is_absolute() {
-            Ok(folder.to_path_buf())
-        } else {
-            Err("Paste the full path of the folder for your library.".into())
-        }
-    }
-
-    fn check(&mut self) {
-        let source = Path::new(self.source.trim());
-        self.plan = Some(if source.is_absolute() {
-            self.library()
-                .and_then(|library| dpl_roots::plan_move(source, &library))
-        } else {
-            Err(
-                "Paste the full path of the folder that holds content, assets and .userdata."
-                    .into(),
-            )
-        });
-    }
-
-    fn start(&mut self, label: &str, ctx: &egui::Context) {
-        let Some(Ok(plan)) = &self.plan else {
-            return;
-        };
-        let progress = Arc::new(dpl_roots::MoveProgress::default());
-        let (send, done) = mpsc::channel();
-        let (program, source, library, label, publish) = (
-            self.program.clone(),
-            plan.source.clone(),
-            plan.library.clone(),
-            label.to_owned(),
-            self.publish,
-        );
-        let (counters, ctx) = (Arc::clone(&progress), ctx.clone());
-        std::thread::spawn(move || {
-            let result =
-                dpl_roots::bring_in(&program, &source, &library, &label, &counters, publish)
-                    .map(|_| ());
-            let _ = send.send(result);
-            ctx.request_repaint();
-        });
-        self.moving = Some(Moving { progress, done });
-    }
+/// Copy the program folder's old folders into its own `library\` (R291's
+/// default place) and open it: a copy, checked file by file; the old
+/// folders are only read.
+fn bring_in(program: &Path, source: &Path, ctx: &egui::Context) -> Result<Moving, String> {
+    let plan = dpl_roots::plan_move(source, &program.join("library"))?;
+    tracing::info!(
+        from = %plan.source.display(),
+        into = %plan.library.display(),
+        files = plan.files(),
+        "bringing in the old folders at the first start"
+    );
+    let progress = Arc::new(dpl_roots::MoveProgress::default());
+    let (send, done) = mpsc::channel();
+    let (program, counters, ctx) = (program.to_path_buf(), Arc::clone(&progress), ctx.clone());
+    std::thread::spawn(move || {
+        let result = dpl_roots::bring_in(
+            &program,
+            &plan.source,
+            &plan.library,
+            FIRST_LIBRARY,
+            &counters,
+            Publish::New,
+        )
+        .map(|_| ());
+        let _ = send.send(result);
+        ctx.request_repaint();
+    });
+    Ok(Moving { progress, done })
 }
 
 /// Bytes in the plainest unit that reads well.
@@ -256,7 +241,7 @@ impl Startup {
     /// ST3: the move asked for last session, started at once. Nothing else
     /// runs: no watch, no other page, until it ends.
     pub fn moving(to: PathBuf, ctx: &egui::Context) -> Self {
-        let mut startup = Self::pages(ctx, false, None, None, None);
+        let mut startup = Self::pages(ctx, false, None, None);
         let progress = Arc::new(dpl_roots::MoveProgress::default());
         let (send, done) = mpsc::channel();
         let (counters, repaint) = (Arc::clone(&progress), ctx.clone());
@@ -290,20 +275,25 @@ impl Startup {
         self
     }
 
-    /// `error` is why the library didn't open; `bring_in` opens "Bring in my
-    /// existing library" with its plan at once.
-    pub fn new(error: String, bring_in: bool, ctx: &egui::Context) -> Self {
+    /// `error` is why the library didn't open. With no library and old
+    /// folders beside the program, their copy starts at once.
+    pub fn new(error: String, ctx: &egui::Context) -> Self {
         let setup = dpl_roots::needs_setup();
-        let bring = (setup && bring_in).then(|| {
-            let mut bring = BringIn::new(Publish::New);
-            bring.check();
-            bring
-        });
         let away = dpl_roots::status();
         let linked = away.as_ref().is_some_and(|status| status.linked);
-        // The Disconnected page says it plainly; anything else is shown.
-        let error = (!setup && !linked).then_some(error);
-        let mut startup = Self::pages(ctx, setup, away, error, bring);
+        let legacy = dpl_roots::legacy_source().filter(|_| setup);
+        // The Disconnected page says it plainly, and the first start's copy
+        // says what it does; anything else is shown.
+        let error = (!linked && legacy.is_none()).then_some(error);
+        let mut startup = Self::pages(ctx, setup, away, error);
+        if let Some(source) = legacy {
+            match bring_in(&startup.program, &source, ctx) {
+                Ok(moving) => startup.bring = Some(moving),
+                Err(error) => {
+                    startup.error = Some(format!("Your folders couldn't be brought in: {error}"));
+                }
+            }
+        }
         if !setup {
             startup.look();
         }
@@ -315,7 +305,6 @@ impl Startup {
         setup: bool,
         away: Option<dpl_roots::Status>,
         error: Option<String>,
-        bring: Option<BringIn>,
     ) -> Self {
         let args: Vec<String> = std::env::args().collect();
         let argument = |name: &str| {
@@ -329,17 +318,13 @@ impl Startup {
             setup,
             away,
             switching: false,
-            locating: false,
-            place: String::new(),
             located: None,
             found: Arc::new(AtomicBool::new(false)),
             watch: None,
             ctx: ctx.clone(),
             error,
-            label: "My library".into(),
-            folder: String::new(),
-            linked: false,
-            bring,
+            pick: None,
+            bring: None,
             relocating: None,
             open: ready,
             screenshot: argument("--screenshot").map(PathBuf::from),
@@ -505,12 +490,87 @@ impl Startup {
         }
     }
 
-    fn choice(&mut self, ui: &mut egui::Ui, fluid: Fluid) {
-        let build = dpl_roots::is_build();
-        if self.bring.is_some() {
-            self.bring_in(ui, fluid, build);
+    /// Open the system's folder browser for `purpose`.
+    fn browse(&mut self, purpose: PagePick, title: &str) {
+        self.pick = Some((purpose, FolderPick::open(title, None, &self.ctx)));
+    }
+
+    /// The browser's answer, acted on once it comes.
+    fn poll_pick(&mut self) {
+        let Some((purpose, pick)) = &self.pick else {
             return;
+        };
+        let purpose = *purpose;
+        match pick.poll() {
+            Picked::Waiting => self.ctx.request_repaint_after(Duration::from_millis(100)),
+            Picked::Cancelled => self.pick = None,
+            Picked::Folder(folder) => {
+                self.pick = None;
+                match purpose {
+                    PagePick::Locate => self.located_at(&folder),
+                    PagePick::Library => {
+                        let result = dpl_roots::setup_linked(
+                            &self.program,
+                            &folder,
+                            &folder_name(&folder),
+                            self.publish(),
+                        )
+                        .and_then(|_| (self.open)());
+                        self.finish(result);
+                    }
+                }
+            }
         }
+    }
+
+    /// Locate…'s answer: this library opens where it is now; another
+    /// library waits for the person to say so.
+    fn located_at(&mut self, folder: &Path) {
+        let located = dpl_roots::locate(&self.program, folder);
+        if let Ok(dpl_roots::Located::Same(library)) = &located {
+            let result = dpl_roots::link_to(&self.program, library).and_then(|()| (self.open)());
+            self.finish(result);
+        }
+        self.located = Some(located);
+    }
+
+    /// The first start's copy, then the library opens. If it can't, the
+    /// page says why and offers the other ways.
+    fn bringing_in(&mut self, ui: &mut egui::Ui, fluid: Fluid) {
+        let Some(moving) = self.bring.as_ref() else {
+            return;
+        };
+        copy_progress(ui, fluid, "Bringing in your library", &moving.progress);
+        ui.label(
+            egui::RichText::new(format!(
+                "Your folders are copied into {} and checked file by file. They stay exactly as they are.",
+                self.program.join("library").display()
+            ))
+            .size(fluid.fs_body())
+            .color(cl::ink::MUTED),
+        );
+        let landed = match moving.done.try_recv() {
+            Ok(result) => Some(result),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Disconnected) => Some(Err(
+                "The copy stopped before it finished. Your folders are as they were.".into(),
+            )),
+        };
+        match landed {
+            Some(result) => {
+                self.bring = None;
+                let result = result.and_then(|()| (self.open)());
+                self.finish(result);
+            }
+            None => ui.ctx().request_repaint_after(Duration::from_millis(100)),
+        }
+    }
+
+    /// No library could be made by itself, or another is being chosen from
+    /// the Disconnected page: the program's own library, or a folder the
+    /// person browses to.
+    fn choose(&mut self, ui: &mut egui::Ui, fluid: Fluid) {
+        let node = |key: &str| PilotId::new("library.choose").child(&PilotKey::new(key));
         if self.switching {
             let label = self
                 .away
@@ -544,9 +604,13 @@ impl Startup {
         }
         let home = self.program.join("library").display().to_string();
         ui.label(
-            egui::RichText::new("Where should your library live?")
-                .size(fluid.fs_h1())
-                .color(cl::ink::STRONG),
+            egui::RichText::new(if self.switching {
+                "Use a library on this machine"
+            } else {
+                "Your library"
+            })
+            .size(fluid.fs_h1())
+            .color(cl::ink::STRONG),
         );
         ui.label(
             egui::RichText::new(
@@ -555,334 +619,56 @@ impl Startup {
             .size(fluid.fs_body_lg()),
         );
         ui.add_space(fluid.sp_4());
-
-        ui.label("Library name");
-        cl::tip(
-            ui.add_sized(
-                [ui.available_width(), fluid.tap_min()],
-                egui::TextEdit::singleline(&mut self.label)
-                    .hint_text("My library")
-                    .vertical_align(egui::Align::Center),
-            ),
-            "Name a new library. An existing library keeps its own name.",
+        let browsing = self.pick.is_some();
+        let here = wide(
+            ui,
+            fluid,
+            !browsing,
+            egui::Button::new(if dpl_roots::is_build() {
+                "Use the library in this project"
+            } else {
+                "Use the library with the program"
+            }),
         );
-        ui.add_space(fluid.sp_3());
-
-        let (keep, keep_tip) = if build {
-            (
-                "Keep my library in this project",
-                format!("Create a new, empty library at {home}, inside this project and out of reach of a build clean."),
-            )
-        } else {
-            (
-                "Keep my library with the program",
-                format!(
-                    "Create a new, empty library at {home}. It travels with the program folder."
-                ),
-            )
-        };
-        let imported = cl::tip(
-            wide(
-                ui,
-                fluid,
-                !self.label.trim().is_empty(),
-                egui::Button::new(keep),
+        ui.pilot_track(
+            &here,
+            NodeMetadata::new(
+                node("home"),
+                Role::Button,
+                "Use the library with the program",
             ),
-            &keep_tip,
         );
-        if imported.clicked() {
-            let result =
-                dpl_roots::setup_imported(&self.program, self.label.trim(), self.publish())
-                    .and_then(|_| (self.open)());
+        if cl::tip(
+            here,
+            &format!("Open the library at {home}, making it there first if there isn't one."),
+        )
+        .clicked()
+        {
+            let result = dpl_roots::setup_imported(&self.program, FIRST_LIBRARY, self.publish())
+                .and_then(|_| (self.open)());
             self.finish(result);
         }
-        if cl::tip(
-            ui.add_sized(
-                [ui.available_width(), fluid.tap_min()],
-                egui::Button::new("My library is on a drive or folder…"),
-            ),
-            "Open a library in place, or create one in an empty folder you choose.",
-        )
-        .clicked()
-        {
-            self.linked = !self.linked;
-        }
-        if self.linked {
-            ui.add_space(fluid.sp_3());
-            ui.label("Full folder path");
-            cl::tip(
-                ui.add_sized(
-                    [ui.available_width(), fluid.tap_min()],
-                    egui::TextEdit::singleline(&mut self.folder)
-                        .hint_text("Paste the library folder's full path")
-                        .vertical_align(egui::Align::Center),
-                ),
-                "Choose an existing DevPULSE library or an empty folder. Existing files are not moved.",
-            );
-            if cl::tip(
-                wide(
-                    ui,
-                    fluid,
-                    !self.folder.trim().is_empty() && !self.label.trim().is_empty(),
-                    egui::Button::new("Use this folder"),
-                ),
-                "Verify this library, or create a new one in the empty folder, then open it.",
-            )
-            .clicked()
-            {
-                let folder = Path::new(self.folder.trim());
-                let result = if folder.is_absolute() {
-                    dpl_roots::setup_linked(
-                        &self.program,
-                        folder,
-                        self.label.trim(),
-                        self.publish(),
-                    )
-                    .and_then(|_| (self.open)())
-                } else {
-                    Err("Paste the full path to your library folder.".into())
-                };
-                self.finish(result);
-            }
-        }
-        if cl::tip(
-            ui.add_sized(
-                [ui.available_width(), fluid.tap_min()],
-                egui::Button::new("Bring in my existing library…"),
-            ),
-            "Copy the content, assets and .userdata folders you already have into a new library. Your folders aren't changed.",
-        )
-        .clicked()
-        {
-            let mut bring = BringIn::new(self.publish());
-            bring.check();
-            self.bring = Some(bring);
-            self.linked = false;
-        }
-    }
-
-    fn bring_in(&mut self, ui: &mut egui::Ui, fluid: Fluid, build: bool) {
-        if let Some(moving) = self.bring.as_mut().and_then(|bring| bring.moving.as_ref()) {
-            copy_progress(ui, fluid, "Bringing in your library", &moving.progress);
-            let landed = match moving.done.try_recv() {
-                Ok(result) => Some(result),
-                Err(mpsc::TryRecvError::Empty) => None,
-                Err(mpsc::TryRecvError::Disconnected) => Some(Err(
-                    "The move stopped before it finished. Your folders are as they were.".into(),
-                )),
-            };
-            match landed {
-                Some(result) => {
-                    if let Some(bring) = self.bring.as_mut() {
-                        bring.moving = None;
-                    }
-                    self.finish(result.and_then(|()| (self.open)()));
-                }
-                None => ui.ctx().request_repaint_after(Duration::from_millis(100)),
-            }
-            return;
-        }
-
-        let back = cl::tip(
-            ui.add(egui::Button::new("‹ Other choices").min_size(egui::vec2(0.0, fluid.tap_min()))),
-            "Go back to the other ways to set up your library.",
-        )
-        .clicked();
-        ui.add_space(fluid.sp_3());
-        ui.label(
-            egui::RichText::new("Bring in my existing library")
-                .size(fluid.fs_h1())
-                .color(cl::ink::STRONG),
-        );
-        ui.label(
-            egui::RichText::new(
-                "Your folders are copied into a new library and checked file by file. They stay exactly as they are.",
-            )
-            .size(fluid.fs_body_lg()),
-        );
-        ui.add_space(fluid.sp_4());
-        ui.label("Library name");
-        cl::tip(
-            ui.add_sized(
-                [ui.available_width(), fluid.tap_min()],
-                egui::TextEdit::singleline(&mut self.label)
-                    .hint_text("My library")
-                    .vertical_align(egui::Align::Center),
-            ),
-            "Name the new library.",
-        );
-        let label = self.label.trim().to_owned();
-        let Some(bring) = self.bring.as_mut() else {
-            return;
-        };
-        let here = if build {
-            "in this project"
-        } else {
-            "with the program"
-        };
-
-        // What will happen, in one card: from where, into where, and what.
-        ui.add_space(fluid.sp_3());
-        cl::card_frame().show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            let line = |ui: &mut egui::Ui, text: String, ink: egui::Color32| {
-                ui.label(egui::RichText::new(text).size(fluid.fs_body()).color(ink));
-            };
-            match &bring.plan {
-                Some(Ok(plan)) => {
-                    let place = if bring.elsewhere {
-                        "a folder you chose"
-                    } else {
-                        here
-                    };
-                    line(
-                        ui,
-                        format!("From  {}", plan.source.display()),
-                        cl::ink::BASE,
-                    );
-                    line(
-                        ui,
-                        format!("Into  {} ({place})", plan.library.display()),
-                        cl::ink::BASE,
-                    );
-                    ui.add_space(fluid.sp_2());
-                    for item in &plan.items {
-                        line(
-                            ui,
-                            format!(
-                                "{} — {}, {}",
-                                item.ring,
-                                files(item.files),
-                                size(item.bytes)
-                            ),
-                            cl::ink::STRONG,
-                        );
-                    }
-                    ui.add_space(fluid.sp_2());
-                    line(
-                        ui,
-                        format!(
-                            "{} and {} in all. Close any other DevPULSE window before you move.",
-                            files(plan.files()),
-                            size(plan.bytes())
-                        ),
-                        cl::ink::MUTED,
-                    );
-                }
-                Some(Err(error)) => line(ui, error.clone(), cl::ink::BASE),
-                None => line(
-                    ui,
-                    "Tap Check what moves to see what comes in.".into(),
-                    cl::ink::MUTED,
-                ),
-            }
-        });
-        ui.add_space(fluid.sp_3());
-        if matches!(bring.plan, Some(Ok(_)))
-            && cl::tip(
-                wide(
-                    ui,
-                    fluid,
-                    !label.is_empty(),
-                    egui::Button::new("Move it").selected(true),
-                ),
-                "Copy these folders into the new library, check every file, then open it. Nothing is deleted.",
-            )
-            .clicked()
-        {
-            bring.start(&label, ui.ctx());
-        }
-        let fix = !matches!(bring.plan, Some(Ok(_)));
-        if !fix
-            && cl::tip(
-                ui.add_sized(
-                    [ui.available_width(), fluid.tap_min()],
-                    egui::Button::new("Change where…").selected(bring.editing),
-                ),
-                "Bring in from another folder, or put the library somewhere else.",
-            )
-            .clicked()
-        {
-            bring.editing = !bring.editing;
-        }
-        if bring.editing || fix {
-            ui.add_space(fluid.sp_3());
-            ui.label("From");
-            let mut changed = cl::tip(
-                ui.add_sized(
-                    [ui.available_width(), fluid.tap_min()],
-                    egui::TextEdit::singleline(&mut bring.source)
-                        .hint_text("The folder that holds content, assets and .userdata")
-                        .vertical_align(egui::Align::Center),
-                ),
-                "The folder that holds your content, assets and .userdata folders. It is only read.",
-            )
-            .changed();
-            ui.add_space(fluid.sp_3());
-            ui.label("Where your library goes");
-            let first = if build {
-                "In this project"
+        let folder = wide(
+            ui,
+            fluid,
+            !browsing,
+            egui::Button::new(if browsing {
+                "Choosing…"
             } else {
-                "With the program"
-            };
-            ui.horizontal_wrapped(|ui| {
-                if cl::tip(
-                    ui.add(
-                        egui::Button::new(first)
-                            .selected(!bring.elsewhere)
-                            .min_size(egui::vec2(0.0, fluid.tap_min())),
-                    ),
-                    "Put the library in this program's library folder.",
-                )
-                .clicked()
-                {
-                    changed |= bring.elsewhere;
-                    bring.elsewhere = false;
-                }
-                if cl::tip(
-                    ui.add(
-                        egui::Button::new("A drive or folder…")
-                            .selected(bring.elsewhere)
-                            .min_size(egui::vec2(0.0, fluid.tap_min())),
-                    ),
-                    "Put the library in a new or empty folder you choose, on any drive.",
-                )
-                .clicked()
-                {
-                    changed |= !bring.elsewhere;
-                    bring.elsewhere = true;
-                }
-            });
-            if bring.elsewhere {
-                changed |= cl::tip(
-                    ui.add_sized(
-                        [ui.available_width(), fluid.tap_min()],
-                        egui::TextEdit::singleline(&mut bring.folder)
-                            .hint_text("Paste a new or empty folder's full path")
-                            .vertical_align(egui::Align::Center),
-                    ),
-                    "A folder that doesn't exist yet, or is empty. The library is made there.",
-                )
-                .changed();
-            }
-            if changed {
-                bring.plan = None;
-            }
-            ui.add_space(fluid.sp_3());
-            if cl::tip(
-                ui.add_sized(
-                    [ui.available_width(), fluid.tap_min()],
-                    egui::Button::new("Check what moves"),
-                ),
-                "List each folder and its size. Nothing is copied yet.",
-            )
-            .clicked()
-            {
-                bring.check();
-            }
-        }
-        if back {
-            self.bring = None;
+                "Choose a folder…"
+            }),
+        );
+        ui.pilot_track(
+            &folder,
+            NodeMetadata::new(node("folder"), Role::Button, "Choose a folder"),
+        );
+        if cl::tip(
+            folder,
+            "Browse to your library's folder to open it, or to an empty folder, on any drive, to make a new library there.",
+        )
+        .clicked()
+        {
+            self.browse(PagePick::Library, "Choose your library's folder");
         }
     }
 
@@ -913,101 +699,68 @@ impl Startup {
                 .color(cl::ink::MUTED),
         );
         ui.add_space(fluid.sp_4());
-        let locate = ui.add_sized(
-            [ui.available_width(), fluid.tap_min()],
-            egui::Button::new("Locate…").selected(self.locating),
+        let browsing = self.pick.is_some();
+        let locate = wide(
+            ui,
+            fluid,
+            !browsing,
+            egui::Button::new(if browsing { "Choosing…" } else { "Locate…" }),
         );
         track(ui, &locate, "locate", Role::Button, "Locate…");
         if cl::tip(
             locate,
-            "Point at where your library's folder is now, on another drive or in another folder.",
+            "Browse to where your library's folder is now, on another drive or in another folder. It is only read.",
         )
         .clicked()
         {
-            self.locating = !self.locating;
             self.located = None;
+            self.browse(PagePick::Locate, "Find your library's folder");
         }
-        if self.locating {
-            ui.add_space(fluid.sp_3());
-            ui.label("Where it is now");
-            let place = ui.add_sized(
-                [ui.available_width(), fluid.tap_min()],
-                egui::TextEdit::singleline(&mut self.place)
-                    .hint_text("Paste the full path of the folder that holds library.json")
-                    .vertical_align(egui::Align::Center),
-            );
-            track(ui, &place, "place", Role::TextInput, "Where it is now");
-            if cl::tip(
-                place,
-                "The library's own folder: the one with library.json in it. It is only read.",
-            )
-            .changed()
-            {
-                self.located = None;
-            }
-            ui.add_space(fluid.sp_3());
-            let check = wide(
-                ui,
-                fluid,
-                !self.place.trim().is_empty(),
-                egui::Button::new("Check"),
-            );
-            track(ui, &check, "check", Role::Button, "Check");
-            if cl::tip(check, "Read the library there. If it's yours, it opens.").clicked() {
-                let located = dpl_roots::locate(&self.program, Path::new(self.place.trim()));
-                if let Ok(dpl_roots::Located::Same(library)) = &located {
-                    let result =
-                        dpl_roots::link_to(&self.program, library).and_then(|()| (self.open)());
-                    self.finish(result);
+        let mut open_other = None;
+        match &self.located {
+            Some(Ok(dpl_roots::Located::Other { library, label })) => {
+                ui.add_space(fluid.sp_3());
+                cl::card_frame().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "That's '{label}', a different library. Open it instead? '{}' stays on its drive, and DevPULSE stops looking for it.",
+                            status.label
+                        ))
+                        .size(fluid.fs_body())
+                        .color(cl::ink::BASE),
+                    );
+                });
+                ui.add_space(fluid.sp_3());
+                let open = format!("Open '{label}'");
+                let other = wide(ui, fluid, true, egui::Button::new(&open));
+                track(ui, &other, "other", Role::Button, &open);
+                if cl::tip(
+                    other,
+                    "Use this library from now on. Nothing in either library changes.",
+                )
+                .clicked()
+                {
+                    open_other = Some(library.clone());
                 }
-                self.located = Some(located);
             }
-            let mut open_other = None;
-            match &self.located {
-                Some(Ok(dpl_roots::Located::Other { library, label })) => {
-                    ui.add_space(fluid.sp_3());
-                    cl::card_frame().show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "That's '{label}', a different library. Open it instead? '{}' stays on its drive, and DevPULSE stops looking for it.",
-                                status.label
-                            ))
+            Some(Err(error)) => {
+                ui.add_space(fluid.sp_3());
+                cl::card_frame().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    let said = ui.label(
+                        egui::RichText::new(error)
                             .size(fluid.fs_body())
                             .color(cl::ink::BASE),
-                        );
-                    });
-                    ui.add_space(fluid.sp_3());
-                    let open = format!("Open '{label}'");
-                    let other = wide(ui, fluid, true, egui::Button::new(&open));
-                    track(ui, &other, "other", Role::Button, &open);
-                    if cl::tip(
-                        other,
-                        "Use this library from now on. Nothing in either library changes.",
-                    )
-                    .clicked()
-                    {
-                        open_other = Some(library.clone());
-                    }
-                }
-                Some(Err(error)) => {
-                    ui.add_space(fluid.sp_3());
-                    cl::card_frame().show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.label(
-                            egui::RichText::new(error)
-                                .size(fluid.fs_body())
-                                .color(cl::ink::BASE),
-                        );
-                    });
-                }
-                _ => {}
+                    );
+                    track(ui, &said, "refused", Role::Alert, error);
+                });
             }
-            if let Some(library) = open_other {
-                let result =
-                    dpl_roots::link_to(&self.program, &library).and_then(|()| (self.open)());
-                self.finish(result);
-            }
+            _ => {}
+        }
+        if let Some(library) = open_other {
+            let result = dpl_roots::link_to(&self.program, &library).and_then(|()| (self.open)());
+            self.finish(result);
         }
         ui.add_space(fluid.sp_3());
         let here = ui.add_sized(
@@ -1023,13 +776,13 @@ impl Startup {
         );
         if cl::tip(
             here,
-            "Keep a library with the program, use another drive or folder, or bring in your existing folders. Your library on the drive is left as it is.",
+            "Use the library with the program, or one in a folder you browse to. Your library on the drive is left as it is.",
         )
         .clicked()
         {
             self.switching = true;
             self.setup = true;
-            self.locating = false;
+            self.located = None;
             self.error = None;
             self.watch = None;
         }
@@ -1062,19 +815,27 @@ impl Startup {
 }
 
 impl Startup {
+    /// True while a copy runs: quitting would leave half a copy behind.
+    fn copying(&self) -> bool {
+        self.bring.is_some()
+            || self
+                .relocating
+                .as_ref()
+                .is_some_and(|run| run.outcome.is_none())
+    }
+
     /// The page this moment calls for, what went wrong if anything, and
-    /// Quit — except while a move copies, when quitting would leave a half
-    /// copy behind.
+    /// Quit — except while a copy runs.
     fn body(&mut self, ui: &mut egui::Ui, fluid: Fluid) {
+        self.poll_pick();
         let away = self.away.clone().filter(|status| status.linked);
-        let copying = self
-            .relocating
-            .as_ref()
-            .is_some_and(|run| run.outcome.is_none());
+        let copying = self.copying();
         if self.relocating.is_some() {
             self.relocating(ui, fluid);
+        } else if self.bring.is_some() {
+            self.bringing_in(ui, fluid);
         } else if self.setup {
-            self.choice(ui, fluid);
+            self.choose(ui, fluid);
         } else if let Some(status) = away {
             self.disconnected(ui, fluid, &status);
         } else {
@@ -1110,11 +871,17 @@ impl eframe::App for Startup {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // Closing the window mid-copy would leave a half copy behind, so it
         // means Stop. The page then says so, and Quit is back.
-        if let Some(run) = self.relocating.as_ref().filter(|run| run.outcome.is_none()) {
+        let running = self
+            .relocating
+            .as_ref()
+            .filter(|run| run.outcome.is_none())
+            .map(|run| &run.progress)
+            .or(self.bring.as_ref().map(|moving| &moving.progress));
+        if let Some(progress) = running {
             if ui.input(|i| i.viewport().close_requested()) {
                 ui.ctx()
                     .send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                run.progress.stop.store(true, Ordering::Relaxed);
+                progress.stop.store(true, Ordering::Relaxed);
             }
         }
         if self.found.swap(false, Ordering::AcqRel) && !self.opened {
@@ -1201,35 +968,18 @@ mod tests {
             setup,
             away,
             switching: false,
-            locating: false,
-            place: String::new(),
             located: None,
             found: Arc::new(AtomicBool::new(false)),
             watch: None,
             ctx: egui::Context::default(),
             error: None,
-            label: "My library".into(),
-            folder: String::new(),
-            linked: false,
+            pick: None,
             bring: None,
             relocating: None,
             open: || Ok(()),
             screenshot: None,
             shot_frame: 0,
             frames: 0,
-        }
-    }
-
-    fn bring(program: &Path) -> BringIn {
-        BringIn {
-            program: program.to_path_buf(),
-            publish: Publish::New,
-            source: program.display().to_string(),
-            elsewhere: false,
-            folder: String::new(),
-            editing: false,
-            plan: None,
-            moving: None,
         }
     }
 
@@ -1247,6 +997,17 @@ mod tests {
                 },
                 startup,
             )
+    }
+
+    /// Run the page until it opens a library, or give up after five seconds.
+    fn until_opened(harness: &mut egui_kittest::Harness<'static, Startup>) {
+        for _ in 0..500 {
+            harness.run_steps(1);
+            if harness.state().opened {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// `program` linked to a library named "DevPULSE drive", then unplugged:
@@ -1272,34 +1033,26 @@ mod tests {
             .library
     }
 
-    /// The page the way the operator meets it: the plan is shown, Move it
-    /// copies the folders into the program's library, writes `roots.toml`
-    /// and opens; the folders it came from are unchanged, and a location
-    /// still names the same folder (M8).
+    /// The first start with old folders beside the program: no question;
+    /// they are copied into the program's library, which opens. The folders
+    /// they came from are unchanged, and a location still names the same
+    /// folder (M8).
     #[test]
-    fn move_it_brings_the_folders_in_and_opens() {
+    fn the_first_start_brings_the_old_folders_in_and_opens() {
         let program = scratch();
         fs::create_dir_all(program.join("near")).unwrap();
         let locations =
             br#"{"v":1,"locations":[{"id":"loc-near","label":"near","path":"near","sample":[]}]}"#;
         fs::write(program.join(".userdata/locations.json"), locations).unwrap();
-        let mut bring = bring(&program);
-        bring.check();
         let mut startup = page(&program, true, None);
-        startup.bring = Some(bring);
+        startup.bring = Some(bring_in(&program, &program, &startup.ctx).unwrap());
         let mut harness = pages(startup);
-        harness.run_steps(2);
-        assert!(harness
-            .query_by_label("content — 1 file, 2 bytes")
-            .is_some());
-        harness.get_by_label("Move it").click();
-        for _ in 0..500 {
-            harness.run_steps(1);
-            if harness.state().opened {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        harness.run_steps(1);
+        assert!(
+            harness.query_by_label("Quit").is_none(),
+            "no quitting mid-copy"
+        );
+        until_opened(&mut harness);
         assert!(harness.state().opened, "{:?}", harness.state().error);
         let library = program.join("library");
         assert!(program.join(dpl_roots::CONFIG_FILE).is_file());
@@ -1333,21 +1086,71 @@ mod tests {
         );
     }
 
-    /// A destination that already holds files is refused before anything
-    /// is copied, and the fields open so the person can choose again.
+    /// A first start whose copy can't happen says why, touches nothing, and
+    /// offers the program's library and a folder to browse to.
     #[test]
-    fn a_busy_destination_is_named_and_nothing_moves() {
+    fn a_first_start_that_cannot_bring_in_says_why() {
         let program = scratch();
         fs::create_dir_all(program.join("library")).unwrap();
         fs::write(program.join("library/notes.txt"), b"mine").unwrap();
-        let mut bring = bring(&program);
-        bring.check();
-        assert!(matches!(&bring.plan, Some(Err(e)) if e.contains("already holds files")));
+        let refused = match bring_in(&program, &program, &egui::Context::default()) {
+            Err(error) => error,
+            Ok(_) => panic!("a busy library folder is refused"),
+        };
+        assert!(refused.contains("already holds files"), "{refused}");
+        let mut startup = page(&program, true, None);
+        startup.error = Some(format!("Your folders couldn't be brought in: {refused}"));
+        let mut harness = pages(startup);
+        harness.run_steps(2);
+        assert!(harness
+            .query_by_label("Use the library with the program")
+            .is_some());
+        assert!(harness.query_by_label("Choose a folder").is_some());
         assert!(!program.join(dpl_roots::CONFIG_FILE).exists());
         assert_eq!(
             fs::read(program.join("library/notes.txt")).unwrap(),
             b"mine"
         );
+    }
+
+    /// A folder chosen in the browser: an empty one gets a new library,
+    /// named after the folder, and it opens.
+    #[test]
+    fn a_chosen_folder_becomes_the_library() {
+        let program = folder("program");
+        let chosen = folder("chosen").join("Spring course");
+        fs::create_dir_all(&chosen).unwrap();
+        let mut startup = page(&program, true, None);
+        startup.pick = Some((
+            PagePick::Library,
+            FolderPick::answered(Some(chosen.clone())),
+        ));
+        let mut harness = pages(startup);
+        harness.run_steps(2);
+        assert!(harness.state().opened, "{:?}", harness.state().error);
+        assert_eq!(library_of(&program), chosen);
+        let marker = fs::read_to_string(chosen.join(dpl_roots::MARKER_FILE)).unwrap();
+        assert!(marker.contains("Spring course"), "{marker}");
+    }
+
+    /// Closing the browser without choosing changes nothing.
+    #[test]
+    fn closing_the_browser_changes_nothing() {
+        let program = folder("program");
+        let mut harness = pages(page(&program, true, None));
+        harness.run_steps(1);
+        harness.get_by_label("Choose a folder").click();
+        // The browser answers on its own thread.
+        for _ in 0..500 {
+            harness.run_steps(1);
+            if harness.state().pick.is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(harness.state().pick.is_none());
+        assert!(!harness.state().opened);
+        assert!(!program.join(dpl_roots::CONFIG_FILE).exists());
     }
 
     /// ST3's page: no Quit while the copy runs; a clean move opens the
@@ -1433,12 +1236,9 @@ mod tests {
         let other = folder("other").join("library");
         dpl_roots::setup_linked(&folder("elsewhere"), &other, "Other", Publish::New).unwrap();
 
-        let mut harness = pages(page(&program, false, Some(status.clone())));
-        harness.run_steps(1);
-        harness.get_by_label("Locate…").click();
-        harness.run_steps(1);
-        harness.state_mut().place = other.display().to_string();
-        harness.get_by_label("Check").click();
+        let mut startup = page(&program, false, Some(status));
+        startup.pick = Some((PagePick::Locate, FolderPick::answered(Some(other.clone()))));
+        let mut harness = pages(startup);
         harness.run_steps(2);
         assert!(harness.query_by_label("Open 'Other'").is_some());
         assert!(!harness.state().opened);
@@ -1454,20 +1254,20 @@ mod tests {
 
         let program = folder("program");
         let (status, moved_too) = unplugged(&program);
-        let mut harness = pages(page(&program, false, Some(status)));
-        harness.run_steps(1);
-        harness.get_by_label("Locate…").click();
-        harness.run_steps(1);
-        harness.state_mut().place = moved_too.display().to_string();
-        harness.get_by_label("Check").click();
-        harness.run_steps(1);
+        let mut startup = page(&program, false, Some(status));
+        startup.pick = Some((
+            PagePick::Locate,
+            FolderPick::answered(Some(moved_too.clone())),
+        ));
+        let mut harness = pages(startup);
+        harness.run_steps(2);
         assert!(harness.state().opened, "{:?}", harness.state().error);
         assert_eq!(library_of(&program), moved_too);
         assert!(moved.join(dpl_roots::MARKER_FILE).is_file());
     }
 
-    /// "Use a library on this machine" shows the first screen's choices and
-    /// replaces `roots.toml` only once one of them finishes.
+    /// "Use a library on this machine" offers the program's library and a
+    /// folder to browse to, and replaces `roots.toml` only once one finishes.
     #[test]
     fn another_library_here_replaces_roots_toml_only_once_chosen() {
         let program = folder("program");
@@ -1485,7 +1285,7 @@ mod tests {
             config
         );
         harness
-            .get_by_label("Keep my library with the program")
+            .get_by_label("Use the library with the program")
             .click();
         harness.run_steps(1);
         assert!(harness.state().opened, "{:?}", harness.state().error);

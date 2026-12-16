@@ -191,8 +191,10 @@ The tool depot is staged beside it from
   writes `roots.toml` only when absent and the library has a valid
   `library.json`. It does not migrate the legacy operator tree. A program
   folder with no `roots.toml` opens this computer's last library
-  (`libraries.json` in the machine-local state folder, M8); only a computer
-  that has opened none asks where the library should live.
+  (`libraries.json` in the machine-local state folder, M8). A computer that
+  has opened none asks nothing: it makes "My library" in the program's own
+  `library\` (the project's, for a build), bringing in any old-layout
+  folders beside the program first, a copy (plan `open-and-browse`).
   - The workspace test phase of `cargo green` supplies private scratch roots
     under `target/gate-tests`. Direct consumer `cargo test` commands must
     set `CONTENT_ROOT` to a disposable absolute scratch content folder;
@@ -247,7 +249,7 @@ The tool depot is staged beside it from
   --run-workflow <id> --dry-run-workflow <id> --brainstorm-drill <scaffold>
   --open-production-bible <path>
   --chat-open --chat-authored --chat-proof <mode>
-  --seam-port <n> --no-seam --ledger --ai-backfill --bring-in --content-root <path>` (also honored as the
+  --seam-port <n> --no-seam --ledger --ai-backfill --content-root <path>` (also honored as the
   `CONTENT_ROOT` env; drill scratch roots use either; `DPL_LEDGER=1` also
   enables the signal ledger)
 - EguiPilotAI: `cargo build --release -p egui-pilot-ai-cli` + devtools exe

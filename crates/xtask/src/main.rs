@@ -54,16 +54,16 @@ fn stage_roots(arguments: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// ST1b's dry run (ruled 2026-10-26): what "Bring in my existing library"
-/// would copy, and where, without writing anything. The move itself happens
-/// in the app, on the operator's tap.
+/// ST1b's dry run (ruled 2026-10-26): what bringing in the old folders
+/// would copy, and where, without writing anything. The copy itself happens
+/// in the app, at its first start (plan `open-and-browse`).
 fn move_library(arguments: &[String]) -> Result<(), String> {
     const USAGE: &str = "usage: cargo xtask move-library --dry-run <source> [<library>]";
     let (flags, paths): (Vec<&String>, Vec<&String>) =
         arguments.iter().partition(|a| a.starts_with("--"));
     if flags.len() != 1 || flags[0] != "--dry-run" {
         return Err(format!(
-            "{USAGE}\nThe move itself happens in the app, on your tap: \"Bring in my existing library…\"."
+            "{USAGE}\nThe copy itself happens in the app, at its first start on a computer with no library."
         ));
     }
     let absolute = |path: &String| std::path::absolute(path).map_err(|e| e.to_string());

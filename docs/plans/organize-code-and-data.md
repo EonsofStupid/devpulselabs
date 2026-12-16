@@ -193,9 +193,10 @@ build. Approved through the card unchanged (round
 `question-1796775325960-60332`).
 
 **Ground truth (read in the code 2026-12-08):**
-- "Bring in my existing library" is built: it copies, checks every file byte
-  for byte, writes `library.json` last, and never deletes the source. A move
-  is a dry run first, then **Move it**.
+- Bringing in the old folders is built: it copies, checks every file byte
+  for byte, writes `library.json` last, and never deletes the source. Since
+  `open-and-browse` (2026-12-16) it runs by itself at the first start on a
+  computer with no library, with no question.
 - Locations (ST5) let a drive, a share or any folder join the library in
   place. They are remembered and reconnect on their own when they come back,
   even on another drive letter. Extending a library needs no build.

@@ -16,6 +16,7 @@ mod coach_fabric;
 mod coach_signals;
 #[cfg(feature = "eguipilotai-devtools")]
 mod drive;
+mod folder_pick;
 mod storage_startup;
 #[cfg(test)]
 mod test_isolation;
@@ -90,9 +91,9 @@ fn main() -> eframe::Result {
         .init();
     // Select and validate storage before any stores, upgrades or drills run.
     // A missing drive must never become an empty library somewhere else:
-    // without a library, the window opens on the library pages (ST2a).
-    // `--bring-in` opens the move page there, for proof shots.
-    let bring_in = std::env::args().any(|arg| arg == "--bring-in");
+    // without its library, the window opens on the library pages (ST2a). A
+    // computer with no library at all opens one with the program, bringing
+    // in old folders beside it first (plan `open-and-browse`).
     // ST2b: every document write asks the library first, so nothing is
     // written while it is unplugged or onto a drive that took its letter.
     dpl_doc::set_write_guard(dpl_roots::writable);
@@ -757,8 +758,7 @@ fn main() -> eframe::Result {
                     }
                     (Ok(()), None) => Stage::Opening,
                     (Err(error), _) => Stage::Library(Box::new(
-                        storage_startup::Startup::new(error, bring_in, &cc.egui_ctx)
-                            .say(move_cancelled),
+                        storage_startup::Startup::new(error, &cc.egui_ctx).say(move_cancelled),
                     )),
                 },
                 boot: Some(boot),
@@ -842,6 +842,41 @@ struct Root {
     /// The app's driver: AIs act through the seam, each action approved.
     #[cfg(feature = "eguipilotai-devtools")]
     drive: Option<drive::Drive>,
+}
+
+/// What a folder chosen from the Library card is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LibraryPick {
+    Move,
+    Open,
+    Add,
+}
+
+/// How a Library card request ended.
+enum LibraryDone {
+    /// A move worked out, for the card to show.
+    Plan(dpl_roots::SwitchPlan),
+    /// A move recorded: DevPULSE restarts to run it.
+    Moving(dpl_roots::SwitchPlan),
+    /// Another library chosen: DevPULSE restarts on it.
+    Opening(String),
+    /// Something to say on the card.
+    Said(String),
+}
+
+/// Point this program at the library in `folder`, so it opens there after
+/// the restart. The library open now is left as it is.
+fn point_at_library(folder: &std::path::Path) -> Result<LibraryDone, String> {
+    let program = dpl_roots::program_folder()?;
+    match dpl_roots::locate(&program, folder)? {
+        dpl_roots::Located::Same(_) => Ok(LibraryDone::Said(
+            "That's the library you have open.".into(),
+        )),
+        dpl_roots::Located::Other { library, label } => {
+            dpl_roots::link_to(&program, &library)?;
+            Ok(LibraryDone::Opening(label))
+        }
+    }
 }
 
 enum Stage {
@@ -1129,11 +1164,10 @@ struct App {
     /// Looks for the library while it is unplugged.
     library_watch: Option<dpl_roots::Watch>,
     /// The Library card's request, on its own thread: walking a big library
-    /// on a slow drive must never freeze the window. True when it is a Move.
-    library_job: Option<(
-        bool,
-        std::sync::mpsc::Receiver<Result<dpl_roots::SwitchPlan, String>>,
-    )>,
+    /// on a slow drive must never freeze the window.
+    library_job: Option<std::sync::mpsc::Receiver<Result<LibraryDone, String>>>,
+    /// The folder browser the Library card asked for, and what it is for.
+    library_pick: Option<(LibraryPick, folder_pick::FolderPick)>,
     /// Looks at every location every two seconds while the library is open
     /// (ST5a′), and repaints when one went, came back or moved.
     location_watch: Option<dpl_roots::Watch>,
@@ -1710,6 +1744,7 @@ impl App {
             library_opened: dpl_roots::generation(),
             library_watch: None,
             library_job: None,
+            library_pick: None,
             location_watch: None,
             backend: None,
             locations_seen: 0,
@@ -1790,36 +1825,65 @@ impl App {
                 drill: home.drill,
             }));
         if let Some(request) = self.shell.take_library_request() {
-            let is_move = matches!(request, dpl_shell::LibraryRequest::Move(_));
-            let (send, done) = std::sync::mpsc::channel();
-            let repaint = ctx.clone();
-            std::thread::spawn(move || {
-                let result = match request {
-                    dpl_shell::LibraryRequest::Move(to) => dpl_roots::request_move(&to),
-                    dpl_shell::LibraryRequest::Plan(None) => {
-                        dpl_roots::program_library().and_then(|to| dpl_roots::plan_switch(&to))
-                    }
-                    dpl_shell::LibraryRequest::Plan(Some(folder)) => {
-                        let to = std::path::Path::new(&folder);
-                        if to.is_absolute() {
-                            dpl_roots::plan_switch(to)
-                        } else {
-                            Err(
-                                "Paste the full path of the folder, starting with the drive."
-                                    .into(),
-                            )
-                        }
-                    }
-                };
-                let _ = send.send(result);
-                repaint.request_repaint();
-            });
-            self.library_job = Some((is_move, done));
+            let browse = |title: &str| folder_pick::FolderPick::open(title, None, ctx);
+            match request {
+                dpl_shell::LibraryRequest::PlanHome => self.library_work(ctx, || {
+                    dpl_roots::program_library()
+                        .and_then(|to| dpl_roots::plan_switch(&to))
+                        .map(LibraryDone::Plan)
+                }),
+                dpl_shell::LibraryRequest::Move(to) => self.library_work(ctx, move || {
+                    dpl_roots::request_move(&to).map(LibraryDone::Moving)
+                }),
+                dpl_shell::LibraryRequest::ChooseMove => {
+                    self.library_pick = Some((
+                        LibraryPick::Move,
+                        browse("Choose a folder for your library"),
+                    ));
+                }
+                dpl_shell::LibraryRequest::OpenLibrary => {
+                    self.library_pick = Some((LibraryPick::Open, browse("Open a library")));
+                }
+                dpl_shell::LibraryRequest::AddFolder => {
+                    self.library_pick =
+                        Some((LibraryPick::Add, browse("Add a folder to your library")));
+                }
+            }
         }
-        let Some((is_move, done)) = &self.library_job else {
+        if let Some((purpose, pick)) = &self.library_pick {
+            let purpose = *purpose;
+            match pick.poll() {
+                folder_pick::Picked::Waiting => {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                }
+                folder_pick::Picked::Cancelled => {
+                    self.library_pick = None;
+                    self.shell.set_library_said(None);
+                }
+                folder_pick::Picked::Folder(folder) => {
+                    self.library_pick = None;
+                    match purpose {
+                        LibraryPick::Move => self.library_work(ctx, move || {
+                            dpl_roots::plan_switch(&folder).map(LibraryDone::Plan)
+                        }),
+                        LibraryPick::Open => {
+                            self.library_work(ctx, move || point_at_library(&folder))
+                        }
+                        LibraryPick::Add => self.library_work(ctx, move || {
+                            let name = folder_pick::folder_name(&folder);
+                            dpl_roots::add_location(&folder, &name).map(|_| {
+                                LibraryDone::Said(format!(
+                                    "Added '{name}' to your library, where it is. Nothing in it was copied or changed."
+                                ))
+                            })
+                        }),
+                    }
+                }
+            }
+        }
+        let Some(done) = &self.library_job else {
             return;
         };
-        let is_move = *is_move;
         let result = match done.try_recv() {
             Ok(result) => result,
             Err(std::sync::mpsc::TryRecvError::Empty) => {
@@ -1832,22 +1896,45 @@ impl App {
         };
         self.library_job = None;
         match result {
-            Ok(plan) if is_move => {
+            Ok(LibraryDone::Moving(plan)) => {
                 tracing::info!(from = %plan.from.display(), to = %plan.to.display(), "library move asked for; restarting to run it");
                 RESTART.store(true, std::sync::atomic::Ordering::Release);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            Ok(plan) => self.shell.set_library_plan(Ok(dpl_shell::LibraryPlanView {
-                from: plan.from.display().to_string(),
-                to: plan.to,
-                size: format!(
-                    "{} · {}",
-                    storage_startup::files(plan.files),
-                    storage_startup::size(plan.bytes)
-                ),
-            })),
+            Ok(LibraryDone::Opening(label)) => {
+                tracing::info!(library = %label, "another library chosen; restarting on it");
+                RESTART.store(true, std::sync::atomic::Ordering::Release);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Ok(LibraryDone::Plan(plan)) => {
+                self.shell.set_library_plan(Ok(dpl_shell::LibraryPlanView {
+                    from: plan.from.display().to_string(),
+                    to: plan.to,
+                    size: format!(
+                        "{} · {}",
+                        storage_startup::files(plan.files),
+                        storage_startup::size(plan.bytes)
+                    ),
+                }));
+            }
+            Ok(LibraryDone::Said(said)) => self.shell.set_library_said(Some(said)),
             Err(error) => self.shell.set_library_plan(Err(error)),
         }
+    }
+
+    /// Run one Library card request on its own thread.
+    fn library_work(
+        &mut self,
+        ctx: &egui::Context,
+        work: impl FnOnce() -> Result<LibraryDone, String> + Send + 'static,
+    ) {
+        let (send, done) = std::sync::mpsc::channel();
+        let repaint = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = send.send(work());
+            repaint.request_repaint();
+        });
+        self.library_job = Some(done);
     }
 
     /// A library unplugged mid-session (ST2b). Saves already refuse; here

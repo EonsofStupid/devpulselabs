@@ -235,9 +235,9 @@ holds no operator data. Seeds stay embedded material (DQ7).
     carries its choice with it. Locate… points a program folder without one
     through the list, never by making one.
 - **First launch with no `roots.toml` and nothing on this computer's list:**
-  a one-screen choice — "Keep my
-  library with the program" or "My library is on a drive or folder…". It
-  is never chosen silently.
+  no question (plan `open-and-browse`, 2026-12-16): the app makes "My
+  library" with the program, bringing in old-layout folders beside it
+  first. It can go anywhere later, from the Library card.
 - **Switching (ST3):**
   - **Bring it into the program folder:** copy, verify, switch, then label
     the source `…moved-to-program`, never deleted (ADR-014 law 4).
@@ -311,13 +311,12 @@ holds no operator data. Seeds stay embedded material (DQ7).
 
 After ST1 the app no longer finds today's folders, so the move comes next,
 ahead of ST2.
-- **The person decides (R291).** The first-launch screen gains a third
-  choice, **Bring in my existing library…**:
-  - the source is the folder it found (for a build, the project's
-    `content\`, `assets\` and `.userdata\`) or a path the person pastes;
-  - the destination is the person's pick: **Inside the project** (the
-    default for a build), **With the program** (a release folder), or
-    **A drive or folder…**.
+- **The first start brings them in (R291; plan `open-and-browse`,
+  2026-12-16).** On a computer with no library, the program folder's own
+  `content\`, `assets\` and `.userdata\` (for a build, the project's) are
+  copied into its `library\` with no question, and the copy is shown. The
+  library can go anywhere later from the Library card, chosen in the
+  system's folder browser.
 - **A build attunes to its project.** When the exe sits at
   `<project>\target\{release,debug}\` and `<project>\Cargo.toml` exists,
   the program folder is `<project>`: `roots.toml` and `library\` live
@@ -406,11 +405,9 @@ profile first, fixture wins). THE checkout's legacy rings hold 358 files
    `move_in` (copy, byte-for-byte check, identity published last,
    `roots.toml` last of all; any failure removes what it made). `setup.rs`
    shares `create_layout`, `publish_identity` and `write_config` with it.
-3. **The first-launch screen:** "Keep my library in this project" for a
-   build; **Bring in my existing library…** as its own page — the library
-   name, one card saying From, Into and what moves, **Move it** under it,
-   **Change where…** for the fields, progress while it copies and checks.
-   `--bring-in` opens the page for proof shots.
+3. **The first start's page:** progress while the old folders are copied
+   and checked, then the library opens (since `open-and-browse`; there is
+   no first-launch question and no `--bring-in`).
 4. **`cargo xtask move-library --dry-run <source> [<library>]`**; without
    `--dry-run` it refuses.
 5. **Drills stay off the library:** each `.eguipilotai.toml` profile has

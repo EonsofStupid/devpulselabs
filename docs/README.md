@@ -101,6 +101,7 @@ named first and the others are marked **P2**: they merge into it during
 | [`design/slide-type-checklist.md`](design/slide-type-checklist.md) | Slide-type checklist (draft). **P2**. |
 | [`plans/ai-folder.md`](plans/ai-folder.md) | Approved 2026-12-02, decision (a): one home in `.ai/` for the coding AIs (A1), the devtools gate and the approval card (A2), the golden patterns and the requirements guard (A3), the ledger view (A4), and devtools in one place (A5). |
 | [`plans/retired-merges.md`](plans/retired-merges.md) | R300, restated 2026-12-14: every `retired/*` tag merged onto `main`. **Done** (#366–#383): all 16 tags and PR #209 are in `main`'s history, and §4e shows no code was dropped. |
+| [`plans/open-and-browse.md`](plans/open-and-browse.md) | Pass: the app opens without asking where the library lives (a first start opens one, bringing old folders in by itself), and every typed path becomes the system's folder browser; Open another library… and Add a folder… in the Library cell. Deleted when it lands. |
 | [`../.ai/patterns/README.md`](../.ai/patterns/README.md) | The golden patterns: where every new kind and instance goes, boundary by boundary, and what each boundary still owes. Approved through the approval card, 2026-12-04 to 2026-12-06. |
 | [`plans/run-on-any-screen.md`](plans/run-on-any-screen.md) | R314, proposed: Run on whatever displays the system reports (the ask, the picker, Settings › Presenting), one key and click map for both windows, and a clean second copy (RS1, RS2). |
 
