@@ -9,6 +9,8 @@
 //! containing `Command::new` must import this helper or carry an
 //! explicit `// spawn-audit: exempt(<reason>)` marker.
 
+pub mod supervised;
+
 use std::io::{self, Read};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -68,7 +70,7 @@ fn capture_pipe(
                 if bytes.len() as u64 == limit {
                     Err(io::Error::new(
                         io::ErrorKind::InvalidData,
-                        "provider probe exceeded its output limit",
+                        "the helper exceeded its output limit",
                     ))
                 } else {
                     Ok(bytes)
@@ -86,9 +88,10 @@ fn stop_owned_child(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// Capture a caller-authored named-provider probe with finite output and time.
-/// This is plumbing, not a command adapter: callers own executable resolution,
-/// arguments, environment and the applicable provider launch gates.
+/// Capture a caller-authored helper's output (a named-provider probe, a
+/// pdftoppm run, a Lottie export) with finite output and time. This is
+/// plumbing, not a command adapter: callers own executable resolution,
+/// arguments, environment and any launch gates that apply.
 ///
 /// Null stdin and piped stdout/stderr replace the command's stdio settings.
 /// Exceeding either stream limit returns InvalidData; timeout returns TimedOut;
@@ -112,14 +115,14 @@ pub fn bounded_output(
     if timeout.is_zero() {
         return Err(io::Error::new(
             io::ErrorKind::TimedOut,
-            "provider probe timed out",
+            "the helper timed out",
         ));
     }
     let (Some(stdout_slot), Some(stderr_slot)) = (ReaderSlot::acquire(), ReaderSlot::acquire())
     else {
         return Err(io::Error::new(
             io::ErrorKind::WouldBlock,
-            "earlier provider probes are still closing their output",
+            "earlier helpers are still closing their output",
         ));
     };
     command
@@ -173,7 +176,7 @@ pub fn bounded_output(
             stop_owned_child(&mut child);
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "provider probe timed out",
+                "the helper timed out",
             ));
         }
         std::thread::sleep(POLL_INTERVAL.min(timeout.saturating_sub(started.elapsed())));

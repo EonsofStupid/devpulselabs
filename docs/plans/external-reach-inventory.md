@@ -61,7 +61,7 @@ composer/ViziWiz production OS-temp writes (row 31) are removed in ST1.
 | 19 | **Chrome / Edge / Chromium** | `engine-browser/src/lib.rs:52-120` | System installs, ProgramFiles, PATH, `/snap` — **never the depot's chromium**. Not linked into the app (browser-cli + tests) | **Decide:** depot-only, or system browser allowed. |
 | 20 | **After Effects** `aerender` / `AfterFX` | `engine-ae/src/lib.rs:145-193` | Located in ProgramFiles; never spawned; not in app | Decide (park?). |
 | 21 | Linux coach: `xdotool`, `kill`, `.desktop` `Exec=` apps, hardcoded `gnome-calculator` fallback | `coach-runtime/src/linux_interact.rs:29,158`; `linux_lifecycle.rs:28-30,65,278-280` | PATH; linked into the app on Linux | Decide. |
-| 22 | **Placebo spawns** (uncommitted 10-09 work): bare `ffmpeg` / `dpl-lottie-render` with no args on every "activate"; `cmd /C exit 0` fallback | `crates/proc/src/process_manager.rs:121,193,239-246` | **DONE in C0:** parked on the local-only branch `park/codex-subprocess-lifecycle-2026-10-09` (`d063e87`); `main` never had it | Rejected. |
+| 22 | **Placebo spawns** (uncommitted 10-09 work): bare `ffmpeg` / `dpl-lottie-render` with no args on every "activate"; `cmd /C exit 0` fallback | `crates/proc/src/process_manager.rs:121,193,239-246` | Recorded on `main` by retired merge 11 (R300); the placebo code was not taken, and a real supervisor replaced it (`dpl_proc::supervised`, retired-merges §4d) | Done. |
 
 ## C · Vendor-owned and user locations read or written
 

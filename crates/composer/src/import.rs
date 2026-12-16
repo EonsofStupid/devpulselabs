@@ -59,6 +59,11 @@ pub fn sanitize_name(raw: &str) -> Option<String> {
 /// The managed pdftoppm payload (the ffmpeg pattern): the app shell resolves
 /// the verified depot tree once and injects the absolute path here.
 static PDFTOPPM: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+/// How long pdftoppm may take for one PDF at 150 dpi; a long deck takes
+/// seconds, so past this it is hung (retired merge 11).
+const PDFTOPPM_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+/// The most pdftoppm may say on stdout or stderr.
+const PDFTOPPM_OUTPUT: usize = 256 * 1024;
 
 /// Idempotent: the first caller wins; later calls are ignored.
 pub fn set_pdftoppm_path(p: PathBuf) {
@@ -101,12 +106,13 @@ pub fn rasterize_pdf(pdf: &Path, out_dir: &Path, stem: &str) -> Result<Vec<PathB
         .arg(&prefix)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null());
-    let out = dpl_proc::quiet(&mut cmd).output().map_err(|e| {
-        format!(
-            "the bundled pdftoppm could not run ({}): {e}",
-            tool.display()
-        )
-    })?;
+    let out =
+        dpl_proc::bounded_output(&mut cmd, PDFTOPPM_DEADLINE, PDFTOPPM_OUTPUT).map_err(|e| {
+            format!(
+                "the bundled pdftoppm could not run ({}): {e}",
+                tool.display()
+            )
+        })?;
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr);
         let reason = stderr
