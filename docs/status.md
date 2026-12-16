@@ -47,8 +47,23 @@ never reached `main` is being merged, one PR each, on green.
   - Its finding on today's app: at 1440×900 and 1024×768 alike, Recent
     chats sits below the rail's fold, and scrolling reaches it (known broken
     #21).
-- **Merge 11, `codex-subprocess-lifecycle`, on branch
-  `merge/process-supervisor`:** the last retired tag.
+- **The approval card shows multiple choice (branch `fix/card-choices`,
+  plan `ai-folder` §4.5c).**
+  - **What it does now:** Claude Code's `AskUserQuestion` opens the card as
+    real choices: a ring for one pick, a box for several, a description
+    under each label, an "Other" field and a preview pane. The picks return
+    to Claude as its answers.
+  - **The buttons:** they stay inside even the 640×420 minimum, for every
+    kind of round.
+  - **Other AIs:** `fold_ask` takes the same choices, so any AI that reaches
+    the card can ask this way.
+  - **Proven live:** the operator answered through it on 2026-12-15.
+- **The retired merges are done (R300):** all 16 `retired/*` tags and PR
+  #209 are ancestors of `main` (#366–#383). One unmerged branch remains:
+  `feat/egui-038`, another session's active egui 0.38 upgrade in
+  `D:\projects\devpulselabs-egui`, which is not a retired branch.
+- **Merge 11, `codex-subprocess-lifecycle`, landed (#383):** the last
+  retired tag.
   - **The supervisor:** `dpl_proc::supervised`. An owned helper process is
     stopped when its owner goes, a one-shot has a deadline, and `running()`
     lists what runs (the internal build's Processes tab can read it).
@@ -571,12 +586,15 @@ commit as the audit table.
 
 ## Next, in order
 
-0. **The retired merges, in [the plan](plans/retired-merges.md)'s order,
-   ahead of anything new** (R300; AGENTS.md, incomplete work first). Merge
-   10a–10d and 12–14 landed (#376–#382); merge 11, the real
-   helper-process supervisor, is in its gate and closes the retired merges
-   (plan §4d). Then the approval
-   card's multiple choice (the operator, 2026-12-15).
+0. **The owed requirement cards**, by the operator's pick (2026-12-15,
+   answered in the new card). Each is written up senior-dev style, its
+   assumptions are asked as multiple choice, and it is recorded through the
+   requirement card (list in "Now"). The retired merges ahead of it are
+   done (#366–#383).
+   - Then the companion window and its measurement, then CS1, the chat
+     layout.
+   - For CS1's first real-window review the operator picked every part: the
+     top bar, the rail accordion, People and Content, and the narrow window.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.

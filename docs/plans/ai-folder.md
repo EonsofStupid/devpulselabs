@@ -571,6 +571,76 @@ card does not appear for those. Cursor has no equivalent hook, so there the
 card serves the AI's questions only. The hook calls the devtools program
 directly rather than through `xtask`, because `xtask` stays egui-free.
 
+### 4.5c Multiple choice in the card (A2c)
+
+**The defect.** Claude Code's multiple-choice question (`AskUserQuestion`)
+reaches the card as a permission prompt. The card prints the tool's raw
+JSON with Allow and Deny, and on a short window those buttons fall off the
+bottom. The operator saw this on 2026-12-15 and named it the first thing to
+fix. It is the prerequisite for the multiple-choice pipeline and the
+companion window they ruled the same day (status, owed cards).
+
+**Design.**
+1. **`dpl-grant`: a choices round** (`crates/grant/src/fold.rs`).
+   - `FoldKind::Choices` adds one or more questions.
+     - Each question has a header, its text and its options: a label, a
+       description and an optional preview.
+     - Each question takes one pick or several, and an "Other" answer.
+   - The `Ask` step carries the questions, and the `Answer` step carries
+     the picks. Both fields are optional, so `dpl.fold-round/1` stays
+     readable and nothing is migrated.
+   - The checks:
+     - every question is answered, by a pick or by "Other";
+     - a one-pick question takes at most one pick;
+     - every pick is an option the card offered;
+     - every text is bounded.
+   - `takes_answer()` separates "accepts an answer" (every kind but a
+     permission) from `editable()` ("the example can be edited").
+2. **The card** (`crates/coldlight/src/patterns/grant.rs`, `fold_card`).
+   - A choices round paints each question as a section: the header chip,
+     the question, then its options as rows. A ring means one pick, a box
+     means several. An "Other" field ends each section.
+   - The right column shows the preview of the option under the pointer or
+     last picked, or else its description.
+   - "Send answers" is enabled once every question is answered; "Not now"
+     declines.
+   - The footer is laid out first for every kind, so its buttons never leave
+     the window; the body scrolls.
+3. **The permission hook** (`crates/devtools/fold/src/permission.rs`).
+   - `AskUserQuestion` opens a choices round instead of a permission round.
+   - An answered round prints "allow" with `updatedInput`: the original
+     `questions`, plus `answers` mapping each question's text to the picked
+     labels joined by ", " or to the "Other" text. This is the documented
+     contract (hooks reference: "`AskUserQuestion` and `ExitPlanMode` need
+     this field"; Agent SDK user-input page for the answer shape).
+   - A declined round denies with the operator's note.
+   - A closed round prints nothing, so Claude's own prompt follows.
+4. **`fold_ask`** (`crates/devtools/fold/src/mcp.rs`) takes `kind:
+   "choices"` with `questions` and returns the picks, so every AI that
+   reaches the card asks the same way.
+
+**Proof.**
+- **Tests:** `dpl-grant`'s checks, both legal and refused; the pattern
+  painting a choices round at every stage, headlessly; and the hook mapping
+  `AskUserQuestion` both ways (one pick, several picks, "Other", declined,
+  closed).
+- **Card shots:** `dpl-dev-fold card <round> --screenshot`, at 960×600 and
+  at the 640×420 minimum, with every button inside the window.
+- **The real run:** the next multiple-choice question in a Claude Code
+  session is answered in the card, and Claude receives the picks.
+  **Done 2026-12-15:** the operator answered two questions in the card, one
+  with a single pick and one with four boxes ticked
+  (`.ai/fold/choices-1797381787743-55432.json`). Claude received the
+  answers, with the labels joined by ", ".
+
+**Not in this pass:**
+- the companion window and its measurements;
+- Codex's route to the card (its MCP entry);
+- the installable `.ai` kit.
+
+Each is planned from the operator's 2026-12-15 answers once this pass
+lands.
+
 ### 4.6 The requirements guard (A3, last)
 
 `cargo xtask ai hook pre-tool-use` is registered in `.ai/hooks/hooks.json`

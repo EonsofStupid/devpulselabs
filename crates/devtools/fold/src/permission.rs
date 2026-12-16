@@ -5,9 +5,16 @@
 //!
 //! Every failure prints nothing, so Claude's own prompt follows: a broken
 //! card can never allow anything.
+//!
+//! Claude Code's multiple-choice question (`AskUserQuestion`) reaches this
+//! hook too. It opens a choices round, and the operator's picks go back as
+//! the tool's `answers` (plan `ai-folder` §4.5c; hooks reference:
+//! "`AskUserQuestion` and `ExitPlanMode` need this field").
 
 use crate::{card, store};
-use dpl_grant::fold::{FoldAsk, FoldKind, FoldRound, FoldStage, MAX_FOLD_TEXT_BYTES};
+use dpl_grant::fold::{
+    ChoiceOption, ChoiceQuestion, FoldAsk, FoldKind, FoldRound, FoldStage, MAX_FOLD_TEXT_BYTES,
+};
 use serde_json::{json, Value};
 use std::io::Read;
 
@@ -93,12 +100,117 @@ fn cut(mut text: String) -> String {
     text
 }
 
+/// Claude Code's multiple-choice tool.
+pub(crate) const ASK_USER_QUESTION: &str = "AskUserQuestion";
+
+/// `AskUserQuestion`'s questions, read into a choices round's: each with its
+/// header, its options (label, description, preview) and `multiSelect`.
+pub(crate) fn questions_from(input: &Value) -> Result<Vec<ChoiceQuestion>, String> {
+    let text = |value: &Value, key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    input
+        .get("questions")
+        .and_then(Value::as_array)
+        .ok_or("the question carries no questions")?
+        .iter()
+        .map(|item| {
+            let options = item
+                .get("options")
+                .and_then(Value::as_array)
+                .ok_or("a question carries no options")?
+                .iter()
+                .map(|option| ChoiceOption {
+                    label: text(option, "label"),
+                    description: text(option, "description"),
+                    preview: option
+                        .get("preview")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                })
+                .collect();
+            Ok(ChoiceQuestion {
+                header: text(item, "header"),
+                question: text(item, "question"),
+                options,
+                multiple: item
+                    .get("multiSelect")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            })
+        })
+        .collect()
+}
+
+/// The round a request opens: a choices round for Claude's multiple-choice
+/// question, a read-only permission round for every other tool.
+pub(crate) fn ask_for(request: &Request, id: String) -> Result<FoldAsk, String> {
+    if request.tool == ASK_USER_QUESTION {
+        return Ok(FoldAsk {
+            id,
+            kind: FoldKind::Choices,
+            host: "claude".to_owned(),
+            session: request.session.clone(),
+            question: "Claude asks".to_owned(),
+            choices: Vec::new(),
+            example: String::new(),
+            scopes: Vec::new(),
+            questions: questions_from(&request.input)?,
+        });
+    }
+    let (question, example) = describe(&request.tool, &request.input);
+    Ok(FoldAsk {
+        id,
+        kind: FoldKind::Permission,
+        host: "claude".to_owned(),
+        session: request.session.clone(),
+        question,
+        choices: vec!["Allow".to_owned(), "Deny".to_owned()],
+        example,
+        scopes: Vec::new(),
+        questions: Vec::new(),
+    })
+}
+
 /// What the hook prints for a finished round: allow, deny with the note, or
-/// nothing, so Claude's own prompt follows.
-pub(crate) fn decision(round: &FoldRound) -> Option<Value> {
-    let decision = match round.stage() {
-        FoldStage::Approved => json!({"behavior": "allow"}),
-        FoldStage::Rejected => {
+/// nothing, so Claude's own prompt follows. An answered choices round
+/// allows the question with `input` plus `answers`: each question's text
+/// mapped to the picked labels joined by ", ", or to the "Other" text.
+pub(crate) fn decision(round: &FoldRound, input: &Value) -> Option<Value> {
+    let decision = match (round.kind, round.stage()) {
+        (FoldKind::Choices, FoldStage::Approved) => {
+            let answers: serde_json::Map<String, Value> = round
+                .questions()
+                .iter()
+                .zip(round.picks())
+                .map(|(question, pick)| {
+                    (
+                        question.question.clone(),
+                        Value::String(question.answer(pick)),
+                    )
+                })
+                .collect();
+            let mut updated = input.clone();
+            updated
+                .as_object_mut()?
+                .insert("answers".to_owned(), Value::Object(answers));
+            json!({"behavior": "allow", "updatedInput": updated})
+        }
+        (FoldKind::Choices, FoldStage::Rejected) => {
+            let note = round.rejection().unwrap_or_default().trim();
+            let message = if note.is_empty() {
+                "The operator chose not to answer in the approval card.".to_owned()
+            } else {
+                format!("The operator chose not to answer in the approval card: {note}")
+            };
+            json!({"behavior": "deny", "message": message})
+        }
+        (_, FoldStage::Approved) => json!({"behavior": "allow"}),
+        (_, FoldStage::Rejected) => {
             let note = round.rejection().unwrap_or_default().trim();
             let message = if note.is_empty() {
                 "The operator denied this in the approval card.".to_owned()
@@ -134,25 +246,17 @@ fn ask() -> Result<(), String> {
         return Ok(());
     };
     let root = store::repo_root()?;
-    let (question, example) = describe(&request.tool, &request.input);
-    let round = FoldRound::ask(
-        FoldAsk {
-            id: store::new_id(FoldKind::Permission),
-            kind: FoldKind::Permission,
-            host: "claude".to_owned(),
-            session: request.session,
-            question,
-            choices: vec!["Allow".to_owned(), "Deny".to_owned()],
-            example,
-            scopes: Vec::new(),
-        },
-        store::now_ms(),
-    )
-    .map_err(|error| error.to_string())?;
+    let kind = if request.tool == ASK_USER_QUESTION {
+        FoldKind::Choices
+    } else {
+        FoldKind::Permission
+    };
+    let round = FoldRound::ask(ask_for(&request, store::new_id(kind))?, store::now_ms())
+        .map_err(|error| error.to_string())?;
     let path = store::path_of(&root, &round.id)?;
     store::save(&path, &round)?;
     card::run(path.clone(), card::Options::default())?;
-    if let Some(decision) = decision(&store::load(&path)?) {
+    if let Some(decision) = decision(&store::load(&path)?, &request.input) {
         println!("{decision}");
     }
     Ok(())
@@ -186,6 +290,7 @@ mod tests {
                 choices: vec!["Allow".to_owned(), "Deny".to_owned()],
                 example,
                 scopes: Vec::new(),
+                questions: Vec::new(),
             },
             1,
         )
@@ -220,7 +325,7 @@ mod tests {
             )
             .expect("allow");
         assert_eq!(
-            decision(&allowed),
+            decision(&allowed, &json!({})),
             Some(json!({"hookSpecificOutput": {
                 "hookEventName": "PermissionRequest",
                 "decision": {"behavior": "allow"}
@@ -236,7 +341,7 @@ mod tests {
                 },
             )
             .expect("deny");
-        let printed = decision(&denied).expect("a decision");
+        let printed = decision(&denied, &json!({})).expect("a decision");
         assert_eq!(
             printed["hookSpecificOutput"]["decision"]["behavior"],
             "deny"
@@ -249,11 +354,11 @@ mod tests {
         let mut closed = round_for("Bash", &input);
         closed.apply(2, FoldStep::Close).expect("close");
         assert_eq!(
-            decision(&closed),
+            decision(&closed, &json!({})),
             None,
             "closed: Claude's own prompt follows"
         );
-        assert_eq!(decision(&round_for("Bash", &input)), None);
+        assert_eq!(decision(&round_for("Bash", &input), &input), None);
     }
 
     #[test]
@@ -270,5 +375,112 @@ mod tests {
         let (_, cut_text) = describe("Bash", &json!({"command": long}));
         assert!(cut_text.len() <= MAX_FOLD_TEXT_BYTES);
         assert!(cut_text.ends_with("longer than the card shows)"));
+    }
+
+    /// Claude's multiple-choice question, as its hook input carries it.
+    const ASK: &str = r#"{
+        "session_id": "abc123",
+        "hook_event_name": "PermissionRequest",
+        "tool_name": "AskUserQuestion",
+        "tool_input": {"questions": [
+            {"question": "What does the top bar show?", "header": "Top bar", "multiSelect": false,
+             "options": [{"label": "The chat's title", "description": "Its name", "preview": "| Choice poll |"},
+                         {"label": "The AI's name", "description": "Codex"}]},
+            {"question": "What should be measured?", "header": "Measure", "multiSelect": true,
+             "options": [{"label": "Tokens", "description": ""}, {"label": "Time", "description": ""},
+                         {"label": "Files", "description": ""}]}
+        ]}
+    }"#;
+
+    fn asked() -> (Request, FoldRound) {
+        let request = parse(ASK).expect("parses").expect("a permission request");
+        let ask = ask_for(&request, "choices-1-1".to_owned()).expect("a choices round");
+        let round = FoldRound::ask(ask, 1).expect("asks");
+        (request, round)
+    }
+
+    #[test]
+    fn a_multiple_choice_question_answers_with_the_picks() {
+        use dpl_grant::fold::{choices_text, ChoicePick};
+        let (request, mut round) = asked();
+        assert_eq!(round.kind, FoldKind::Choices);
+        assert_eq!(round.questions().len(), 2);
+        assert_eq!(
+            round.questions()[0].options[0].preview.as_deref(),
+            Some("| Choice poll |")
+        );
+        assert!(round.questions()[1].multiple);
+        let picks = vec![
+            ChoicePick {
+                picked: vec![0],
+                other: String::new(),
+            },
+            ChoicePick {
+                picked: vec![0, 2],
+                other: "cost too".to_owned(),
+            },
+        ];
+        let text = choices_text(round.questions(), &picks);
+        round
+            .apply(
+                2,
+                FoldStep::Answer {
+                    choice: None,
+                    text: text.clone(),
+                    note: String::new(),
+                    picks,
+                },
+            )
+            .expect("answers");
+        round
+            .apply(3, FoldStep::Approve { text, scope: None })
+            .expect("approves");
+        let printed = decision(&round, &request.input).expect("a decision");
+        let decision = &printed["hookSpecificOutput"]["decision"];
+        assert_eq!(decision["behavior"], "allow");
+        let updated = &decision["updatedInput"];
+        assert_eq!(
+            updated["questions"], request.input["questions"],
+            "the questions go back exactly as asked"
+        );
+        assert_eq!(
+            updated["answers"]["What does the top bar show?"],
+            "The chat's title"
+        );
+        assert_eq!(
+            updated["answers"]["What should be measured?"],
+            "Tokens, Files, cost too"
+        );
+    }
+
+    #[test]
+    fn a_declined_question_is_denied_and_a_closed_one_left_to_claude() {
+        let (request, round) = asked();
+        let mut declined = round.clone();
+        declined
+            .apply(
+                2,
+                FoldStep::Reject {
+                    note: "ask me later".to_owned(),
+                },
+            )
+            .expect("declines");
+        let printed = decision(&declined, &request.input).expect("a decision");
+        let verdict = &printed["hookSpecificOutput"]["decision"];
+        assert_eq!(verdict["behavior"], "deny");
+        assert!(verdict["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("chose not to answer")
+                && message.contains("ask me later")));
+        let mut closed = round;
+        closed.apply(2, FoldStep::Close).expect("closes");
+        assert_eq!(decision(&closed, &request.input), None);
+    }
+
+    #[test]
+    fn a_malformed_question_opens_no_round_so_claude_asks_itself() {
+        let mut request = parse(ASK).expect("parses").expect("a request");
+        request.input = json!({"questions": "not a list"});
+        assert!(ask_for(&request, "choices-1-1".to_owned()).is_err());
     }
 }

@@ -5,7 +5,9 @@
 //! example and sends it, or approves it as it stands. The AI folds the edits
 //! into one version, which the operator approves or edits again. A
 //! permission round is the same card with a read-only example: the tool's
-//! input, allowed or denied.
+//! input, allowed or denied. A choices round asks one or more questions,
+//! each with options to pick (one or several) and an "Other" answer; the
+//! picks are the answer (plan `ai-folder` §4.5c).
 //!
 //! The steps are checked here, so no window and no server can record an
 //! answer the card never offered, or approve text the operator never saw.
@@ -22,6 +24,8 @@ pub const FOLD_ROUND_SCHEMA: &str = "dpl.fold-round/1";
 /// to about 60 lines), so it is bounded more widely than a card's labels.
 pub const MAX_FOLD_TEXT_BYTES: usize = 64 * 1024;
 pub const MAX_FOLD_CHOICES: usize = 8;
+/// The most questions one choices round asks.
+pub const MAX_FOLD_QUESTIONS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -34,13 +38,96 @@ pub enum FoldKind {
     /// A host's permission prompt. The example is the tool's input, and it
     /// is read-only: the operator allows or denies it as it stands.
     Permission,
+    /// Questions with options: one pick or several per question, or an
+    /// "Other" answer. The picks are the answer (Claude Code's
+    /// `AskUserQuestion`, and any AI's multiple-choice `fold_ask`).
+    Choices,
 }
 
 impl FoldKind {
     /// Whether the operator may edit the example and send it back.
     pub const fn editable(self) -> bool {
+        matches!(self, Self::Question | Self::Requirement)
+    }
+
+    /// Whether the round takes an answer from the operator: every kind but
+    /// a permission, which is only allowed or denied.
+    pub const fn takes_answer(self) -> bool {
         !matches!(self, Self::Permission)
     }
+}
+
+/// One option a question offers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChoiceOption {
+    pub label: String,
+    /// What picking it means, in a line or two.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// What it would look like (a mockup, a snippet), shown beside the
+    /// question.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
+}
+
+/// One question of a choices round.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChoiceQuestion {
+    /// A short tag for the question (`Top bar`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub header: String,
+    pub question: String,
+    pub options: Vec<ChoiceOption>,
+    /// Several options may be picked.
+    #[serde(default)]
+    pub multiple: bool,
+}
+
+/// The operator's answer to one question: the options picked, by position,
+/// and any "Other" text. A round's picks line up with its questions.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChoicePick {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picked: Vec<usize>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub other: String,
+}
+
+impl ChoicePick {
+    /// Whether it answers its question at all.
+    pub fn is_answered(&self) -> bool {
+        !self.picked.is_empty() || !self.other.trim().is_empty()
+    }
+}
+
+impl ChoiceQuestion {
+    /// The answer as the asking AI reads it: the picked labels joined by
+    /// ", ", then any "Other" text (Claude Code's `AskUserQuestion` takes
+    /// exactly this shape).
+    pub fn answer(&self, pick: &ChoicePick) -> String {
+        let mut parts: Vec<&str> = pick
+            .picked
+            .iter()
+            .filter_map(|index| self.options.get(*index))
+            .map(|option| option.label.as_str())
+            .collect();
+        let other = pick.other.trim();
+        if !other.is_empty() {
+            parts.push(other);
+        }
+        parts.join(", ")
+    }
+}
+
+/// The text a choices answer records: one line per question, its text and
+/// the answer.
+pub fn choices_text(questions: &[ChoiceQuestion], picks: &[ChoicePick]) -> String {
+    questions
+        .iter()
+        .zip(picks)
+        .map(|(question, pick)| format!("{}: {}", question.question, question.answer(pick)))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// One step, in the order it happened.
@@ -55,13 +142,18 @@ pub enum FoldStep {
         /// The scopes an allowance may take; empty for a plain yes or no.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         scopes: Vec<Scope>,
+        /// A choices round's questions; empty for every other kind.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        questions: Vec<ChoiceQuestion>,
     },
     /// The operator answers: the choice picked, the example as edited, and
-    /// a note.
+    /// a note; for a choices round, the picks, one per question.
     Answer {
         choice: Option<usize>,
         text: String,
         note: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        picks: Vec<ChoicePick>,
     },
     /// The AI's one folded version of the answer.
     Final { text: String },
@@ -124,6 +216,8 @@ pub struct FoldAsk {
     pub example: String,
     /// The scopes an allowance may take; empty for a plain yes or no.
     pub scopes: Vec<Scope>,
+    /// A choices round's questions; empty for every other kind.
+    pub questions: Vec<ChoiceQuestion>,
 }
 
 /// One round, as `.ai/fold/<id>.json` holds it.
@@ -151,6 +245,23 @@ pub enum FoldError {
     },
     TooManyChoices(usize),
     UnknownChoice(usize),
+    TooManyQuestions(usize),
+    /// A choices round needs questions, and only a choices round has them.
+    QuestionsNotKind,
+    /// Question `n` (from 0) has neither a pick nor an "Other" answer.
+    Unanswered(usize),
+    /// Question `n` takes one pick and got several.
+    OnePick(usize),
+    /// Question `question` never offered option `option`.
+    UnknownPick {
+        question: usize,
+        option: usize,
+    },
+    /// The picks do not line up with the questions.
+    PicksMisfit {
+        questions: usize,
+        picks: usize,
+    },
     /// The step is not one the round's stage allows.
     OutOfTurn {
         stage: FoldStage,
@@ -179,6 +290,23 @@ impl fmt::Display for FoldError {
                 write!(f, "{count} choices; a card holds {MAX_FOLD_CHOICES}")
             }
             Self::UnknownChoice(index) => write!(f, "choice {index} was never offered"),
+            Self::TooManyQuestions(count) => {
+                write!(f, "{count} questions; a card asks {MAX_FOLD_QUESTIONS}")
+            }
+            Self::QuestionsNotKind => {
+                write!(
+                    f,
+                    "a choices round asks questions, and only a choices round does"
+                )
+            }
+            Self::Unanswered(index) => write!(f, "question {} has no answer", index + 1),
+            Self::OnePick(index) => write!(f, "question {} takes one pick", index + 1),
+            Self::UnknownPick { question, option } => {
+                write!(f, "question {} never offered option {option}", question + 1)
+            }
+            Self::PicksMisfit { questions, picks } => {
+                write!(f, "{picks} answers for {questions} questions")
+            }
             Self::OutOfTurn { stage, step } => {
                 write!(f, "a round that is {stage:?} cannot take a `{step}` step")
             }
@@ -240,6 +368,29 @@ impl FoldRound {
             label("choice", choice)?;
         }
         bounded("example", &ask.example, MAX_FOLD_TEXT_BYTES)?;
+        if (ask.kind == FoldKind::Choices) == ask.questions.is_empty() {
+            return Err(FoldError::QuestionsNotKind);
+        }
+        if ask.questions.len() > MAX_FOLD_QUESTIONS {
+            return Err(FoldError::TooManyQuestions(ask.questions.len()));
+        }
+        for question in &ask.questions {
+            label("question", &question.question)?;
+            bounded("header", &question.header, MAX_LABEL_BYTES)?;
+            if question.options.is_empty() {
+                return Err(FoldError::Empty("options"));
+            }
+            if question.options.len() > MAX_FOLD_CHOICES {
+                return Err(FoldError::TooManyChoices(question.options.len()));
+            }
+            for option in &question.options {
+                label("option", &option.label)?;
+                bounded("description", &option.description, MAX_LABEL_BYTES)?;
+                if let Some(preview) = &option.preview {
+                    bounded("preview", preview, MAX_FOLD_TEXT_BYTES)?;
+                }
+            }
+        }
         Ok(Self {
             schema: FOLD_ROUND_SCHEMA.to_owned(),
             id: ask.id,
@@ -253,6 +404,7 @@ impl FoldRound {
                     choices: ask.choices,
                     example: ask.example,
                     scopes: ask.scopes,
+                    questions: ask.questions,
                 },
             }],
             used: false,
@@ -298,6 +450,26 @@ impl FoldRound {
             Some(FoldStep::Ask { choices, .. }) => choices,
             _ => &[],
         }
+    }
+
+    /// A choices round's questions.
+    pub fn questions(&self) -> &[ChoiceQuestion] {
+        match self.steps.first().map(|step| &step.step) {
+            Some(FoldStep::Ask { questions, .. }) => questions,
+            _ => &[],
+        }
+    }
+
+    /// The newest picks the operator sent, one per question.
+    pub fn picks(&self) -> &[ChoicePick] {
+        self.steps
+            .iter()
+            .rev()
+            .find_map(|step| match &step.step {
+                FoldStep::Answer { picks, .. } => Some(picks.as_slice()),
+                _ => None,
+            })
+            .unwrap_or_default()
     }
 
     /// The scopes an allowance may take; empty for a plain yes or no.
@@ -350,9 +522,9 @@ impl FoldRound {
     /// The newest answer, if the operator has sent one.
     pub fn last_answer(&self) -> Option<(Option<usize>, &str, &str)> {
         self.steps.iter().rev().find_map(|step| match &step.step {
-            FoldStep::Answer { choice, text, note } => {
-                Some((*choice, text.as_str(), note.as_str()))
-            }
+            FoldStep::Answer {
+                choice, text, note, ..
+            } => Some((*choice, text.as_str(), note.as_str())),
             _ => None,
         })
     }
@@ -373,18 +545,53 @@ impl FoldRound {
         }
     }
 
+    /// Picks fit a choices round exactly: one per question, each answered,
+    /// one pick where only one is taken, every pick offered. Any other round
+    /// takes none.
+    fn check_picks(&self, picks: &[ChoicePick]) -> Result<(), FoldError> {
+        let questions = self.questions();
+        if picks.len() != questions.len() {
+            return Err(FoldError::PicksMisfit {
+                questions: questions.len(),
+                picks: picks.len(),
+            });
+        }
+        for (index, (question, pick)) in questions.iter().zip(picks).enumerate() {
+            if !pick.is_answered() {
+                return Err(FoldError::Unanswered(index));
+            }
+            if !question.multiple && pick.picked.len() > 1 {
+                return Err(FoldError::OnePick(index));
+            }
+            if let Some(option) = pick
+                .picked
+                .iter()
+                .find(|option| **option >= question.options.len())
+            {
+                return Err(FoldError::UnknownPick {
+                    question: index,
+                    option: *option,
+                });
+            }
+            bounded("other", &pick.other, MAX_LABEL_BYTES)?;
+        }
+        Ok(())
+    }
+
     /// Records one step, if the round's stage allows it.
     pub fn apply(&mut self, at_ms: u64, step: FoldStep) -> Result<(), FoldError> {
         let stage = self.stage();
         let allowed = match (&step, stage) {
             (FoldStep::Ask { .. }, _) => false,
-            (FoldStep::Answer { .. }, FoldStage::Asked | FoldStage::Folded) => self.kind.editable(),
+            (FoldStep::Answer { .. }, FoldStage::Asked | FoldStage::Folded) => {
+                self.kind.takes_answer()
+            }
             (FoldStep::Final { .. }, FoldStage::Answered) => true,
             (FoldStep::Approve { .. } | FoldStep::Reject { .. }, FoldStage::Asked) => true,
             (FoldStep::Approve { .. } | FoldStep::Reject { .. }, FoldStage::Folded) => true,
             // "Approve with my changes": the operator's own answer is final,
             // with no folding round. Only an editable round has an answer.
-            (FoldStep::Approve { .. }, FoldStage::Answered) => self.kind.editable(),
+            (FoldStep::Approve { .. }, FoldStage::Answered) => self.kind.takes_answer(),
             (FoldStep::Close, stage) => !stage.is_done(),
             _ => false,
         };
@@ -395,7 +602,12 @@ impl FoldRound {
             });
         }
         match &step {
-            FoldStep::Answer { choice, text, note } => {
+            FoldStep::Answer {
+                choice,
+                text,
+                note,
+                picks,
+            } => {
                 if let Some(index) = choice {
                     if *index >= self.choices().len() {
                         return Err(FoldError::UnknownChoice(*index));
@@ -403,6 +615,7 @@ impl FoldRound {
                 }
                 bounded("answer", text, MAX_FOLD_TEXT_BYTES)?;
                 bounded("note", note, MAX_LABEL_BYTES)?;
+                self.check_picks(picks)?;
             }
             FoldStep::Final { text } => {
                 if text.trim().is_empty() {
@@ -449,6 +662,7 @@ mod tests {
             choices,
             example: example.to_owned(),
             scopes: Vec::new(),
+            questions: Vec::new(),
         }
     }
 
@@ -477,6 +691,7 @@ mod tests {
                     choice: Some(1),
                     text: "Kinds are Rust, registered once.".to_owned(),
                     note: "say where".to_owned(),
+                    picks: Vec::new(),
                 },
             )
             .expect("answer");
@@ -535,6 +750,7 @@ mod tests {
             choice: None,
             text: "v2".to_owned(),
             note: String::new(),
+            picks: Vec::new(),
         };
         again.apply(20, answer.clone()).expect("answer");
         again
@@ -559,6 +775,7 @@ mod tests {
                     choice: Some(1),
                     text: "Kinds are Rust, once each.".to_owned(),
                     note: "final".to_owned(),
+                    picks: Vec::new(),
                 },
             )
             .expect("answer");
@@ -624,6 +841,7 @@ mod tests {
                     choice: Some(2),
                     text: String::new(),
                     note: String::new(),
+                    picks: Vec::new(),
                 }
             ),
             Err(FoldError::UnknownChoice(2))
@@ -633,6 +851,7 @@ mod tests {
             choices: Vec::new(),
             example: String::new(),
             scopes: Vec::new(),
+            questions: Vec::new(),
         };
         assert!(round.apply(20, ask_again).is_err());
     }
@@ -656,6 +875,7 @@ mod tests {
                     choice: None,
                     text: "rm -rf /".to_owned(),
                     note: String::new(),
+                    picks: Vec::new(),
                 }
             ),
             Err(FoldError::OutOfTurn { .. })
@@ -756,6 +976,7 @@ mod tests {
                     choice: Some(0),
                     text: "t".to_owned(),
                     note: String::new(),
+                    picks: Vec::new(),
                 },
             )
             .expect("answer");
@@ -776,5 +997,154 @@ mod tests {
             FoldRound::from_json("{\"schema\": \"dpl.fold-round/1\"}"),
             Err(FoldError::Parse(_))
         ));
+    }
+
+    fn choices_ask() -> FoldAsk {
+        let option = |label: &str, preview: Option<&str>| ChoiceOption {
+            label: label.to_owned(),
+            description: format!("{label}, described"),
+            preview: preview.map(str::to_owned),
+        };
+        FoldAsk {
+            id: "choices-1".to_owned(),
+            kind: FoldKind::Choices,
+            host: "claude".to_owned(),
+            session: "s1".to_owned(),
+            question: "Claude asks".to_owned(),
+            choices: Vec::new(),
+            example: String::new(),
+            scopes: Vec::new(),
+            questions: vec![
+                ChoiceQuestion {
+                    header: "Top bar".to_owned(),
+                    question: "What does the top bar show?".to_owned(),
+                    options: vec![
+                        option("The chat's title", Some("| Choice poll |")),
+                        option("The AI's name", None),
+                    ],
+                    multiple: false,
+                },
+                ChoiceQuestion {
+                    header: "Measure".to_owned(),
+                    question: "What should be measured?".to_owned(),
+                    options: vec![
+                        option("Tokens", None),
+                        option("Time", None),
+                        option("Files", None),
+                    ],
+                    multiple: true,
+                },
+            ],
+        }
+    }
+
+    fn picks(first: &[usize], second: &[usize], other: &str) -> Vec<ChoicePick> {
+        vec![
+            ChoicePick {
+                picked: first.to_vec(),
+                other: String::new(),
+            },
+            ChoicePick {
+                picked: second.to_vec(),
+                other: other.to_owned(),
+            },
+        ]
+    }
+
+    fn answer(picks: Vec<ChoicePick>, text: &str) -> FoldStep {
+        FoldStep::Answer {
+            choice: None,
+            text: text.to_owned(),
+            note: String::new(),
+            picks,
+        }
+    }
+
+    /// A choices round: one pick for the one-pick question, several for the
+    /// other, and "Other" text; the answer is approved as it stands.
+    #[test]
+    fn a_choices_round_takes_its_picks_and_approves_them() {
+        let ask = choices_ask();
+        let questions = ask.questions.clone();
+        let mut round = FoldRound::ask(ask, 1).expect("asks");
+        assert_eq!(round.questions().len(), 2);
+        let chosen = picks(&[0], &[0, 2], "cost too");
+        let text = choices_text(&questions, &chosen);
+        assert_eq!(
+            text,
+            "What does the top bar show?: The chat's title\nWhat should be measured?: Tokens, Files, cost too"
+        );
+        round
+            .apply(2, answer(chosen.clone(), &text))
+            .expect("answers");
+        round
+            .apply(
+                3,
+                FoldStep::Approve {
+                    text: text.clone(),
+                    scope: None,
+                },
+            )
+            .expect("approves");
+        assert_eq!(round.stage(), FoldStage::Approved);
+        assert_eq!(round.picks(), chosen.as_slice());
+        let back = FoldRound::from_json(&serde_json::to_string(&round).unwrap()).unwrap();
+        assert_eq!(back, round, "the picks survive the file");
+    }
+
+    #[test]
+    fn picks_that_do_not_fit_the_questions_are_refused() {
+        let round = FoldRound::ask(choices_ask(), 1).expect("asks");
+        let refused = |chosen: Vec<ChoicePick>| {
+            let mut round = round.clone();
+            round.apply(2, answer(chosen, "x")).expect_err("refused")
+        };
+        assert_eq!(refused(picks(&[], &[1], "")), FoldError::Unanswered(0));
+        assert_eq!(refused(picks(&[0, 1], &[1], "")), FoldError::OnePick(0));
+        assert_eq!(
+            refused(picks(&[0], &[7], "")),
+            FoldError::UnknownPick {
+                question: 1,
+                option: 7
+            }
+        );
+        assert_eq!(
+            refused(vec![ChoicePick::default()]),
+            FoldError::PicksMisfit {
+                questions: 2,
+                picks: 1
+            }
+        );
+        // "Other" alone answers a question.
+        let mut ok = round.clone();
+        ok.apply(2, answer(picks(&[1], &[], "something else"), "x"))
+            .expect("other text is an answer");
+    }
+
+    #[test]
+    fn only_a_choices_round_has_questions() {
+        let mut no_questions = choices_ask();
+        no_questions.questions.clear();
+        assert_eq!(
+            FoldRound::ask(no_questions, 1).unwrap_err(),
+            FoldError::QuestionsNotKind
+        );
+        let mut stray = choices_ask();
+        stray.kind = FoldKind::Question;
+        assert_eq!(
+            FoldRound::ask(stray, 1).unwrap_err(),
+            FoldError::QuestionsNotKind
+        );
+        let mut round = question();
+        assert_eq!(
+            round
+                .apply(2, answer(picks(&[0], &[0], ""), "x"))
+                .unwrap_err(),
+            FoldError::PicksMisfit {
+                questions: 0,
+                picks: 2
+            },
+            "a plain question takes no picks"
+        );
     }
 }
