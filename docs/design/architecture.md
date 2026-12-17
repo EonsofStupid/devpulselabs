@@ -24,7 +24,8 @@ ENGINE crates      dpl-proc · dpl-roots · dpl-volume ·
                    dpl-svg rides as coldlight's BUILD-dep — icon geometry
                    is generated, never parsed at runtime, ADR-015)
 SUPPORT crates     dpl-coldlight (tokens+paint) · dpl-vector · dpl-video ·
-                   dpl-backdrop                               (egui-typed helpers)
+                   dpl-backdrop · dpl-files (the system's file dialogs,
+                   show in folder, the shared Browse)  (egui-typed helpers)
 SURFACE crates     dpl-slides · dpl-editor · dpl-deck · dpl-composer ·
                    dpl-viziwiz · dpl-chat-window/-windows/-renderers
                    (egui; ALL paint via ColdLight — no raw hex, no ad-hoc frames)

@@ -1,6 +1,6 @@
 ---
 updated: 2026-12-16
-active_lane: files-once
+active_lane: component-library
 dirty: false
 ---
 
@@ -13,6 +13,29 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 [`README.md`](README.md) (the map of every doc).
 
 ## Now (2026-12-16)
+
+**Files once (#389): open, save and browse, built once in `dpl-files`.**
+- **`dpl-files`** (a new support crate, ruled on the card): the system's
+  open, open-many, save-as and choose-folder dialogs, show in folder,
+  `media_kind` (the one file-kind table), `unclaimed` (a save never writes
+  over a file), and the Browse panel moved whole out of the editor, with
+  `BrowseExtras` for what only the editor knows (pack ingest, template
+  previews). `rfd` lives here only (inventory row 73).
+- **Used by:** the app (startup pages, the Library card, show in folder);
+  the editor (its Browse, and its intake's last typed path, now Open…);
+  Workbench (Bring in pictures… on a card's Picture tab: the open-many
+  dialog, copied into the library through the editor's import, the shelf
+  re-reads); WiredFRONT's gallery (Save a copy… on every card: captures,
+  renders, guides, imports); chat (Attach files opens the dialog; the
+  chosen files go into the message by full path).
+- **Saving:** a save stays in the library; every gallery item adds Save a
+  copy… anywhere (ruled on the card).
+- **Tests never open a system window:** a dependent turns on `no-dialogs`
+  for its tests; the devtools build answers from `DPL_PICK_FOLDER` and
+  `DPL_PICK_FILE`.
+- **Not yet seen:** the system dialogs on screen (proofs don't capture
+  system windows); Browse inside Workbench (it brings files in with the
+  system dialog instead).
 
 **Your library is in its new home, and the app opens without asking.**
 - **The first start, on your real setup** (the dev run, 2026-12-16): your
@@ -124,15 +147,16 @@ skipped for now** ("we will focus on fixing what exists first").
 16. **Orphans:** `dpl-estate`'s `Tree::Docs` and `Tree::Manifest`;
     `dpl-engine-ae` has no dependent.
 17. **Chat:** Log in before a project exists reaches "choose a project
-    first"; Attach says it is not connected; live sign-in and native
-    session continuation need the operator's qualification.
+    first"; Attach passes files by path only (no provider takes the file
+    itself yet); live sign-in and native session continuation need the
+    operator's qualification.
 18. **Green says more than the tests prove** (2026-12-01): run alone on a
     fresh library, 41 flow scenarios pass, 21 fail and 20 are skipped; a
     hand review found five defects behind passing tests.
 19. **The app has no audio anywhere.**
-20. **Design-system drift: 241 named bypasses** of ColdLight (stock fonts
+20. **Design-system drift: 240 named bypasses** of ColdLight (stock fonts
     92, controls outside the trait system 78, hand-typed colours 28, old
-    frames 25, hand alphas 18). The ratchet fails `cargo green` on any
+    frames 24, hand alphas 18). The ratchet fails `cargo green` on any
     increase.
 21. **`plans/product-vision.md` has awaited the operator since
     2026-07-30.**
@@ -142,9 +166,10 @@ skipped for now** ("we will focus on fixing what exists first").
 
 ## Waiting on the operator
 
-- **Look at the real window:** the chat layout (CS1) and the Library card's
-  Open another library… and Add a folder… (the first look at the system's
-  folder browser).
+- **Look at the real window:** the chat layout (CS1); the Library card's
+  Open another library… and Add a folder…; Workbench's Bring in
+  pictures…; the gallery's Save a copy…; chat's Attach files (the first
+  look at the system's dialogs).
 - **On your setup:** A1, A2 and A1b in Cursor (open Cursor once here); trust
   Codex's four hooks at the next Codex session; the platinum keep-up timer
   (script in `runbook/ci-runners.md`, "Forge CI"); delete the Forgejo
@@ -179,33 +204,28 @@ skipped for now** ("we will focus on fixing what exists first").
 
 ## Next, in order
 
-1. **Files once** (ruled first, 2026-12-16): one shared service for open,
-   save-as, choose a folder and show in folder, in a crate every hub can
-   use, plus the editor's Browse made shareable. Adopted by the editor's
-   intake (its last typed path), chat Attach, ViziWiz and PixVix save-as,
-   and Workbench. Saves choose their place instead of a fixed `inbox`.
-2. **The component library** (ruled after files): a ColdLight control kit
+1. **The component library** (ruled after files): a ColdLight control kit
    with a catalog wall of every control; the 19 hand-painted slide
    components onto the data engine (M3–M5); blocks and seeds; a "use this"
    path; components rendered to pictures and video. Absorbs the
    design-system merges (`coldlight-matrix`, `doctrine`, `visual-language`,
    `adr-016`) and design-system step 3′.
-3. **Postgres configured and measured:** settings sized per machine, a
+2. **Postgres configured and measured:** settings sized per machine, a
    measurements view, Postgres under the supervisor, then the library index
    onto Postgres (BE4). `design/library.md` is written with it.
-4. **Instances as data:** schemas checked when files load; the AI catalog
+3. **Instances as data:** schemas checked when files load; the AI catalog
    and workflows read from the library, with compiled-in seeds (with AH2).
-5. **An extension manifest:** one kind that generalizes how experiments and
+4. **An extension manifest:** one kind that generalizes how experiments and
    Coach packs are found; connectors as separate programs under the
    approval card.
-6. **The factory** (after files and components): the internal build, a
+5. **The factory** (after files and components): the internal build, a
    generator for new kinds from the golden patterns, and its UI.
-7. **The companion window and its measurement** (the operator's answers,
+6. **The companion window and its measurement** (the operator's answers,
    2026-12-15).
-8. **CS2 to CS6** (chat program §4.8.5), starting with the project axis;
+7. **CS2 to CS6** (chat program §4.8.5), starting with the project axis;
    then chat before rooms (R319).
-9. **The egui 0.38 migration** (its own plan) and **the forge's speed**.
-10. **(b) the Run fix**, **(c) the requirements split**, and **the seeds
+8. **The egui 0.38 migration** (its own plan) and **the forge's speed**.
+9. **(b) the Run fix**, **(c) the requirements split**, and **the seeds
     beside the exe** (`find_upward` still walks up to the repo's `seeds/`).
 
 ## Hazards outside this repo

@@ -1860,6 +1860,7 @@ dependencies = [
  "dpl-engine-steps",
  "dpl-estate",
  "dpl-fabric",
+ "dpl-files",
  "dpl-grant",
  "dpl-guide",
  "dpl-hub",
@@ -1888,7 +1889,6 @@ dependencies = [
  "egui_extras",
  "egui_kittest",
  "image",
- "rfd",
  "serde",
  "serde_json",
  "tracing",
@@ -2208,6 +2208,7 @@ dependencies = [
  "dpl-chat-testkit",
  "dpl-coldlight",
  "dpl-fabric",
+ "dpl-files",
  "dpl-hub",
  "dpl-workflows",
  "egui",
@@ -2335,6 +2336,7 @@ dependencies = [
  "dpl-engine-steps",
  "dpl-estate",
  "dpl-fabric",
+ "dpl-files",
  "dpl-guide",
  "dpl-index",
  "dpl-lottie",
@@ -2497,6 +2499,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dpl-files"
+version = "0.1.0"
+dependencies = [
+ "dpl-coldlight",
+ "dpl-proc",
+ "dpl-roots",
+ "egui",
+ "egui-pilot-ai",
+ "rfd",
+]
+
+[[package]]
 name = "dpl-grant"
 version = "0.1.0"
 dependencies = [
@@ -2585,6 +2599,7 @@ dependencies = [
  "dpl-doc",
  "dpl-estate",
  "dpl-fabric",
+ "dpl-files",
  "dpl-hub",
  "dpl-index",
  "dpl-roots",
@@ -2599,9 +2614,11 @@ name = "dpl-hub-workbench"
 version = "0.1.0"
 dependencies = [
  "dpl-coldlight",
+ "dpl-composer",
  "dpl-doc",
  "dpl-editor",
  "dpl-fabric",
+ "dpl-files",
  "dpl-guide",
  "dpl-hub",
  "dpl-index",

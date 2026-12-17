@@ -17,7 +17,6 @@
 //! comp stays plain validated `comp.json` — the document the agent seam
 //! edits.
 
-mod browse;
 pub mod import;
 mod intake;
 mod mogrt;
@@ -211,11 +210,11 @@ pub struct Composer {
     /// The Effects & Presets search text.
     fx_search: String,
     /// Open Browse windows (peer viewports); slots never reuse.
-    browsers: Vec<Arc<Mutex<browse::Browser>>>,
+    browsers: Vec<Arc<Mutex<dpl_files::browse::Browser>>>,
     /// The shared warm scan cache (W8 proactive-buffer law) — seeded at
     /// first visit for profile roots + online locations; every Browse
     /// window paints from it instantly.
-    scan_cache: browse::ScanCache,
+    scan_cache: dpl_files::browse::ScanCache,
     /// One-shot warm guard.
     warmed: bool,
     /// REFERENCE-in-place mode: imports link the file where it lives, as a
@@ -358,7 +357,7 @@ impl Default for Composer {
             info_open: true,
             fx_search: String::new(),
             browsers: Vec::new(),
-            scan_cache: browse::ScanCache::default(),
+            scan_cache: dpl_files::browse::ScanCache::default(),
             warmed: false,
             prefer_reference: reference_pref_load(),
             next_browser: 0,
@@ -2001,7 +2000,7 @@ impl Composer {
                 .into_iter()
                 .filter_map(|p| p.at)
                 .collect();
-            browse::warm_cache(&self.scan_cache, linked);
+            dpl_files::browse::warm_cache(&self.scan_cache, linked);
         }
         if self.guides.is_none() {
             self.guides = Some(
@@ -2218,11 +2217,14 @@ impl Composer {
 
     /// Open a Browse peer window rooted at `start`.
     fn open_browser(&mut self, start: PathBuf) {
-        self.browsers.push(Arc::new(Mutex::new(browse::Browser::new(
-            self.next_browser,
-            start,
-            Arc::clone(&self.scan_cache),
-        ))));
+        self.browsers
+            .push(Arc::new(Mutex::new(dpl_files::browse::Browser::new(
+                self.next_browser,
+                start,
+                Arc::clone(&self.scan_cache),
+                SURFACE,
+                Arc::new(EditorBrowse),
+            ))));
         self.next_browser += 1;
     }
 
@@ -2329,7 +2331,7 @@ impl Composer {
                                 .fill(cl::surface::WELL)
                                 .inner_margin(egui::Margin::same(8)),
                         )
-                        .show(ui, |ui| browse::window_ui(ui, &mut b));
+                        .show(ui, |ui| dpl_files::browse::window_ui(ui, &mut b));
                 },
             );
         }
@@ -2657,7 +2659,7 @@ impl Composer {
         if rel.to_ascii_lowercase().ends_with(".pdf") {
             return self.make_slides_from_pdf(&Self::resolve(rel));
         }
-        let kind = crate::import::media_kind(path)
+        let kind = dpl_files::media_kind(path)
             .filter(|k| *k == "image" || *k == "video")
             .ok_or_else(|| format!("not an image, video, or pdf: {rel}"))?;
         let name = path
@@ -6009,8 +6011,31 @@ fn row_tone(i: usize) -> Tone {
     [Tone::Cyan, Tone::Lime, Tone::Coral][i % 3]
 }
 
+/// What only the editor adds to a Browse window: ingesting a whole pack,
+/// and the preview pictures inside motion-graphics templates.
+struct EditorBrowse;
+
+impl dpl_files::browse::BrowseExtras for EditorBrowse {
+    fn ingests(&self) -> bool {
+        true
+    }
+
+    fn pack_size(&self, dir: &Path) -> Option<(usize, u64)> {
+        Some(packs::pack_size(dir))
+    }
+
+    fn template_thumb(&self, path: &Path) -> Option<Arc<[u8]>> {
+        mogrt::read(path)
+            .ok()
+            .filter(|template| !template.thumb_png.is_empty())
+            .map(|template| Arc::from(template.thumb_png.into_boxed_slice()))
+    }
+}
+
 /// A poison-proof lock on one Browse window's shared state.
-fn lock(b: &Mutex<browse::Browser>) -> std::sync::MutexGuard<'_, browse::Browser> {
+fn lock(
+    b: &Mutex<dpl_files::browse::Browser>,
+) -> std::sync::MutexGuard<'_, dpl_files::browse::Browser> {
     b.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
