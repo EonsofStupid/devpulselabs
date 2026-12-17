@@ -218,6 +218,115 @@ fn live_pane(ui: &mut egui::Ui, ed: &mut CardEditor) {
 
 /// The Picture tab — an image or a video on the card.
 ///
+/// The kinds a picture can come in from outside the library.
+const PICTURE_FILES: dpl_files::Kind = dpl_files::Kind {
+    label: "Pictures and video",
+    extensions: &[
+        "png", "jpg", "jpeg", "webp", "gif", "bmp", "mp4", "mov", "webm", "mkv", "m4v",
+    ],
+};
+
+/// "Bring in pictures…": the system's open dialog; the chosen files are
+/// copied into the library through the same import the editor uses (the
+/// originals stay where they are), and the shelf re-reads, so the jail
+/// below holds: a card still only points at what the library holds.
+fn bring_in_pictures(ui: &mut egui::Ui, ed: &mut CardEditor) {
+    if let Some(pick) = &ed.bring {
+        match pick.poll() {
+            dpl_files::Picked::Waiting => {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            dpl_files::Picked::Cancelled => ed.bring = None,
+            dpl_files::Picked::Chosen(files) => {
+                ed.bring = None;
+                let (send, done) = std::sync::mpsc::channel();
+                let ctx = ui.ctx().clone();
+                std::thread::spawn(move || {
+                    let _ = send.send(import_pictures(&files));
+                    ctx.request_repaint();
+                });
+                ed.bringing = Some(done);
+            }
+        }
+    }
+    if let Some(done) = &ed.bringing {
+        match done.try_recv() {
+            Ok(said) => {
+                ed.bringing = None;
+                ed.brought = Some(said);
+                // The gesture that changes the library is the one that
+                // re-reads the shelf.
+                ed.shelf = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => ed.bringing = None,
+        }
+    }
+    ui.add_space(cl::space::S2);
+    ui.horizontal_wrapped(|ui| {
+        let busy = ed.bring.is_some() || ed.bringing.is_some();
+        let label = if busy {
+            "Bringing in…"
+        } else {
+            "Bring in pictures…"
+        };
+        let bring = cl::tip(
+            control(ui, label, false, Tone::Cyan, Weight::Chrome),
+            "Choose pictures or video anywhere on this computer. They are copied into your library; the originals stay where they are.",
+        );
+        ui.pilot_track(
+            &bring,
+            NodeMetadata::new(
+                PilotId::new("workbench.pictures.bring"),
+                egui_pilot_ai::protocol::Role::Button,
+                "Bring in pictures",
+            ),
+        );
+        if bring.clicked() && !busy {
+            ed.bring = Some(dpl_files::FilePick::open_files(
+                "Bring pictures into your library",
+                &[PICTURE_FILES],
+                None,
+                ui.ctx(),
+            ));
+        }
+        if let Some(said) = &ed.brought {
+            ui.label(RichText::new(said).small().color(cl::ink::MUTED));
+        }
+    });
+}
+
+/// Copy each file into the library; say how it went.
+fn import_pictures(files: &[std::path::PathBuf]) -> String {
+    let mut brought = 0;
+    let mut refused = Vec::new();
+    for file in files {
+        match dpl_composer::import::import_file(file) {
+            Ok(_) => brought += 1,
+            Err(error) => refused.push(error),
+        }
+    }
+    let count = |n: usize| {
+        if n == 1 {
+            "1 file".to_owned()
+        } else {
+            format!("{n} files")
+        }
+    };
+    match refused.first() {
+        None => format!("Brought in {}.", count(brought)),
+        Some(first) => format!(
+            "Brought in {}; {} couldn't come in ({first}).",
+            count(brought),
+            count(refused.len())
+        ),
+    }
+}
+
 /// The shelf is the artifact INDEX, not a file dialog. That is the design:
 /// every path the index holds is already content-root-relative, so the media
 /// content-jail is satisfied by construction (`pictures.rs`). A dialog would
@@ -230,6 +339,7 @@ fn picture_tab(ui: &mut egui::Ui, ed: &mut CardEditor) {
         ed.shelf = Some(crate::pictures::pictures(ed.pictures));
     }
     let mut want: Option<Option<(String, String, String)>> = None;
+    bring_in_pictures(ui, ed);
 
     ui.add_space(cl::space::S2);
     ui.horizontal_wrapped(|ui| {
@@ -1051,6 +1161,12 @@ struct CardEditor {
     /// proof run never reached its screenshot. Same law `containers.rs`
     /// follows: read on the gesture that changes it, never in the paint.
     shelf: Option<crate::pictures::Shelf>,
+    /// "Bring in pictures…": the system's open dialog while it is up.
+    bring: Option<dpl_files::FilePick>,
+    /// The chosen files coming into the library, on their own thread.
+    bringing: Option<std::sync::mpsc::Receiver<String>>,
+    /// What the last bring-in said.
+    brought: Option<String>,
     /// The quote tab's field buffer, adopted from the document the first time
     /// the tab is opened. Held so typing does not write — and therefore does
     /// not snapshot undo — on every keystroke.
@@ -1724,6 +1840,9 @@ impl AuthorSurface {
                     quote: None,
                     pictures: crate::pictures::PictureKind::default(),
                     shelf: None,
+                    bring: None,
+                    bringing: None,
+                    brought: None,
                     preview: dpl_slides::motion::Clock::default(),
                 })
             }
@@ -2970,6 +3089,18 @@ pub(crate) mod background_tests {
     use super::*;
     use egui_kittest::kittest::Queryable as _;
 
+    /// A file that isn't a picture or video is refused before anything is
+    /// copied, and the line says so in plain words.
+    #[test]
+    fn bringing_in_a_non_picture_says_why_and_copies_nothing() {
+        let said = import_pictures(&[std::path::PathBuf::from("D:/notes/plan.txt")]);
+        assert!(
+            said.starts_with("Brought in 0 files; 1 file couldn't come in (not a media file"),
+            "{said}"
+        );
+        assert_eq!(import_pictures(&[]), "Brought in 0 files.");
+    }
+
     /// A slide folder with a real, schema-valid document in it.
     pub(crate) fn card(name: &str, background: Option<dpl_doc::Background>) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("dpl-bg-{}-{name}", std::process::id()));
@@ -2992,6 +3123,9 @@ pub(crate) mod background_tests {
             quote: None,
             pictures: crate::pictures::PictureKind::default(),
             shelf: None,
+            bring: None,
+            bringing: None,
+            brought: None,
             preview: dpl_slides::motion::Clock::default(),
         }
     }

@@ -20,6 +20,8 @@ dpl-guide.workspace = true
 dpl-index.workspace = true
 dpl-slides.workspace = true
 dpl-editor.workspace = true
+dpl-files.workspace = true
+dpl-composer.workspace = true
 egui-pilot-ai.workspace = true
 egui-pilot-ai-lab.workspace = true
 serde.workspace = true
@@ -29,6 +31,8 @@ serde_json.workspace = true
 # Drives the Background tab headlessly — a tapped colour has to reach the
 # document, and only running the real widget proves that.
 egui_kittest.workspace = true
+# Tests never open a system dialog on the desk.
+dpl-files = { workspace = true, features = ["no-dialogs"] }
 
 [lints]
 workspace = true

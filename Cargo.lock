@@ -2612,9 +2612,11 @@ name = "dpl-hub-workbench"
 version = "0.1.0"
 dependencies = [
  "dpl-coldlight",
+ "dpl-composer",
  "dpl-doc",
  "dpl-editor",
  "dpl-fabric",
+ "dpl-files",
  "dpl-guide",
  "dpl-hub",
  "dpl-index",
