@@ -97,6 +97,7 @@ library docs into `design/library.md` with the library and Postgres work.
 |---|---|
 | [`plans/workbench-editor.md`](plans/workbench-editor.md) | **The** Workbench editor (in flight). |
 | [`plans/authoring-charter.md`](plans/authoring-charter.md) | The authoring thesis. Folds into the Workbench editor plan. |
+| [`plans/files-once.md`](plans/files-once.md) | Pass in flight: open, save and browse built once in `dpl-files` and used by every surface; Save as… everywhere (ruled 2026-12-16). Deleted when it lands. |
 | [`plans/experience-inventory.md`](plans/experience-inventory.md) | The UI-pass gate. |
 | [`plans/control-shelf-button.md`](plans/control-shelf-button.md) | Control shelf (not yet built). |
 | [`plans/entity-inspector-scaffold.md`](plans/entity-inspector-scaffold.md) | Entity inspector (not yet built). |

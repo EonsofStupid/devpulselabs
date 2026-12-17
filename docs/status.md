@@ -179,7 +179,10 @@ skipped for now** ("we will focus on fixing what exists first").
 
 ## Next, in order
 
-1. **Files once** (ruled first, 2026-12-16): one shared service for open,
+1. **Files once** (in flight: [plan](plans/files-once.md), branch
+   `feat/files-once`, pushed with the plan only; step 1 next) (ruled first,
+   2026-12-16; `dpl-files` as a new crate, and a save stays in the library
+   with Save as… beside it, both ruled on the card): one shared service for open,
    save-as, choose a folder and show in folder, in a crate every hub can
    use, plus the editor's Browse made shareable. Adopted by the editor's
    intake (its last typed path), chat Attach, ViziWiz and PixVix save-as,
