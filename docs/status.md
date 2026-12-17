@@ -130,9 +130,9 @@ skipped for now** ("we will focus on fixing what exists first").
     fresh library, 41 flow scenarios pass, 21 fail and 20 are skipped; a
     hand review found five defects behind passing tests.
 19. **The app has no audio anywhere.**
-20. **Design-system drift: 241 named bypasses** of ColdLight (stock fonts
+20. **Design-system drift: 240 named bypasses** of ColdLight (stock fonts
     92, controls outside the trait system 78, hand-typed colours 28, old
-    frames 25, hand alphas 18). The ratchet fails `cargo green` on any
+    frames 24, hand alphas 18). The ratchet fails `cargo green` on any
     increase.
 21. **`plans/product-vision.md` has awaited the operator since
     2026-07-30.**
