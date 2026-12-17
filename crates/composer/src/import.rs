@@ -11,25 +11,6 @@
 use dpl_index::Record;
 use std::path::{Path, PathBuf};
 
-/// "video" / "image" / "audio" / "element" by extension; None = not
-/// media we import. The element tier carries the operator's real pack
-/// formats (2026-07-24 census): AE projects, Lottie, Motion Graphics
-/// Templates, LUTs, AE/Premiere presets.
-pub fn media_kind(path: &Path) -> Option<&'static str> {
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    match ext.as_str() {
-        "mp4" | "mov" | "mkv" | "webm" | "avi" | "m4v" => Some("video"),
-        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" => Some("image"),
-        "wav" | "mp3" | "ogg" | "flac" | "m4a" | "aac" => Some("audio"),
-        // Native Lottie (L2): rendered in-app. `.json` is ambiguous —
-        // `import_file` content-sniffs it (Bodymovin only) so app JSON
-        // (comp/guide/slide) is never imported as media.
-        "lottie" | "json" => Some("lottie"),
-        "aep" | "mogrt" | "cube" | "ffx" | "prfpset" => Some("element"),
-        _ => None,
-    }
-}
-
 /// The first free `<stem>.<ext>` / `<stem>-N.<ext>` inside `dir`.
 pub fn no_clobber(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let first = dir.join(format!("{stem}.{ext}"));
@@ -145,7 +126,8 @@ pub fn rasterize_pdf(pdf: &Path, out_dir: &Path, stem: &str) -> Result<Vec<PathB
 /// Copy `src` into the content tree and index it. Returns the indexed
 /// record. The SOURCE file is never touched (copy, never move).
 pub fn import_file(src: &Path) -> Result<Record, String> {
-    let kind = media_kind(src).ok_or_else(|| format!("not a media file: {}", src.display()))?;
+    let kind =
+        dpl_files::media_kind(src).ok_or_else(|| format!("not a media file: {}", src.display()))?;
     let stem = src
         .file_stem()
         .and_then(|s| s.to_str())
@@ -184,7 +166,8 @@ pub fn import_file(src: &Path) -> Result<Record, String> {
 /// `content/inbox/`, write-through index — but the record's source says
 /// `generated` so the gallery can tell operator captures from AI output.
 pub fn import_generated(src: &Path) -> Result<Record, String> {
-    let kind = media_kind(src).ok_or_else(|| format!("not a media file: {}", src.display()))?;
+    let kind =
+        dpl_files::media_kind(src).ok_or_else(|| format!("not a media file: {}", src.display()))?;
     let stem = src
         .file_stem()
         .and_then(|s| s.to_str())
@@ -210,7 +193,8 @@ pub fn import_generated(src: &Path) -> Result<Record, String> {
 /// folder in as one, which the app's indexer then indexes whole
 /// (Q-ST5b-2); the file itself is indexed now, so it lands at once.
 pub fn import_reference(src: &Path) -> Result<Record, String> {
-    let kind = media_kind(src).ok_or_else(|| format!("not a media file: {}", src.display()))?;
+    let kind =
+        dpl_files::media_kind(src).ok_or_else(|| format!("not a media file: {}", src.display()))?;
     let src = std::path::absolute(src).map_err(|e| format!("{}: {e}", src.display()))?;
     let (location, inside) = match dpl_roots::location_containing(&src) {
         Some(found) => found,
@@ -438,26 +422,6 @@ mod tests {
             .join("elsewhere.png");
         assert!(!removable_after_promote(&sneaky, &assets));
         let _ = std::fs::remove_dir_all(&scratch);
-    }
-
-    #[test]
-    fn media_kind_matrix_covers_the_ratified_extensions() {
-        assert_eq!(media_kind(Path::new("a.mp4")), Some("video"));
-        assert_eq!(media_kind(Path::new("a.MOV")), Some("video"));
-        assert_eq!(media_kind(Path::new("b.JPG")), Some("image"));
-        assert_eq!(media_kind(Path::new("b.webp")), Some("image"));
-        assert_eq!(media_kind(Path::new("song.WAV")), Some("audio"));
-        assert_eq!(media_kind(Path::new("song.mp3")), Some("audio"));
-        assert_eq!(media_kind(Path::new("gig.aep")), Some("element"));
-        assert_eq!(media_kind(Path::new("title.lottie")), Some("lottie"));
-        assert_eq!(media_kind(Path::new("title.JSON")), Some("lottie"));
-        assert_eq!(media_kind(Path::new("title.MOGRT")), Some("element"));
-        assert_eq!(media_kind(Path::new("grade.cube")), Some("element"));
-        assert_eq!(media_kind(Path::new("preset.ffx")), Some("element"));
-        assert_eq!(media_kind(Path::new("preset.prfpset")), Some("element"));
-        assert_eq!(media_kind(Path::new("c.txt")), None);
-        assert_eq!(media_kind(Path::new("pack.zip")), None);
-        assert_eq!(media_kind(Path::new("noext")), None);
     }
 
     #[test]

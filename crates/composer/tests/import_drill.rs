@@ -27,7 +27,7 @@ fn import_drill_against_a_scratch_root() {
         if !src.is_file() {
             continue;
         }
-        let Some(kind) = dpl_composer::import::media_kind(&src) else {
+        let Some(kind) = dpl_files::media_kind(&src) else {
             continue;
         };
         let rec = dpl_composer::import::import_file(&src)

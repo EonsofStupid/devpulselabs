@@ -2335,6 +2335,7 @@ dependencies = [
  "dpl-engine-steps",
  "dpl-estate",
  "dpl-fabric",
+ "dpl-files",
  "dpl-guide",
  "dpl-index",
  "dpl-lottie",
@@ -2500,8 +2501,11 @@ dependencies = [
 name = "dpl-files"
 version = "0.1.0"
 dependencies = [
+ "dpl-coldlight",
  "dpl-proc",
+ "dpl-roots",
  "egui",
+ "egui-pilot-ai",
  "rfd",
 ]
 

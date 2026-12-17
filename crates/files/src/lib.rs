@@ -6,7 +6,9 @@
 //! its own.
 //!
 //! Ceiling: `egui` (to wake the window when the person has chosen),
-//! `dpl-proc` (the file manager runs quietly), `rfd` (the dialogs).
+//! `dpl-proc` (the file manager runs quietly), `rfd` (the dialogs), and for
+//! the Browse panel (`browse`) `dpl-coldlight`, `egui-pilot-ai` and
+//! `dpl-roots` (the library's locations).
 //!
 //! A dialog runs on its own thread, so the window keeps painting while the
 //! person browses; its answer comes back over a channel. In the devtools
@@ -14,6 +16,8 @@
 //! instead, so a scenario can pick what the pilot could never reach inside
 //! a system window. With `no-dialogs` (a dependent's tests) every dialog
 //! closes unanswered.
+
+pub mod browse;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -209,6 +213,25 @@ pub fn reveal(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// "video" / "image" / "audio" / "element" by extension; None = not
+/// media we import. The element tier carries the operator's real pack
+/// formats (2026-07-24 census): AE projects, Lottie, Motion Graphics
+/// Templates, LUTs, AE/Premiere presets.
+pub fn media_kind(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "mp4" | "mov" | "mkv" | "webm" | "avi" | "m4v" => Some("video"),
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" => Some("image"),
+        "wav" | "mp3" | "ogg" | "flac" | "m4a" | "aac" => Some("audio"),
+        // Native Lottie (L2): rendered in-app. `.json` is ambiguous —
+        // `import_file` content-sniffs it (Bodymovin only) so app JSON
+        // (comp/guide/slide) is never imported as media.
+        "lottie" | "json" => Some("lottie"),
+        "aep" | "mogrt" | "cube" | "ffx" | "prfpset" => Some("element"),
+        _ => None,
+    }
+}
+
 /// A folder's own name, for naming what it holds after it; a drive's root
 /// has none, so its path stands in.
 pub fn folder_name(folder: &Path) -> String {
@@ -253,6 +276,26 @@ mod tests {
             std::env::temp_dir().join(format!("dpl-files-{}-{nanos}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn media_kind_matrix_covers_the_ratified_extensions() {
+        assert_eq!(media_kind(Path::new("a.mp4")), Some("video"));
+        assert_eq!(media_kind(Path::new("a.MOV")), Some("video"));
+        assert_eq!(media_kind(Path::new("b.JPG")), Some("image"));
+        assert_eq!(media_kind(Path::new("b.webp")), Some("image"));
+        assert_eq!(media_kind(Path::new("song.WAV")), Some("audio"));
+        assert_eq!(media_kind(Path::new("song.mp3")), Some("audio"));
+        assert_eq!(media_kind(Path::new("gig.aep")), Some("element"));
+        assert_eq!(media_kind(Path::new("title.lottie")), Some("lottie"));
+        assert_eq!(media_kind(Path::new("title.JSON")), Some("lottie"));
+        assert_eq!(media_kind(Path::new("title.MOGRT")), Some("element"));
+        assert_eq!(media_kind(Path::new("grade.cube")), Some("element"));
+        assert_eq!(media_kind(Path::new("preset.ffx")), Some("element"));
+        assert_eq!(media_kind(Path::new("preset.prfpset")), Some("element"));
+        assert_eq!(media_kind(Path::new("c.txt")), None);
+        assert_eq!(media_kind(Path::new("pack.zip")), None);
+        assert_eq!(media_kind(Path::new("noext")), None);
     }
 
     #[test]

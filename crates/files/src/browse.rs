@@ -3,7 +3,7 @@
 //! file to pull it into the project. Pure state + the window BODY; the
 //! Composer owns viewport summoning and drains `picked`.
 
-use crate::import::media_kind;
+use crate::media_kind;
 use dpl_coldlight::{self as cl, Tone};
 use egui::{RichText, Sense};
 use egui_pilot_ai::{protocol::Role, NodeMetadata, PilotId, PilotKey, UiPilotExt};
@@ -46,9 +46,38 @@ pub const SEARCH_CAP: usize = 500;
 /// few frames instead of hitching the window once.
 const THUMBS_PER_FRAME: usize = 8;
 
+/// What only the surface that opens a Browse window knows. The editor
+/// ingests packs and previews motion-graphics templates; a surface without
+/// either offers neither.
+pub trait BrowseExtras: Send + Sync {
+    /// Whether this surface ingests packs: copies a whole folder into the
+    /// library ("Ingest this pack").
+    fn ingests(&self) -> bool {
+        false
+    }
+    /// A pack folder's media count and bytes, shown before the copy.
+    fn pack_size(&self, _dir: &Path) -> Option<(usize, u64)> {
+        None
+    }
+    /// A template's preview picture (PNG bytes), when this surface reads
+    /// templates.
+    fn template_thumb(&self, _path: &Path) -> Option<Arc<[u8]>> {
+        None
+    }
+}
+
+/// A surface with no extras: browse, pick files, add locations.
+pub struct Plain;
+
+impl BrowseExtras for Plain {}
+
 pub struct Browser {
     /// Distinguishes this window's viewport/pilot ids for its lifetime.
     pub slot: usize,
+    /// The surface that opened it, for its pilot ids and dressing.
+    pub surface: &'static str,
+    /// What only that surface knows.
+    extras: Arc<dyn BrowseExtras>,
     pub cwd: PathBuf,
     /// The painted listing. None = not yet available (a scan is running
     /// or about to start) — the window says "opening…" honestly.
@@ -113,9 +142,17 @@ pub struct Entry {
 }
 
 impl Browser {
-    pub fn new(slot: usize, cwd: PathBuf, cache: ScanCache) -> Self {
+    pub fn new(
+        slot: usize,
+        cwd: PathBuf,
+        cache: ScanCache,
+        surface: &'static str,
+        extras: Arc<dyn BrowseExtras>,
+    ) -> Self {
         Self {
             slot,
+            surface,
+            extras,
             cwd,
             entries: None,
             scanning: None,
@@ -367,7 +404,7 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
     let mut go: Option<PathBuf> = None;
 
     ui.horizontal_wrapped(|ui| {
-        let up = cl::tip(bar_chip(ui, "up", ns, "up"), "Up one folder");
+        let up = cl::tip(bar_chip(ui, b.surface, "up", ns, "up"), "Up one folder");
         ui.pilot_track(
             &up,
             NodeMetadata::new(
@@ -384,7 +421,7 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
         for (label, path) in b.roots.clone() {
             let here = b.cwd == path;
             let resp = cl::tip(
-                bar_chip(ui, &label, ns, &label),
+                bar_chip(ui, b.surface, &label, ns, &label),
                 &format!("Jump to {}", path.display()),
             );
             if resp.clicked() && !here {
@@ -411,7 +448,7 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
                     ),
                 )
             };
-            let here = cl::tip(bar_chip(ui, &text, ns, "locate-here"), &tip);
+            let here = cl::tip(bar_chip(ui, b.surface, &text, ns, "locate-here"), &tip);
             ui.pilot_track(
                 &here,
                 NodeMetadata::new(
@@ -437,7 +474,7 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
             }
         } else if let Some(location) = dpl_roots::location_at(&b.cwd) {
             let mine = cl::tip(
-                bar_chip(ui, "★ A location", ns, "a-location"),
+                bar_chip(ui, b.surface, "★ A location", ns, "a-location"),
                 &format!(
                     "This folder is the location '{}'. Remove it from Composer's Locations; \
                      nothing here is ever changed.",
@@ -454,7 +491,7 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
             );
         } else {
             let add = cl::tip(
-                bar_chip(ui, "Add as a location", ns, "add-location"),
+                bar_chip(ui, b.surface, "Add as a location", ns, "add-location"),
                 "Link THIS folder into your library in place: its videos and pictures \
                  show up for your slides, nothing is copied or written here, and it shows \
                  as offline while its drive is away.",
@@ -471,35 +508,37 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
                 b.located.push(b.cwd.clone());
             }
         }
-        let ingest_label = match &b.arm {
-            Some((files, bytes)) => {
-                format!("Ingest {files} files · {:.2} GB?", *bytes as f64 / 1e9)
-            }
-            None => "Ingest pack".to_string(),
-        };
-        let ing = cl::tip(
-            bar_chip(ui, &ingest_label, ns, "ingest"),
-            if b.arm.is_some() {
-                "Tap again to copy this whole folder into your library — \
-                 the originals here are never touched"
-            } else {
-                "Copy this folder into your library so it's local — two taps; \
-                 the size shows before anything moves"
-            },
-        );
-        ui.pilot_track(
-            &ing,
-            NodeMetadata::new(
-                PilotId::new("browse.ingest").child(&PilotKey::new(format!("{ns}"))),
-                Role::Button,
-                "Ingest this pack",
-            )
-            .value(if b.arm.is_some() { "armed" } else { "idle" }),
-        );
-        if ing.clicked() {
-            match b.arm.take() {
-                Some(_) => b.ingest_req = Some(b.cwd.clone()),
-                None => b.arm = Some(crate::packs::pack_size(&b.cwd)),
+        if b.extras.ingests() {
+            let ingest_label = match &b.arm {
+                Some((files, bytes)) => {
+                    format!("Ingest {files} files · {:.2} GB?", *bytes as f64 / 1e9)
+                }
+                None => "Ingest pack".to_string(),
+            };
+            let ing = cl::tip(
+                bar_chip(ui, b.surface, &ingest_label, ns, "ingest"),
+                if b.arm.is_some() {
+                    "Tap again to copy this whole folder into your library — \
+                     the originals here are never touched"
+                } else {
+                    "Copy this folder into your library so it's local — two taps; \
+                     the size shows before anything moves"
+                },
+            );
+            ui.pilot_track(
+                &ing,
+                NodeMetadata::new(
+                    PilotId::new("browse.ingest").child(&PilotKey::new(format!("{ns}"))),
+                    Role::Button,
+                    "Ingest this pack",
+                )
+                .value(if b.arm.is_some() { "armed" } else { "idle" }),
+            );
+            if ing.clicked() {
+                match b.arm.take() {
+                    Some(_) => b.ingest_req = Some(b.cwd.clone()),
+                    None => b.arm = b.extras.pack_size(&b.cwd),
+                }
             }
         }
         ui.label(
@@ -538,7 +577,7 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
         }
         if (b.search.is_some() || !b.query.is_empty())
             && cl::tip(
-                bar_chip(ui, "x", ns, "clear-search"),
+                bar_chip(ui, b.surface, "x", ns, "clear-search"),
                 "Clear the search and show the folder again",
             )
             .clicked()
@@ -575,6 +614,7 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
         .unwrap_or_else(|| b.cwd.to_string_lossy().into_owned());
     let entries = b.entries.as_deref().unwrap_or(&[]);
     let mut picked: Option<PathBuf> = None;
+    let extras = Arc::clone(&b.extras);
     let thumbs = &mut b.thumbs;
     let mut thumb_budget = THUMBS_PER_FRAME;
     egui::ScrollArea::vertical()
@@ -602,7 +642,15 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
                 ui.label(RichText::new(line).small().color(cl::ink::SUBTLE));
                 ui.add_space(cl::space::S1);
                 let refs: Vec<&Entry> = hits.iter().collect();
-                if let Some(i) = entry_grid(ui, &refs, ns, "hits", thumbs, &mut thumb_budget) {
+                if let Some(i) = entry_grid(
+                    ui,
+                    &refs,
+                    ns,
+                    "hits",
+                    thumbs,
+                    &mut thumb_budget,
+                    extras.as_ref(),
+                ) {
                     picked = Some(hits[i].path.clone());
                 }
             }
@@ -630,7 +678,15 @@ pub fn window_ui(ui: &mut egui::Ui, b: &mut Browser) {
                         .color(cl::ink::MUTED),
                     );
                 }
-                if let Some(i) = entry_grid(ui, &shown, ns, "folder", thumbs, &mut thumb_budget) {
+                if let Some(i) = entry_grid(
+                    ui,
+                    &shown,
+                    ns,
+                    "folder",
+                    thumbs,
+                    &mut thumb_budget,
+                    extras.as_ref(),
+                ) {
                     match shown[i].kind {
                         EntryKind::Dir => go = Some(shown[i].path.clone()),
                         _ => picked = Some(shown[i].path.clone()),
@@ -658,6 +714,7 @@ fn mogrt_thumb(
     e: &Entry,
     cache: &mut HashMap<PathBuf, Option<Arc<[u8]>>>,
     budget: &mut usize,
+    extras: &dyn BrowseExtras,
 ) -> Option<Arc<[u8]>> {
     if !matches!(e.kind, EntryKind::Element) {
         return None;
@@ -677,10 +734,7 @@ fn mogrt_thumb(
         return None;
     }
     *budget -= 1;
-    let loaded: Option<Arc<[u8]>> = crate::mogrt::read(&e.path)
-        .ok()
-        .filter(|m| !m.thumb_png.is_empty())
-        .map(|m| Arc::from(m.thumb_png.into_boxed_slice()));
+    let loaded: Option<Arc<[u8]>> = extras.template_thumb(&e.path);
     cache.insert(e.path.clone(), loaded.clone());
     loaded
 }
@@ -693,6 +747,7 @@ fn entry_grid(
     tag: &str,
     thumbs: &mut HashMap<PathBuf, Option<Arc<[u8]>>>,
     budget: &mut usize,
+    extras: &dyn BrowseExtras,
 ) -> Option<usize> {
     let mut clicked = None;
     let avail = ui.available_width();
@@ -704,7 +759,7 @@ fn entry_grid(
         .spacing([cl::space::S2, cl::space::S2])
         .show(ui, |ui| {
             for (n, e) in items.iter().enumerate() {
-                let png = mogrt_thumb(e, thumbs, budget);
+                let png = mogrt_thumb(e, thumbs, budget, extras);
                 if card(ui, e, card_w, thumb_h, ns, png) {
                     clicked = Some(n);
                 }
@@ -830,9 +885,15 @@ fn card(
 }
 
 /// A small brutal chip for the window's top bar.
-fn bar_chip(ui: &mut egui::Ui, text: &str, ns: usize, key: &str) -> egui::Response {
+fn bar_chip(
+    ui: &mut egui::Ui,
+    surface: &'static str,
+    text: &str,
+    ns: usize,
+    key: &str,
+) -> egui::Response {
     let inner = cl::dressed(
-        crate::SURFACE,
+        surface,
         cl::Intent::Chrome,
         Tone::Cyan,
         cl::TraitState::Idle,
@@ -866,7 +927,7 @@ mod tests {
 
     fn scratch(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir()
-            .join("dpl-composer-tests")
+            .join("dpl-files-tests")
             .join(format!("browse-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -911,7 +972,13 @@ mod tests {
     fn navigation_clears_the_search_view() {
         let root = scratch("nav");
         std::fs::create_dir_all(root.join("sub")).unwrap();
-        let mut b = Browser::new(0, root.clone(), ScanCache::default());
+        let mut b = Browser::new(
+            0,
+            root.clone(),
+            ScanCache::default(),
+            "test",
+            Arc::new(Plain),
+        );
         b.query = "x".into();
         b.search = Some(Arc::new(Mutex::new(Search {
             hits: Vec::new(),

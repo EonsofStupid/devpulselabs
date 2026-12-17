@@ -15,7 +15,10 @@ no-dialogs = []
 
 [dependencies]
 egui.workspace = true
+dpl-coldlight.workspace = true
+egui-pilot-ai.workspace = true
 dpl-proc.workspace = true
+dpl-roots.workspace = true
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 
 [lints]

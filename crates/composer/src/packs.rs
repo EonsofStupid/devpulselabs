@@ -4,7 +4,7 @@
 //! never copied in bulk (the 80 GB census vs 14 GB of C: made copy-all
 //! arithmetic nonsense), and are READ-ONLY to this app, always.
 
-use crate::import::media_kind;
+use dpl_files::media_kind;
 use std::path::{Path, PathBuf};
 
 /// Where a pack's LOCAL copy lives once ingested.
