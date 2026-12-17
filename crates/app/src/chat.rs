@@ -600,7 +600,8 @@ fn open_found_app(state: &Shared, provider: ProviderId) {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    match command.spawn() {
+    // No console flashes up behind the app; its own window opens as usual.
+    match dpl_proc::quiet(&mut command).spawn() {
         Ok(_) => tracing::info!(%provider, path = %path.display(), "opened a desktop AI app"),
         Err(error) => {
             tracing::warn!(%error, %provider, path = %path.display(), "desktop AI app could not open");
