@@ -2598,6 +2598,7 @@ dependencies = [
  "dpl-doc",
  "dpl-estate",
  "dpl-fabric",
+ "dpl-files",
  "dpl-hub",
  "dpl-index",
  "dpl-roots",

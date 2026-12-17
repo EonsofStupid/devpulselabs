@@ -79,6 +79,8 @@ struct GalleryView {
     /// Seeds are templates, never keep targets.
     targets: Vec<(String, String)>,
     status: String,
+    /// "Save a copy…": the file being copied and the system's save dialog.
+    saving: Option<(std::path::PathBuf, dpl_files::FilePick)>,
 }
 
 impl GalleryView {
@@ -103,6 +105,31 @@ impl GalleryView {
             keep_open: None,
             targets,
             status,
+            saving: None,
+        }
+    }
+
+    /// The save dialog's answer: a copy is written where the person chose,
+    /// never over a file that is already there.
+    fn poll_saving(&mut self, ctx: &egui::Context) {
+        let Some((source, pick)) = &self.saving else {
+            return;
+        };
+        match pick.poll() {
+            dpl_files::Picked::Waiting => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            dpl_files::Picked::Cancelled => self.saving = None,
+            dpl_files::Picked::Chosen(chosen) => {
+                if let Some(target) = chosen.first() {
+                    let target = dpl_files::unclaimed(target);
+                    self.status = match std::fs::copy(source, &target) {
+                        Ok(_) => format!("saved a copy at {}", target.display()),
+                        Err(error) => format!("the copy wasn't saved: {error}"),
+                    };
+                }
+                self.saving = None;
+            }
         }
     }
 }
@@ -136,6 +163,8 @@ enum CardAct {
     KeepTo(String, String),
     /// Play a session card IN PLACE (doctrine §1.2).
     Open,
+    /// Save a copy anywhere the person browses to (files once).
+    SaveCopy,
 }
 
 #[derive(Default)]
@@ -256,6 +285,7 @@ impl WiredfrontHub {
             return;
         }
         let view = self.gallery.get_or_insert_with(|| GalleryView::load(None));
+        view.poll_saving(ui.ctx());
 
         // The header row: filters · rescan · status.
         let mut reload_with: Option<Option<&'static str>> = None;
@@ -411,6 +441,17 @@ impl WiredfrontHub {
             }
             Some((rel, CardAct::Open)) => {
                 self.open_replay(&rel);
+            }
+            Some((rel, CardAct::SaveCopy)) => {
+                let source = root.join(&rel);
+                let name = source
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                view.saving = Some((
+                    source,
+                    dpl_files::FilePick::save_as("Save a copy", &name, &[], None, ui.ctx()),
+                ));
             }
             Some((rel, CardAct::KeepTo(show, ep))) => {
                 let status = match dpl_index::Index::open_default()
@@ -572,6 +613,22 @@ fn artifact_card(
                     if resp.clicked() {
                         act = Some(CardAct::KeepToggle);
                     }
+                }
+                let copy = cl::tip(
+                    ui.label(RichText::new("Save a copy…").small().color(cl::ink::SUBTLE))
+                        .interact(Sense::click()),
+                    "Save a copy of this anywhere on this computer; the one in your library stays",
+                );
+                ui.pilot_track(
+                    &copy,
+                    NodeMetadata::new(
+                        PilotId::new("gallery.save-copy").child(&PilotKey::new(&r.rel_path)),
+                        egui_pilot_ai::protocol::Role::Button,
+                        "Save a copy",
+                    ),
+                );
+                if copy.clicked() {
+                    act = Some(CardAct::SaveCopy);
                 }
             });
         });
