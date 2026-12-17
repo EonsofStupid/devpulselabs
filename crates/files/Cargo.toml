@@ -1,0 +1,22 @@
+[package]
+name = "dpl-files"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Files, once: the system's own dialogs to open, save a copy as and choose a folder, and show in folder, for every surface."
+
+[features]
+# The devtools build: DPL_PICK_FOLDER and DPL_PICK_FILE answer for the
+# dialog, so a scenario can pick a folder or file the pilot can't reach.
+pilot-answers = []
+# A dependent's tests: every dialog closes unanswered, so no test ever opens
+# a system window on the desk. Turned on only as a dev-dependency.
+no-dialogs = []
+
+[dependencies]
+egui.workspace = true
+dpl-proc.workspace = true
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
+
+[lints]
+workspace = true

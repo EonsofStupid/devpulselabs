@@ -16,7 +16,6 @@ mod coach_fabric;
 mod coach_signals;
 #[cfg(feature = "eguipilotai-devtools")]
 mod drive;
-mod folder_pick;
 mod storage_startup;
 #[cfg(test)]
 mod test_isolation;
@@ -1170,7 +1169,7 @@ struct App {
     /// on a slow drive must never freeze the window.
     library_job: Option<std::sync::mpsc::Receiver<Result<LibraryDone, String>>>,
     /// The folder browser the Library card asked for, and what it is for.
-    library_pick: Option<(LibraryPick, folder_pick::FolderPick)>,
+    library_pick: Option<(LibraryPick, dpl_files::FilePick)>,
     /// Looks at every location every two seconds while the library is open
     /// (ST5a′), and repaints when one went, came back or moved.
     location_watch: Option<dpl_roots::Watch>,
@@ -1828,7 +1827,7 @@ impl App {
                 drill: home.drill,
             }));
         if let Some(request) = self.shell.take_library_request() {
-            let browse = |title: &str| folder_pick::FolderPick::open(title, None, ctx);
+            let browse = |title: &str| dpl_files::FilePick::folder(title, None, ctx);
             match request {
                 dpl_shell::LibraryRequest::PlanHome => self.library_work(ctx, || {
                     dpl_roots::program_library()
@@ -1856,14 +1855,19 @@ impl App {
         if let Some((purpose, pick)) = &self.library_pick {
             let purpose = *purpose;
             match pick.poll() {
-                folder_pick::Picked::Waiting => {
+                dpl_files::Picked::Waiting => {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                 }
-                folder_pick::Picked::Cancelled => {
+                dpl_files::Picked::Cancelled => {
                     self.library_pick = None;
                     self.shell.set_library_said(None);
                 }
-                folder_pick::Picked::Folder(folder) => {
+                dpl_files::Picked::Chosen(chosen) => {
+                    let Some(folder) = chosen.into_iter().next() else {
+                        self.library_pick = None;
+                        self.shell.set_library_said(None);
+                        return;
+                    };
                     self.library_pick = None;
                     match purpose {
                         LibraryPick::Move => self.library_work(ctx, move || {
@@ -1873,7 +1877,7 @@ impl App {
                             self.library_work(ctx, move || point_at_library(&folder))
                         }
                         LibraryPick::Add => self.library_work(ctx, move || {
-                            let name = folder_pick::folder_name(&folder);
+                            let name = dpl_files::folder_name(&folder);
                             dpl_roots::add_location(&folder, &name).map(|_| {
                                 LibraryDone::Said(format!(
                                     "Added '{name}' to your library, where it is. Nothing in it was copied or changed."

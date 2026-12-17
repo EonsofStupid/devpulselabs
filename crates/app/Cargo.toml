@@ -10,6 +10,7 @@ eguipilotai-devtools = [
     "dep:egui-pilot-ai-runtime",
     "dep:egui-pilot-ai-transport",
     "dep:dpl-chat-testkit",
+    "dpl-files/pilot-answers",
 ]
 
 [dependencies]
@@ -78,7 +79,7 @@ egui-pilot-ai-transport = { workspace = true, optional = true }
 dpl-chat-testkit = { workspace = true, optional = true }
 dpl-seam.workspace = true
 dpl-estate.workspace = true
-rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
+dpl-files.workspace = true
 
 [[bin]]
 name = "devpulselabs"
@@ -93,6 +94,8 @@ required-features = ["eguipilotai-devtools"]
 # The startup page's headless test — egui's official harness, version-locked
 # to the workspace egui.
 egui_kittest.workspace = true
+# Tests never open a system dialog on the desk.
+dpl-files = { workspace = true, features = ["no-dialogs"] }
 
 [lints]
 workspace = true

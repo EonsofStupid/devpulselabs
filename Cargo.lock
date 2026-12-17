@@ -1860,6 +1860,7 @@ dependencies = [
  "dpl-engine-steps",
  "dpl-estate",
  "dpl-fabric",
+ "dpl-files",
  "dpl-grant",
  "dpl-guide",
  "dpl-hub",
@@ -1888,7 +1889,6 @@ dependencies = [
  "egui_extras",
  "egui_kittest",
  "image",
- "rfd",
  "serde",
  "serde_json",
  "tracing",
@@ -2494,6 +2494,15 @@ dependencies = [
  "dpl-hub",
  "dpl-intent",
  "tokio",
+]
+
+[[package]]
+name = "dpl-files"
+version = "0.1.0"
+dependencies = [
+ "dpl-proc",
+ "egui",
+ "rfd",
 ]
 
 [[package]]

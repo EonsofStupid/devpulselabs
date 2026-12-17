@@ -2214,7 +2214,10 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
                         .iter()
                         .try_for_each(|kind| std::fs::create_dir_all(root.join(kind)))
                 });
-            if let Err(error) = made.and_then(|()| reveal_folder(&root)) {
+            if let Err(error) = made
+                .map_err(|error| error.to_string())
+                .and_then(|()| dpl_files::reveal(&root))
+            {
                 tracing::warn!(path = %root.display(), %error, "room library folder could not be opened");
             }
         }
@@ -5093,21 +5096,6 @@ fn load_room_library(root: &Path) -> dpl_chat_core::rooms::Library {
         tracing::warn!(%issue, "room library file not loaded");
     }
     library
-}
-
-/// Show a folder in the system's file manager.
-fn reveal_folder(path: &Path) -> std::io::Result<()> {
-    #[cfg(windows)]
-    let mut command = std::process::Command::new("explorer.exe");
-    #[cfg(target_os = "macos")]
-    let mut command = std::process::Command::new("open");
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut command = std::process::Command::new("xdg-open");
-    command.arg(path);
-    let mut child = dpl_proc::quiet(&mut command).spawn()?;
-    // Reap it off the UI thread; the file manager outlives nothing we own.
-    std::thread::spawn(move || child.wait());
-    Ok(())
 }
 
 fn update_codex(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {

@@ -9,8 +9,8 @@
 //! two seconds and opens by itself. ST3: a move asked for last session runs
 //! here, before the library opens.
 
-use crate::folder_pick::{folder_name, FolderPick, Picked};
 use dpl_coldlight::{self as cl, Fluid};
+use dpl_files::{folder_name, FilePick, Picked};
 use dpl_roots::Publish;
 use egui_pilot_ai::protocol::Role;
 use egui_pilot_ai::{NodeMetadata, PilotId, PilotKey, UiPilotExt};
@@ -84,7 +84,7 @@ pub struct Startup {
     ctx: egui::Context,
     error: Option<String>,
     /// The folder browser this page opened, and what its answer is for.
-    pick: Option<(PagePick, FolderPick)>,
+    pick: Option<(PagePick, FilePick)>,
     /// The program folder's old folders, coming in at the first start.
     bring: Option<Moving>,
     /// ST3: the library moving where the operator chose, before it opens.
@@ -492,7 +492,7 @@ impl Startup {
 
     /// Open the system's folder browser for `purpose`.
     fn browse(&mut self, purpose: PagePick, title: &str) {
-        self.pick = Some((purpose, FolderPick::open(title, None, &self.ctx)));
+        self.pick = Some((purpose, FilePick::folder(title, None, &self.ctx)));
     }
 
     /// The browser's answer, acted on once it comes.
@@ -504,8 +504,11 @@ impl Startup {
         match pick.poll() {
             Picked::Waiting => self.ctx.request_repaint_after(Duration::from_millis(100)),
             Picked::Cancelled => self.pick = None,
-            Picked::Folder(folder) => {
+            Picked::Chosen(chosen) => {
                 self.pick = None;
+                let Some(folder) = chosen.into_iter().next() else {
+                    return;
+                };
                 match purpose {
                     PagePick::Locate => self.located_at(&folder),
                     PagePick::Library => {
@@ -1138,10 +1141,7 @@ mod tests {
         let chosen = folder("chosen").join("Spring course");
         fs::create_dir_all(&chosen).unwrap();
         let mut startup = page(&program, true, None);
-        startup.pick = Some((
-            PagePick::Library,
-            FolderPick::answered(Some(chosen.clone())),
-        ));
+        startup.pick = Some((PagePick::Library, FilePick::answered(vec![chosen.clone()])));
         let mut harness = pages(startup);
         harness.run_steps(2);
         assert!(harness.state().opened, "{:?}", harness.state().error);
@@ -1254,7 +1254,7 @@ mod tests {
         dpl_roots::setup_linked(&folder("elsewhere"), &other, "Other", Publish::New).unwrap();
 
         let mut startup = page(&program, false, Some(status));
-        startup.pick = Some((PagePick::Locate, FolderPick::answered(Some(other.clone()))));
+        startup.pick = Some((PagePick::Locate, FilePick::answered(vec![other.clone()])));
         let mut harness = pages(startup);
         harness.run_steps(2);
         assert!(harness.query_by_label("Open 'Other'").is_some());
@@ -1274,7 +1274,7 @@ mod tests {
         let mut startup = page(&program, false, Some(status));
         startup.pick = Some((
             PagePick::Locate,
-            FolderPick::answered(Some(moved_too.clone())),
+            FilePick::answered(vec![moved_too.clone()]),
         ));
         let mut harness = pages(startup);
         harness.run_steps(2);
