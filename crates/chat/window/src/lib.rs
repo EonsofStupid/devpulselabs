@@ -1069,6 +1069,8 @@ pub struct ChatWindow {
     composer_modes: ComposerModes,
     /// Is the composer `+` popup open?
     composer_menu_open: bool,
+    /// "Attach files": the system's open dialog while it is up.
+    attach_pick: AttachPick,
     /// Is the popup of modes that did not fit the row open?
     mode_menu_open: bool,
     /// The AI Providers control's seeded hue pair and dwell. Rolled ONCE, so
@@ -1220,6 +1222,7 @@ impl ChatWindow {
             clyffy: ClyffyView::default(),
             composer_modes: ComposerModes::default(),
             composer_menu_open: false,
+            attach_pick: AttachPick::default(),
             mode_menu_open: false,
             bleed: cl::patterns::BleedRoll::from_seed(BLEED_SEED),
         }
@@ -3812,6 +3815,7 @@ impl ChatWindow {
         };
         let (picked, entry_ids) = shown.inner;
         trap_focus(ui, focused, &entry_ids);
+        self.poll_attach(ui.ctx(), intents);
         if let Some(slug) = picked {
             self.close_composer_menu();
             match slug {
@@ -3823,10 +3827,12 @@ impl ChatWindow {
                 "component" => intents.push(ChatWindowIntent::StartBrainstorm),
                 "connectors" => self.open_connectors(intents),
                 "attach" => {
-                    self.composer_status = Some(
-                        "Attaching files isn't connected yet — paste the text into your message for now."
-                            .to_owned(),
-                    );
+                    self.attach_pick.0 = Some(dpl_files::FilePick::open_files(
+                        "Attach files to your message",
+                        &[],
+                        None,
+                        ui.ctx(),
+                    ));
                 }
                 other => {
                     self.composer_status = Some(format!("{other} isn't connected yet."));
@@ -3834,6 +3840,39 @@ impl ChatWindow {
             }
         } else if shown.response.clicked_elsewhere() && !anchor.clicked() {
             self.close_composer_menu();
+        }
+    }
+
+    /// "Attach files"' answer: the chosen files go into the message as
+    /// their full paths, one per line, so an AI that may read files reads
+    /// them where they are. Nothing is copied or uploaded.
+    fn poll_attach(&mut self, ctx: &egui::Context, intents: &mut Vec<ChatWindowIntent>) {
+        let Some(pick) = &self.attach_pick.0 else {
+            return;
+        };
+        match pick.poll() {
+            dpl_files::Picked::Waiting => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            dpl_files::Picked::Cancelled => self.attach_pick.0 = None,
+            dpl_files::Picked::Chosen(files) => {
+                self.attach_pick.0 = None;
+                let Some(provider) = self.runtime.selected_provider_id() else {
+                    self.composer_status = Some("Choose an AI to attach files to.".to_owned());
+                    return;
+                };
+                let value = attached(&self.current_draft(), &files);
+                intents.push(ChatWindowIntent::UpdateAiDraft { provider, value });
+                self.composer_status = Some(format!(
+                    "Added {} to your message by path. The AI reads {} if it may read files.",
+                    if files.len() == 1 {
+                        "1 file".to_owned()
+                    } else {
+                        format!("{} files", files.len())
+                    },
+                    if files.len() == 1 { "it" } else { "them" }
+                ));
+            }
         }
     }
 
@@ -7090,6 +7129,33 @@ fn chat_chip(
     laid.response
 }
 
+/// The Attach dialog while it is up. A copy of the window state starts with
+/// none open: a system dialog answers one window.
+#[derive(Debug, Default)]
+struct AttachPick(Option<dpl_files::FilePick>);
+
+impl Clone for AttachPick {
+    fn clone(&self) -> Self {
+        Self(None)
+    }
+}
+
+/// The draft with the attached files' full paths added, one per line under
+/// "Files:".
+fn attached(draft: &str, files: &[std::path::PathBuf]) -> String {
+    let list = files
+        .iter()
+        .map(|file| format!("- {}", file.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let draft = draft.trim_end();
+    if draft.is_empty() {
+        format!("Files:\n{list}")
+    } else {
+        format!("{draft}\n\nFiles:\n{list}")
+    }
+}
+
 fn micro_heading(ui: &mut egui::Ui, text: &str) {
     ui.label(
         RichText::new(text)
@@ -7810,6 +7876,21 @@ mod tests {
     /// The open-chat bar at the 720 px minimum, with a long title and a
     /// project: the title narrows before anything overlaps, its state stays
     /// readable, and nothing reaches under the window controls.
+    /// Attached files go into the message by full path, one per line,
+    /// after what was already typed.
+    #[test]
+    fn attached_files_join_the_message_by_path() {
+        let files = [
+            std::path::PathBuf::from("D:/lessons/intro.png"),
+            std::path::PathBuf::from("D:/lessons/notes.txt"),
+        ];
+        assert_eq!(attached("", &files[..1]), "Files:\n- D:/lessons/intro.png");
+        assert_eq!(
+            attached("Look at these.  \n", &files),
+            "Look at these.\n\nFiles:\n- D:/lessons/intro.png\n- D:/lessons/notes.txt"
+        );
+    }
+
     #[test]
     fn the_open_chat_bar_fits_at_the_minimum_window_width() {
         use egui_kittest::kittest::Queryable;

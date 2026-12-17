@@ -44,6 +44,12 @@ pub struct FilePick {
     answer: mpsc::Receiver<Vec<PathBuf>>,
 }
 
+impl std::fmt::Debug for FilePick {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FilePick")
+    }
+}
+
 /// What the dialog said.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Picked {

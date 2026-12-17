@@ -2208,6 +2208,7 @@ dependencies = [
  "dpl-chat-testkit",
  "dpl-coldlight",
  "dpl-fabric",
+ "dpl-files",
  "dpl-hub",
  "dpl-workflows",
  "egui",

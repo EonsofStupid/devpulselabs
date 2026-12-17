@@ -16,6 +16,7 @@ dpl-chat-runtime.workspace = true
 dpl-chat-social.workspace = true
 dpl-chat-store.workspace = true
 dpl-coldlight.workspace = true
+dpl-files.workspace = true
 dpl-fabric.workspace = true
 dpl-hub.workspace = true
 dpl-workflows.workspace = true
@@ -23,6 +24,8 @@ egui-pilot-ai.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# Tests never open a system dialog on the desk.
+dpl-files = { workspace = true, features = ["no-dialogs"] }
 egui_kittest.workspace = true
 dpl-chat-testkit.workspace = true
 
