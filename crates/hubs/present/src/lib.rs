@@ -789,7 +789,7 @@ impl PresentHub {
         let mut answer = None;
         let mut open_page = false;
         let displays = &self.displays;
-        let modal = egui::Modal::new(egui::Id::new("dpl_present_screens")).show(ctx, |ui| {
+        let modal = egui::Modal::new(egui::Id::unique("dpl_present_screens")).show(ctx, |ui| {
             ui.set_width(480.0);
             match &mut asking {
                 Asking::Two {
@@ -1322,7 +1322,11 @@ fn arrangement(
             egui::vec2(d.width as f32 * scale, d.height as f32 * scale),
         )
         .shrink(3.0);
-        let resp = ui.interact(tile, ui.id().with(("display", i)), egui::Sense::click());
+        let resp = ui.interact(
+            tile,
+            ui.scope_id().with(("display", i)),
+            egui::Sense::click(),
+        );
         let lit = i == chosen;
         let painter = ui.painter();
         painter.rect_filled(tile, 6.0, cl::surface::RAISED);

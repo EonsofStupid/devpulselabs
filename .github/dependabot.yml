@@ -17,8 +17,9 @@ updates:
       - dependencies
       - cargo
     # The egui family moves as one, with its code: its 0.x minors break the
-    # API (0.38 removed the screenshot event and deprecated Id::new), so they
-    # wait for their own milestone (docs/status.md, Next). Patches still come.
+    # API (0.38 removed the screenshot event and deprecated Id::new), so each
+    # minor is its own milestone, planned and moved by hand with its design
+    # pass, as 0.38 was. Patches still come.
     ignore:
       - dependency-name: "egui"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]

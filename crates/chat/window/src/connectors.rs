@@ -84,7 +84,7 @@ impl ChatWindow {
         let fluid = cl::Fluid::of(ui.max_rect());
         let mut open = true;
         egui::Window::new("Connectors")
-            .id(egui::Id::new(CONNECTORS_ID.as_str()))
+            .id(egui::Id::unique(CONNECTORS_ID.as_str()))
             .anchor(Align2::LEFT_TOP, [270.0, 92.0])
             .default_width(460.0)
             .max_height(ui.max_rect().height() * 0.8)

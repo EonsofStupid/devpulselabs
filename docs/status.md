@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-16
+updated: 2026-12-19
 active_lane: component-library
 dirty: false
 ---
@@ -12,7 +12,42 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 → [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-16)
+## Now (2026-12-19)
+
+**egui 0.38 (#390): the whole egui family at once, with its design pass.**
+- **One version:** `egui`, `eframe`, `egui-wgpu`, `egui_extras` and
+  `egui_kittest` are at 0.38, with no deprecated call left (Clippy denies
+  warnings). Dependabot still holds the family's minor versions: each one
+  breaks the API, so each is its own milestone with a design pass.
+- **The API:** `Id::new` became `Id::unique` (0.38 keeps `Id::new` only as
+  a deprecated alias of it, so every id is the same hash); `WidgetType`
+  became `Role`; `Ui::id` became `Ui::scope_id`; screenshots go through
+  egui's callback, in the screenshot harness and EguiPilotAI.
+- **Fonts:** 0.38's test harness refuses a missing glyph. JetBrains Mono,
+  already vendored, is the last fallback; the board's ↳ ✕ ✦ buttons draw
+  icons (`idea-split` is new); Away is ◑; the chat window's tests install
+  the app's fonts.
+- **What you see** (12 routes at 1280×800 and 1100×700; before on `main`
+  at #389, after on this branch; each run on its own scratch library):
+  text rows are about 2–3 px taller, so stacked cards and list rows shift
+  down about 3 px each, and a list's last row sits a little lower in its
+  scroll; Test Lab's tabs and the Find node field have a little more
+  padding. Nothing truncates or clips on any route. The one regression
+  the first pass found, the WiredFRONT editor's comp-name field cutting its
+  hint, stays fixed: the field is as wide as its hint. These changes are
+  left as they are, shown to the operator before the merge.
+- **The gate:** `cargo green` on Windows, with a private Postgres: 1,756
+  tests passed, 0 failed, 6 ignored; the drift ratchet unchanged
+  (240 → 240); the release build and smoke.
+- **Merged with #384–#389** on 2026-12-19, after waiting four days: the
+  conflicts were code those PRs rewrote that the branch had only renamed;
+  11 new calls took the same renames; and CS1's catalog-scroll test now
+  waits for the catalog, which 0.38 lays out a frame after it opens.
+- **Not re-run after that merge:** the EguiPilotAI scenarios (on
+  2026-12-15, 51 of 88 passed on 0.36 and 51 on 0.38) and a picture of the
+  chat window itself, which `--screenshot` cannot take. Its 23 UI tests
+  draw it on 0.38 with the app's fonts.
+- The parked 0.37 attempt (`parked/egui-0.37-migration`) is deleted.
 
 **Files once (#389): open, save and browse, built once in `dpl-files`.**
 - **`dpl-files`** (a new support crate, ruled on the card): the system's
@@ -120,8 +155,9 @@ skipped for now** ("we will focus on fixing what exists first").
 2. **Scenarios stall on this machine, and are not hermetic.** EguiPilotAI
    runs stall (an A/B against `main` showed it predates CS1); chains share
    scratch libraries under `target/eguipilotai/`.
-3. **EguiPilotAI cannot photograph a child window** (eframe gives no
-   screenshot for a deferred viewport).
+3. *Fixed by egui 0.38 (#390):* EguiPilotAI photographs a child window,
+   and `platform-sees-providers` and `providers-control` pass. The number
+   stays, because landed plans cite this list by number.
 4. **Rescan sees only the top of `content/inbox`**
    (`crates/index/src/lib.rs`, `scan_inbox`).
 5. **`content/artifacts.db.corrupt`** (2026-07-24). Never delete it.
@@ -163,6 +199,12 @@ skipped for now** ("we will focus on fixing what exists first").
 22. **Ports 56905–61000 refuse to bind on this computer** (2026-12-16),
     cause not found. The backend works around it; other tools with fixed
     ports may not.
+23. **A debug build dies under EguiPilotAI on this laptop** (2026-12-15),
+    about a second after the pilot attaches, inside the Direct3D 12 debug
+    layer that wgpu turns on in debug builds (exception `0x87d` or an
+    access violation in `D3D12Core.dll`). It hit an egui 0.36 build too.
+    OBS's capture hook is suspected, not proven. Runs pass with
+    `WGPU_VALIDATION=0` or `WGPU_BACKEND=vulkan`.
 
 ## Waiting on the operator
 
@@ -224,7 +266,13 @@ skipped for now** ("we will focus on fixing what exists first").
    2026-12-15).
 7. **CS2 to CS6** (chat program §4.8.5), starting with the project axis;
    then chat before rooms (R319).
-8. **The egui 0.38 migration** (its own plan) and **the forge's speed**.
+8. **The forge's speed:** on the Windows runner the app's release build
+   alone took 650 s (2026-12-15), against 49 s on Linux and about 1m40s
+   here. The suspect is Defender's real-time scan (path exclusions, no
+   process exclusions; adding them waits for the operator's word; a Dev
+   Drive is the alternative). The `forge-ci.md` amendment also covers the
+   keep-up timer, `forge-status` on a commit the forge never ran, and
+   `xtask`'s release rebuild at the start of every run.
 9. **(b) the Run fix**, **(c) the requirements split**, and **the seeds
     beside the exe** (`find_upward` still walks up to the repo's `seeds/`).
 

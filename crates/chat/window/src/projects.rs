@@ -152,7 +152,7 @@ impl ChatWindow {
         let mut open = true;
         let fluid = cl::Fluid::of(ui.max_rect());
         egui::Window::new("Project chats")
-            .id(egui::Id::new("chat.projects.popup"))
+            .id(egui::Id::unique("chat.projects.popup"))
             .open(&mut open)
             .collapsible(false)
             .resizable(true)

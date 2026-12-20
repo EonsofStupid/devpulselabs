@@ -45,7 +45,7 @@ impl ProvidersControl<'_> {
             // ui-derived id is a new id each frame — egui treats an unseen id
             // as already-arrived and snaps straight to the target, which
             // turns a six-second bleed into an instant swap.
-            egui::Id::new("dpl_providers_bleed"),
+            egui::Id::unique("dpl_providers_bleed"),
             "Providers",
             self.roll,
             None,
@@ -329,7 +329,7 @@ pub fn provider_modal(
 ) -> bool {
     let mut open = true;
     let tone = presence_tone(provider.presence);
-    egui::Modal::new(egui::Id::new("dpl_provider_modal")).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::unique("dpl_provider_modal")).show(ctx, |ui| {
         ui.set_width(400.0);
         ui.horizontal(|ui| {
             let (dot, _) = ui.allocate_exact_size(egui::vec2(9.0, 9.0), Sense::hover());

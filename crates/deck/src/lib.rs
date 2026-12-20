@@ -372,8 +372,16 @@ impl DeckHost {
         let zone_w = rect.width() * BACK_ZONE;
         let left = Rect::from_min_size(rect.min, egui::vec2(zone_w, rect.height()));
         let right = Rect::from_min_max(egui::pos2(rect.min.x + zone_w, rect.min.y), rect.max);
-        let lr = ui.interact(left, ui.id().with("deck_prev"), Sense::click_and_drag());
-        let rr = ui.interact(right, ui.id().with("deck_next"), Sense::click_and_drag());
+        let lr = ui.interact(
+            left,
+            ui.scope_id().with("deck_prev"),
+            Sense::click_and_drag(),
+        );
+        let rr = ui.interact(
+            right,
+            ui.scope_id().with("deck_next"),
+            Sense::click_and_drag(),
+        );
         ui.pilot_track(
             &lr,
             NodeMetadata::new(
@@ -450,7 +458,7 @@ impl DeckHost {
         // (it wins — an edge tap can't fire mid-stroke; the old "EdgeNav
         // hidden while annotating").
         if self.annotate_on {
-            let dr = ui.interact(rect, ui.id().with("deck_ink"), Sense::drag());
+            let dr = ui.interact(rect, ui.scope_id().with("deck_ink"), Sense::drag());
             // Touch force when the screen reports it; mouse = the old 0.5.
             let force = ui.input(|i| {
                 i.events.iter().rev().find_map(|e| match e {
@@ -514,7 +522,7 @@ impl DeckHost {
                 egui::pos2(rect.min.x, rect.max.y - rect.height() * 0.07),
                 rect.max,
             );
-            let sr = ui.interact(strip, ui.id().with("deck_reveal"), Sense::click());
+            let sr = ui.interact(strip, ui.scope_id().with("deck_reveal"), Sense::click());
             if sr.clicked() {
                 self.chrome_hidden = false;
             }
@@ -563,7 +571,7 @@ impl DeckHost {
             // The chapter title rides the tick (the old rail's title=).
             ui.interact(
                 tick.expand2(egui::vec2(4.0, 3.0)),
-                ui.id().with(("deck_tick", m.index)),
+                ui.scope_id().with(("deck_tick", m.index)),
                 Sense::hover(),
             )
             .on_hover_text(&m.title);
@@ -662,7 +670,11 @@ impl DeckHost {
     }
 
     fn track_button(&self, ui: &mut Ui, rect: Rect, key: &str, label: &str) {
-        let resp = ui.interact(rect, ui.id().with(("deck_track", key)), Sense::hover());
+        let resp = ui.interact(
+            rect,
+            ui.scope_id().with(("deck_track", key)),
+            Sense::hover(),
+        );
         ui.pilot_track(
             &resp,
             NodeMetadata::new(
@@ -716,7 +728,7 @@ impl DeckHost {
             if card.max.y > rect.max.y {
                 break; // navigator paging rides D4's polish
             }
-            let resp = ui.interact(card, ui.id().with(("deck_nav", i)), Sense::click());
+            let resp = ui.interact(card, ui.scope_id().with(("deck_nav", i)), Sense::click());
             let active = i == self.pos.index;
             let painter = ui.painter().clone();
             painter.rect_filled(
@@ -791,7 +803,7 @@ fn chevron(ui: &Ui, zone: Rect, glyph: &str, enabled: bool, right: bool) {
 /// buttons ("Ink", "Cue"), plain text — the registry lookup decides,
 /// honestly. Returns clicked.
 fn tool_button(ui: &mut Ui, rect: Rect, face: &str, salt: &str, tip: &str) -> bool {
-    let resp = ui.interact(rect, ui.id().with(salt), Sense::click());
+    let resp = ui.interact(rect, ui.scope_id().with(salt), Sense::click());
     let painter = ui.painter().clone();
     painter.rect_filled(
         rect,
@@ -832,7 +844,7 @@ fn tool_button(ui: &mut Ui, rect: Rect, face: &str, salt: &str, tip: &str) -> bo
 fn home_dot(ui: &mut Ui, rect: Rect) -> bool {
     let c = egui::pos2(rect.min.x + 34.0, rect.max.y - 34.0);
     let dot = Rect::from_center_size(c, egui::vec2(44.0, 44.0));
-    let resp = ui.interact(dot, ui.id().with("deck_home_dot"), Sense::click());
+    let resp = ui.interact(dot, ui.scope_id().with("deck_home_dot"), Sense::click());
     let strong = resp.hovered() || resp.is_pointer_button_down_on();
     let painter = ui.painter().clone();
     painter.circle_filled(

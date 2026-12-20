@@ -452,7 +452,7 @@ fn picture_tab(ui: &mut egui::Ui, ed: &mut CardEditor) {
                 egui::StrokeKind::Inside,
             );
             resp.widget_info(|| {
-                egui::WidgetInfo::selected(egui::WidgetType::Button, true, picked, &item.label)
+                egui::WidgetInfo::selected(egui::Role::Button, true, picked, &item.label)
             });
             let tip = if picked {
                 format!("{} — this is what the card has now", item.label)
@@ -940,7 +940,7 @@ fn swatch(
     // its own. Say what it is: screen readers and the headless harness both
     // read this, and a control a machine cannot name is one a person cannot
     // either.
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, picked, label));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, label));
     ui.pilot_track(
         &resp,
         NodeMetadata::new(
@@ -1863,7 +1863,7 @@ impl AuthorSurface {
         let tone = super::SPEC.tone;
         let mut close = false;
 
-        egui::Modal::new(egui::Id::new("author.card-editor"))
+        egui::Modal::new(egui::Id::unique("author.card-editor"))
             .backdrop_color(egui::Color32::from_black_alpha(184))
             .frame(
                 egui::Frame::new()
@@ -2637,7 +2637,7 @@ impl AuthorSurface {
                     }
                 });
             });
-            self.scroll_at = out.state.offset.x;
+            self.scroll_at = out.state.clamped_offset().x;
             content_w = out.content_size.x;
         });
 

@@ -284,7 +284,7 @@ impl ChatWindow {
         );
         let handle = ui.interact(
             handle,
-            ui.id().with("chat.open.drag"),
+            ui.scope_id().with("chat.open.drag"),
             Sense::click_and_drag(),
         );
         drag_window(ui, handle);
@@ -311,7 +311,7 @@ impl ChatWindow {
         width: f32,
         intents: &mut Vec<ChatWindowIntent>,
     ) {
-        let memory = egui::Id::new(RENAME_ID.as_str());
+        let memory = egui::Id::unique(RENAME_ID.as_str());
         let field = memory.with("field");
         let renaming = ui
             .data(|data| data.get_temp::<Renaming>(memory))

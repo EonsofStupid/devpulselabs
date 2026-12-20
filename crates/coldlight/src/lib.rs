@@ -1153,10 +1153,17 @@ mod trait_tests {
     }
 }
 
-/// Apply the dark theme once at boot.
-pub fn apply_theme(ctx: &egui::Context) {
-    use egui::{FontFamily, FontId, TextStyle};
+/// The pool font the default families fall back to, last, for the symbols
+/// egui's own fonts lack: arrows (→ ←), the filled dot and diamond (● ◆),
+/// ✕ and box lines. Only a character no earlier font has reaches it.
+const SYMBOL_FALLBACK: &str = "jetbrainsmono";
 
+/// The app's fonts: egui's defaults, the icon font and the vendored pool,
+/// with the symbol fallback last. The app installs them at boot
+/// (`apply_theme`), and its UI tests install the same, so a test draws
+/// every glyph the app draws (egui 0.38's test harness refuses a missing
+/// glyph).
+pub fn install_fonts(ctx: &egui::Context) {
     // The icon font (vendored Phosphor regular, MIT — assets/) rides the
     // default families as a fallback, so any label can carry a glyph from
     // `cl::icon` inline. Vendored bytes + codepoints instead of the
@@ -1199,7 +1206,23 @@ pub fn apply_theme(ctx: &egui::Context) {
             .families
             .insert(egui::FontFamily::Name(def.id.into()), stack);
     }
+    // The symbol fallback goes last in the default families: it changes no
+    // glyph an earlier font has, and fills the ones none of them do.
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push(SYMBOL_FALLBACK.into());
+    }
     ctx.set_fonts(fonts);
+}
+
+/// Apply the dark theme once at boot: the app's fonts, then the style.
+pub fn apply_theme(ctx: &egui::Context) {
+    use egui::{FontFamily, FontId, TextStyle};
+
+    install_fonts(ctx);
 
     // Dark is the only theme ColdLight ships; pin it and style that slot.
     ctx.set_theme(egui::ThemePreference::Dark);
@@ -3386,6 +3409,9 @@ mod tests {
             "content",
             "new-chat",
             "general",
+            // egui 0.38: the brainstorm board's "break this idea down" button,
+            // whose ↳ glyph is in none of the bundled fonts.
+            "idea-split",
         ];
         for id in EDITOR_ICONS.iter().chain(CHAT_ICONS) {
             let def = icon_def(id)

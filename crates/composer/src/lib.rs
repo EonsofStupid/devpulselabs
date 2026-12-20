@@ -4081,7 +4081,7 @@ impl Composer {
                         egui::pos2(resp.rect.max.x - 26.0, resp.rect.max.y),
                     );
                     let pv_resp = cl::tip(
-                        ui.interact(pvr, egui::Id::new(("ft-pv", i)), Sense::click()),
+                        ui.interact(pvr, egui::Id::unique(("ft-pv", i)), Sense::click()),
                         "Play it first — a preview opens; close it, or add it from there",
                     );
                     cl::draw_icon(
@@ -4102,7 +4102,7 @@ impl Composer {
                         resp.rect.max,
                     );
                     let fx_resp = cl::tip(
-                        ui.interact(fxr, egui::Id::new(("ft-fx", i)), Sense::click()),
+                        ui.interact(fxr, egui::Id::unique(("ft-fx", i)), Sense::click()),
                         "Overlay this ON TOP at the playhead — alpha composites over the cuts",
                     );
                     cl::draw_icon(
@@ -4914,7 +4914,7 @@ impl Composer {
                     // Two hit zones: the twirl (left 52px) and the row.
                     let twirl = Rect::from_min_max(r.min, egui::pos2(r.min.x + 52.0, r.max.y));
                     let tw_resp =
-                        ui.interact(twirl, egui::Id::new(("tl-twirl", row_i)), Sense::click());
+                        ui.interact(twirl, egui::Id::unique(("tl-twirl", row_i)), Sense::click());
                     let tw_resp = cl::tip(tw_resp, "Show this layer's timing properties");
                     if tw_resp.clicked() {
                         *act = Some(Act::ToggleExpand(layer.id.clone()));
@@ -4926,7 +4926,7 @@ impl Composer {
                             // every toggle would also select the row beneath.
                             egui::pos2(r.max.x - SWITCHES_RIGHT - MODE_W, r.max.y),
                         ),
-                        egui::Id::new(("tl-row", row_i)),
+                        egui::Id::unique(("tl-row", row_i)),
                         Sense::click(),
                     );
                     let row_resp = cl::tip(row_resp, "Select this layer");
@@ -5026,8 +5026,11 @@ impl Composer {
                         *act = Some(a);
                     }
                     let twirl = Rect::from_min_max(r.min, egui::pos2(r.min.x + 52.0, r.max.y));
-                    let tw_resp =
-                        ui.interact(twirl, egui::Id::new(("tl-fx-twirl", row_i)), Sense::click());
+                    let tw_resp = ui.interact(
+                        twirl,
+                        egui::Id::unique(("tl-fx-twirl", row_i)),
+                        Sense::click(),
+                    );
                     let tw_resp = cl::tip(tw_resp, "Show this overlay's timing properties");
                     if tw_resp.clicked() {
                         *act = Some(Act::ToggleExpand(layer.id.clone()));
@@ -5038,7 +5041,7 @@ impl Composer {
                             // Stop short of Mode + switches, as the base row does.
                             egui::pos2(r.max.x - SWITCHES_RIGHT - MODE_W, r.max.y),
                         ),
-                        egui::Id::new(("tl-fx-row", row_i)),
+                        egui::Id::unique(("tl-fx-row", row_i)),
                         Sense::click(),
                     );
                     let row_resp = cl::tip(
@@ -5196,7 +5199,7 @@ impl Composer {
         // ── interactions ──
         let resp = ui.interact(
             rect,
-            egui::Id::new("composer-lanes"),
+            egui::Id::unique("composer-lanes"),
             Sense::click_and_drag(),
         );
         let resp = cl::tip(
@@ -5353,9 +5356,22 @@ impl Composer {
             {
                 *act = Some(Act::Save);
             }
+            // As wide as its hint at the field's own font, never narrower
+            // than before: a fixed 120 clipped "name this comp" to
+            // "name this co…" once egui 0.38 padded text fields.
+            let hint = "name this comp";
+            let hint_width = ui
+                .painter()
+                .layout_no_wrap(
+                    hint.to_owned(),
+                    egui::TextStyle::Body.resolve(ui.style()),
+                    egui::Color32::WHITE,
+                )
+                .size()
+                .x;
             let field = egui::TextEdit::singleline(&mut self.save_name)
-                .hint_text("name this comp")
-                .desired_width(120.0);
+                .hint_text(hint)
+                .desired_width(hint_width.max(120.0) + 2.0 * ui.spacing().button_padding.x);
             cl::tip(
                 ui.add(field),
                 "Names the comp folder on Save (kebab-cased); blank uses comp-N",
@@ -6333,7 +6349,7 @@ fn chip(
     });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-chip", key)),
+        egui::Id::unique(("composer-chip", key)),
         Sense::click(),
     )
 }
@@ -6359,7 +6375,7 @@ fn tool_btn(
         });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-tool", label)),
+        egui::Id::unique(("composer-tool", label)),
         Sense::click(),
     )
 }
@@ -6380,7 +6396,7 @@ fn tool_word_btn(ui: &mut egui::Ui, label: &'static str, active: bool) -> egui::
         });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-tool", label)),
+        egui::Id::unique(("composer-tool", label)),
         Sense::click(),
     )
 }
@@ -6414,7 +6430,7 @@ fn tool_cap_btn(
         });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-tool", label)),
+        egui::Id::unique(("composer-tool", label)),
         Sense::click(),
     )
 }
@@ -6448,7 +6464,7 @@ fn danger_btn(
     });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-danger", key)),
+        egui::Id::unique(("composer-danger", key)),
         Sense::click(),
     )
 }
@@ -6472,7 +6488,7 @@ fn icon_btn(
     });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-sbtn", key)),
+        egui::Id::unique(("composer-sbtn", key)),
         Sense::click(),
     )
 }
@@ -6496,7 +6512,7 @@ fn small_btn(
     });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-sbtn", key)),
+        egui::Id::unique(("composer-sbtn", key)),
         Sense::click(),
     )
 }
@@ -6525,7 +6541,7 @@ fn icon_word_btn(
     });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("composer-iwbtn", key)),
+        egui::Id::unique(("composer-iwbtn", key)),
         Sense::click(),
     )
 }
@@ -6546,7 +6562,7 @@ fn tag_chip(ui: &mut egui::Ui, label: &str, active: bool, key: &str) -> egui::Re
         });
     ui.interact(
         inner.response.rect,
-        egui::Id::new(("tag-chip", key)),
+        egui::Id::unique(("tag-chip", key)),
         Sense::click(),
     )
 }
@@ -6555,7 +6571,7 @@ fn tag_chip(ui: &mut egui::Ui, label: &str, active: bool, key: &str) -> egui::Re
 /// ring when active/hovered. `None` paints the no-tint slash.
 fn swatch(ui: &mut egui::Ui, color: Option<Color32>, active: bool, key: &str) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), Sense::hover());
-    let resp = ui.interact(rect, egui::Id::new(("tint-swatch", key)), Sense::click());
+    let resp = ui.interact(rect, egui::Id::unique(("tint-swatch", key)), Sense::click());
     let p = ui.painter();
     let inner = rect.shrink(2.0);
     match color {
@@ -6835,7 +6851,11 @@ fn switch_columns(
             },
         );
         let resp = cl::tip(
-            ui.interact(mode_r, egui::Id::new((ns, "mode", row_i)), Sense::click()),
+            ui.interact(
+                mode_r,
+                egui::Id::unique((ns, "mode", row_i)),
+                Sense::click(),
+            ),
             &format!("{} Tap for the next mode.", layer.blend.blurb()),
         );
         if resp.clicked() {
@@ -6863,7 +6883,7 @@ fn switch_columns(
             lit.map_or(cl::ink::MUTED, |t| t.color()),
         );
         cl::tip(
-            ui.interact(cell, egui::Id::new((ns, key, row_i)), Sense::click()),
+            ui.interact(cell, egui::Id::unique((ns, key, row_i)), Sense::click()),
             tip,
         )
         .clicked()

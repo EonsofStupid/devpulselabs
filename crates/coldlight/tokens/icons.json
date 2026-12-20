@@ -466,6 +466,12 @@
       "lucide": "panel-right",
       "label": "Re-dock",
       "blurb": "snap this panel back beside Chat"
+    },
+    {
+      "id": "idea-split",
+      "lucide": "corner-down-right",
+      "label": "Break down",
+      "blurb": "add a child idea under this one"
     }
   ]
 }

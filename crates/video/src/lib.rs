@@ -272,7 +272,7 @@ pub fn loop_backdrop(
     contain: bool,
     tint: egui::Color32,
 ) -> Option<egui::Rect> {
-    let id = egui::Id::new(("dpl-video", path));
+    let id = egui::Id::unique(("dpl-video", path));
     let player = ui.ctx().data_mut(|d| {
         d.get_temp_mut_or_default::<Seen>(seen_id())
             .insert(id, Instant::now());
@@ -303,13 +303,13 @@ pub fn loop_backdrop(
 type Seen = HashMap<egui::Id, Instant>;
 
 fn seen_id() -> egui::Id {
-    egui::Id::new("dpl-video-seen")
+    egui::Id::unique("dpl-video-seen")
 }
 
 /// Registers, once per context, the end-of-pass sweep that drops the loops
 /// nothing painted lately.
 fn watch_for_unpainted(ctx: &egui::Context) {
-    let registered = egui::Id::new("dpl-video-sweep");
+    let registered = egui::Id::unique("dpl-video-sweep");
     if ctx.data(|d| d.get_temp::<bool>(registered).unwrap_or(false)) {
         return;
     }
@@ -490,7 +490,7 @@ mod tests {
     fn an_unpainted_loop_is_evicted_and_its_ffmpeg_stopped() {
         let _one = lock(&LOOPS);
         let ctx = egui::Context::default();
-        let id = egui::Id::new(("dpl-video", "fixture.mp4"));
+        let id = egui::Id::unique(("dpl-video", "fixture.mp4"));
         let shown = Instant::now();
         ctx.data_mut(|d| {
             d.insert_temp(id, Player::reading(stalled));

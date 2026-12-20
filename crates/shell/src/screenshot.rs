@@ -2,6 +2,12 @@
 //! itself, and the coding AIs' approval card (`dpl-dev-fold`).
 
 use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
+/// Where the requested screenshot lands. egui hands a screenshot to the
+/// callback its request carried (0.38); the slot lives in the context's
+/// memory, so the callers keep only a frame count.
+type Slot = Arc<Mutex<Option<Arc<egui::ColorImage>>>>;
 
 /// Returns the screenshot verdict once captured, or on timeout.
 pub fn frame(
@@ -13,19 +19,21 @@ pub fn frame(
     let path = path?;
     *frames = frames.saturating_add(1);
     let target = target.max(1);
+    let slot_id = egui::Id::unique("dpl_shell::screenshot");
     if *frames == target {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+        let slot = Slot::default();
+        ctx.data_mut(|data| data.insert_temp(slot_id, Arc::clone(&slot)));
+        ctx.request_screenshot(move |image| {
+            *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(image);
+        });
     }
-    let captured = ctx.input(|input| {
-        input.events.iter().find_map(|event| match event {
-            egui::Event::Screenshot { image, .. } => Some(image.clone()),
-            _ => None,
-        })
-    });
+    let captured = ctx
+        .data(|data| data.get_temp::<Slot>(slot_id))
+        .and_then(|slot| slot.lock().unwrap_or_else(PoisonError::into_inner).take());
     if let Some(image) = captured {
-        let [width, height] = image.size;
+        let [width, height] = image.resolution();
         let rgba: Vec<u8> = image
-            .pixels
+            .pixels()
             .iter()
             .flat_map(|pixel| pixel.to_array())
             .collect();

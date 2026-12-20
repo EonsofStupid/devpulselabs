@@ -240,7 +240,7 @@ impl ChatWindow {
         let mut open = true;
         let mut close = false;
         egui::Window::new(title)
-            .id(egui::Id::new(BOT_CARD_ID.as_str()))
+            .id(egui::Id::unique(BOT_CARD_ID.as_str()))
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .open(&mut open)
             .collapsible(false)
@@ -561,6 +561,7 @@ pub(super) mod tests {
 
     fn harness(window: ChatWindow) -> Harness<'static, State> {
         Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
             .with_size([1280.0, 860.0])
             .build_ui_state(
                 |ui, state: &mut State| {

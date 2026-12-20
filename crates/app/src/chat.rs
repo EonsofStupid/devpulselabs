@@ -5908,7 +5908,7 @@ fn utility_icon_button(
     icon: &'static str,
     description: &str,
 ) -> egui::Response {
-    let slot = egui::Id::new(("chat.utility.icon", icon));
+    let slot = egui::IdSalt::new(("chat.utility.icon", icon));
     let size = egui::Vec2::splat(ui.text_style_height(&egui::TextStyle::Body));
     let laid = egui::Button::new(egui::Atom::custom(slot, size))
         .small()

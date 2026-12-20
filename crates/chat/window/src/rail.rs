@@ -382,10 +382,10 @@ impl ChatWindow {
         }
         let unfolded = unfold_chats(chats, &self.rail.find, self.rail.shows_all(id));
         let factor =
-            cl::patterns::unfold(ui.ctx(), egui::Id::new(("chat.rail.unfold", id.0)), open);
+            cl::patterns::unfold(ui.ctx(), egui::Id::unique(("chat.rail.unfold", id.0)), open);
         // The body's real height, measured as it paints; the first frame
         // uses an estimate.
-        let measured = egui::Id::new(("chat.rail.body", id.0));
+        let measured = egui::Id::unique(("chat.rail.body", id.0));
         let estimate = 12.0
             + unfolded.groups.len() as f32 * 18.0
             + unfolded
@@ -663,7 +663,7 @@ impl ChatWindow {
             let add = cl::tip(
                 cl::patterns::bleed_glyph(
                     ui,
-                    egui::Id::new("dpl_chat_providers_bleed_compact"),
+                    egui::Id::unique("dpl_chat_providers_bleed_compact"),
                     self.bleed,
                 ),
                 "Add an AI — a subscription you hold, or an API endpoint",
@@ -756,7 +756,7 @@ impl ChatWindow {
         ui.pilot_track(&mark, metadata);
         let unfolded = unfold_chats(chats, &self.rail.find, self.rail.shows_all(id));
         egui::Popup::menu(&mark)
-            .id(egui::Id::new(("chat.rail.flyout", id.0)))
+            .id(egui::Id::unique(("chat.rail.flyout", id.0)))
             .align(egui::RectAlign::RIGHT_START)
             .width(260.0)
             .show(|ui| {
@@ -805,7 +805,7 @@ impl ChatWindow {
             ui.max_rect().height() * 0.82,
         );
         egui::Window::new(title)
-            .id(egui::Id::new(id.as_str()))
+            .id(egui::Id::unique(id.as_str()))
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .fixed_size(size)
             .title_bar(false)
