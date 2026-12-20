@@ -223,6 +223,10 @@ pub struct CoachHub {
     foundry_rx: Option<Receiver<FoundryMsg>>,
     console: Vec<ConsoleRow>,
     profile: Option<ProfileCard>,
+    /// The overlay painter this hub started (inspect or spotlight). Owned,
+    /// so starting another or closing the hub stops it (retired merge 11:
+    /// the child used to be dropped unowned and never reaped).
+    overlay: Option<dpl_proc::supervised::Owned>,
 }
 
 impl Default for CoachHub {
@@ -240,6 +244,7 @@ impl Default for CoachHub {
             foundry_rx: None,
             console: Vec::new(),
             profile: None,
+            overlay: None,
         };
         hub.refresh_inventory();
         hub.apply_demo_view();
@@ -477,8 +482,9 @@ impl CoachHub {
             cmd.args(["--name", name]);
         }
         // spawn-audit: quiet() — ADR overlay painter, inspect mode (S3b)
-        match cmd.spawn() {
-            Ok(_) => {
+        match dpl_proc::supervised::spawn("coach overlay", &mut cmd) {
+            Ok(overlay) => {
+                self.overlay = Some(overlay);
                 self.status = format!("inspector painting {} anchors", names.len());
             }
             Err(e) => {
@@ -660,23 +666,22 @@ impl CoachHub {
         let mut cmd = Command::new(&bin);
         dpl_proc::quiet(&mut cmd);
         // spawn-audit: quiet() — ADR overlay painter from bridge MountSpec
-        let result = cmd
-            .args([
-                "spotlight",
-                "--app",
-                &spec.atspi_name,
-                "--name",
-                &spec.expected_name,
-                "--window-rect",
-                &rect,
-                "--seconds",
-                "20",
-                "--message",
-                &format!("Press {}", spec.expected_name),
-            ])
-            .spawn();
-        match result {
-            Ok(_) => {
+        cmd.args([
+            "spotlight",
+            "--app",
+            &spec.atspi_name,
+            "--name",
+            &spec.expected_name,
+            "--window-rect",
+            &rect,
+            "--seconds",
+            "20",
+            "--message",
+            &format!("Press {}", spec.expected_name),
+        ]);
+        match dpl_proc::supervised::spawn("coach overlay", &mut cmd) {
+            Ok(overlay) => {
+                self.overlay = Some(overlay);
                 detail.push_str(&format!(
                     " · Mount window_rect={} (bridge, not name-locate)",
                     rect

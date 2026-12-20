@@ -38,6 +38,7 @@ members = [
     "crates/vector",
     "crates/video",
     "crates/backdrop",
+    "crates/files",
     "crates/engine-capture",
     "crates/roots",
     "crates/volume",
@@ -223,6 +224,7 @@ dpl-coldlight = { path = "crates/coldlight" }
 dpl-vector = { path = "crates/vector" }
 dpl-video = { path = "crates/video" }
 dpl-backdrop = { path = "crates/backdrop" }
+dpl-files = { path = "crates/files" }
 dpl-svg = { path = "crates/svg" }
 dpl-engine-capture = { path = "crates/engine-capture" }
 dpl-roots = { path = "crates/roots" }

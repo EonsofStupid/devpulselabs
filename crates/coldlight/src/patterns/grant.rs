@@ -1,7 +1,11 @@
 //! The approval card (plan `ai-drives-the-app` §4.1): the shared surface of
 //! the approval and scoped-grant primitive (`dpl-grant`). The question and
 //! its choices sit on the left, the example on the right, and the
-//! operator's answer below; a permission offers its scopes as buttons.
+//! operator's answer below; a permission offers its scopes as buttons. A
+//! choices round lists its questions with their options (a ring for one
+//! pick, a box for several, and "Other"), and shows the option in focus on
+//! the right (plan `ai-folder` §4.5c). The buttons are laid out first, so
+//! no amount of text pushes them out of the window.
 //!
 //! One painter for every place an AI asks the operator: the coding AIs'
 //! card window (`dpl-dev-fold`), and the app's own surfaces as they move
@@ -9,9 +13,9 @@
 //! operator did; the caller turns that into a step and keeps the round.
 
 use crate::{ink, surface, tip, Fluid, Tone, TraitState};
-use dpl_grant::fold::{FoldKind, FoldRound, FoldStage};
+use dpl_grant::fold::{ChoicePick, ChoiceQuestion, FoldKind, FoldRound, FoldStage};
 use dpl_grant::Scope;
-use egui::{Align, Layout, RichText, TextEdit};
+use egui::{Align, Layout, RichText, TextEdit, UiBuilder};
 
 /// What the operator did this frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +31,8 @@ pub enum FoldAction {
     ApproveEdited,
     /// Say no. For a permission, this denies it.
     Reject,
+    /// Send a choices round's picks as the final answer.
+    Choose,
 }
 
 /// The operator's unsent answer: the card's own state between frames.
@@ -35,6 +41,10 @@ pub struct FoldDraft {
     pub choice: Option<usize>,
     pub text: String,
     pub note: String,
+    /// A choices round's picks, one per question.
+    pub picks: Vec<ChoicePick>,
+    /// The option whose preview shows: (question, option).
+    focus: Option<(usize, usize)>,
     /// The folded version is being edited again.
     editing: bool,
     /// How many steps of the round this draft has seen.
@@ -47,6 +57,8 @@ impl FoldDraft {
             choice: None,
             text: round.current_text().to_owned(),
             note: String::new(),
+            picks: vec![ChoicePick::default(); round.questions().len()],
+            focus: None,
             editing: false,
             seen: round.steps().len(),
         }
@@ -60,6 +72,11 @@ impl FoldDraft {
         }
     }
 
+    /// Whether every question of a choices round has an answer.
+    pub fn answered(&self) -> bool {
+        !self.picks.is_empty() && self.picks.iter().all(ChoicePick::is_answered)
+    }
+
     /// Whether there is anything to send beyond the text as shown.
     pub fn changed(&self, round: &FoldRound) -> bool {
         self.text != round.current_text() || self.choice.is_some() || !self.note.trim().is_empty()
@@ -71,6 +88,7 @@ fn badge(kind: FoldKind) -> (&'static str, Tone) {
         FoldKind::Question => ("QUESTION", Tone::Cyan),
         FoldKind::Requirement => ("REQUIREMENT", Tone::Violet),
         FoldKind::Permission => ("PERMISSION", Tone::Amber),
+        FoldKind::Choices => ("QUESTION", Tone::Cyan),
     }
 }
 
@@ -113,6 +131,7 @@ pub fn fold_card(
     if stage.is_done() {
         let (text, tone) = match stage {
             FoldStage::Approved if round.kind == FoldKind::Permission => ("Allowed.", Tone::Lime),
+            FoldStage::Approved if round.kind == FoldKind::Choices => ("Answered.", Tone::Lime),
             FoldStage::Approved => ("Approved.", Tone::Lime),
             FoldStage::Rejected if round.kind == FoldKind::Permission => ("Denied.", Tone::Coral),
             FoldStage::Rejected => ("Declined.", Tone::Coral),
@@ -129,8 +148,41 @@ pub fn fold_card(
         return None;
     }
 
-    let footer = fluid.tap_min() + fluid.sp_4();
-    let body = (ui.available_height() - footer).max(fluid.tap_min() * 3.0);
+    // The buttons first: their row is reserved at the bottom, and the body
+    // gets what is left, clipped and scrolling, so a long question or a
+    // tall example never pushes the buttons out of the window.
+    let full = ui.available_rect_before_wrap();
+    let footer = fluid.tap_min() + fluid.sp_3();
+    let split = (full.max.y - footer).max(full.min.y + fluid.tap_min());
+    let body = egui::Rect::from_min_max(full.min, egui::pos2(full.max.x, split - fluid.sp_3()));
+    let foot = egui::Rect::from_min_max(egui::pos2(full.min.x, split), full.max);
+    ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
+        ui.set_clip_rect(body.intersect(ui.clip_rect()));
+        if round.kind == FoldKind::Choices {
+            choices_body(ui, round, draft, fluid);
+        } else {
+            two_columns(ui, round, draft, fluid, who);
+        }
+    });
+    let action = ui
+        .scope_builder(UiBuilder::new().max_rect(foot), |ui| {
+            buttons(ui, round, draft, who)
+        })
+        .inner;
+    ui.allocate_rect(full, egui::Sense::hover());
+    action
+}
+
+/// A question or a permission: the ask on the left, the example on the
+/// right.
+fn two_columns(
+    ui: &mut egui::Ui,
+    round: &FoldRound,
+    draft: &mut FoldDraft,
+    fluid: Fluid,
+    who: &str,
+) {
+    let body = ui.available_height();
     let left = (ui.available_width() * 0.4).clamp(fluid.panel_width() * 0.6, fluid.panel_width());
     ui.horizontal_top(|ui| {
         ui.allocate_ui_with_layout(egui::vec2(left, body), Layout::top_down(Align::Min), |ui| {
@@ -143,8 +195,168 @@ pub fn fold_card(
             |ui| text_column(ui, round, draft, fluid, who),
         );
     });
-    ui.add_space(fluid.sp_3());
-    buttons(ui, round, draft, who)
+}
+
+/// A choices round: every question with its options on the left, the
+/// option in focus on the right.
+fn choices_body(ui: &mut egui::Ui, round: &FoldRound, draft: &mut FoldDraft, fluid: Fluid) {
+    if draft.picks.len() != round.questions().len() {
+        draft.picks = vec![ChoicePick::default(); round.questions().len()];
+    }
+    let body = ui.available_height();
+    let left = (ui.available_width() * 0.55).max(fluid.panel_width() * 0.6);
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(egui::vec2(left, body), Layout::top_down(Align::Min), |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("fold-choices")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for (index, question) in round.questions().iter().enumerate() {
+                        question_section(ui, index, question, draft, fluid);
+                        ui.add_space(fluid.sp_4());
+                    }
+                });
+        });
+        ui.add_space(fluid.sp_4());
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), body),
+            Layout::top_down(Align::Min),
+            |ui| focus_column(ui, round.questions(), draft, fluid),
+        );
+    });
+}
+
+/// One question: its header and text, its options as rows, and "Other".
+fn question_section(
+    ui: &mut egui::Ui,
+    index: usize,
+    question: &ChoiceQuestion,
+    draft: &mut FoldDraft,
+    fluid: Fluid,
+) {
+    if !question.header.is_empty() {
+        ui.label(
+            RichText::new(question.header.to_uppercase())
+                .monospace()
+                .size(fluid.fs_eyebrow())
+                .color(Tone::Cyan.color()),
+        );
+    }
+    ui.label(
+        RichText::new(&question.question)
+            .strong()
+            .size(fluid.fs_h3())
+            .color(ink::STRONG),
+    );
+    ui.label(
+        RichText::new(if question.multiple {
+            "Pick any that apply."
+        } else {
+            "Pick one."
+        })
+        .size(fluid.fs_body_sm())
+        .color(ink::MUTED),
+    );
+    ui.add_space(fluid.sp_2());
+    for (option_index, option) in question.options.iter().enumerate() {
+        let picked = draft.picks[index].picked.contains(&option_index);
+        let row = choice_row(
+            ui,
+            &option.label,
+            &option.description,
+            picked,
+            question.multiple,
+            fluid,
+        );
+        if row.hovered() {
+            draft.focus = Some((index, option_index));
+        }
+        let hint = if question.multiple {
+            "Tick or untick this answer"
+        } else {
+            "Pick this answer; tap it again to clear it"
+        };
+        if tip(row, hint).clicked() {
+            let pick = &mut draft.picks[index];
+            if picked {
+                pick.picked.retain(|chosen| *chosen != option_index);
+            } else if question.multiple {
+                pick.picked.push(option_index);
+                pick.picked.sort_unstable();
+            } else {
+                pick.picked = vec![option_index];
+            }
+            draft.focus = Some((index, option_index));
+        }
+        ui.add_space(fluid.sp_1());
+    }
+    let other = ui.add(
+        TextEdit::singleline(&mut draft.picks[index].other)
+            .hint_text("Other: say it in your own words")
+            .desired_width(f32::INFINITY),
+    );
+    tip(other, "Your own answer, sent as you write it");
+}
+
+/// The option in focus: its preview when it has one, else its description.
+fn focus_column(ui: &mut egui::Ui, questions: &[ChoiceQuestion], draft: &FoldDraft, fluid: Fluid) {
+    // What shows: the option under the pointer, else the first one picked,
+    // else the first that has a preview, so the pane is never empty while
+    // there is something to see.
+    let focus =
+        draft
+            .focus
+            .or_else(|| {
+                draft.picks.iter().enumerate().find_map(|(question, pick)| {
+                    pick.picked.first().map(|option| (question, *option))
+                })
+            })
+            .or_else(|| {
+                questions.iter().enumerate().find_map(|(question, asked)| {
+                    asked
+                        .options
+                        .iter()
+                        .position(|option| option.preview.is_some())
+                        .map(|option| (question, option))
+                })
+            });
+    let option = focus.and_then(|(question, option)| {
+        questions
+            .get(question)
+            .and_then(|question| question.options.get(option))
+    });
+    let heading = option.map_or_else(
+        || "Point at an option to see it here".to_owned(),
+        |option| option.label.clone(),
+    );
+    ui.label(
+        RichText::new(heading)
+            .size(fluid.fs_body_sm())
+            .color(ink::MUTED),
+    );
+    ui.add_space(fluid.sp_1());
+    let shown = option.map(|option| {
+        option
+            .preview
+            .clone()
+            .unwrap_or_else(|| option.description.clone())
+    });
+    crate::vibron(Tone::Cyan, TraitState::Idle).show(ui, |ui| {
+        let size = ui.available_size();
+        egui::ScrollArea::vertical()
+            .id_salt("fold-choice-preview")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let mut text = shown.as_deref().unwrap_or_default();
+                let view = ui.add_sized(
+                    size,
+                    TextEdit::multiline(&mut text)
+                        .code_editor()
+                        .desired_width(f32::INFINITY),
+                );
+                tip(view, "Read only: you can select and copy it");
+            });
+    });
 }
 
 fn ask_column(ui: &mut egui::Ui, round: &FoldRound, draft: &mut FoldDraft, fluid: Fluid) {
@@ -163,7 +375,7 @@ fn ask_column(ui: &mut egui::Ui, round: &FoldRound, draft: &mut FoldDraft, fluid
             ui.add_space(fluid.sp_3());
             for (index, choice) in round.choices().iter().enumerate() {
                 let picked = draft.choice == Some(index);
-                let row = choice_row(ui, choice, picked, fluid);
+                let row = choice_row(ui, choice, "", picked, false, fluid);
                 if tip(row, "Pick this answer; tap it again to clear it").clicked() {
                     draft.choice = (!picked).then_some(index);
                 }
@@ -208,18 +420,39 @@ fn ask_column(ui: &mut egui::Ui, round: &FoldRound, draft: &mut FoldDraft, fluid
 }
 
 /// One choice: a full-width row as tall as a finger needs, a ring that
-/// fills when picked, and the choice's text wrapped beside it.
-fn choice_row(ui: &mut egui::Ui, choice: &str, picked: bool, fluid: Fluid) -> egui::Response {
+/// fills when picked (a box that ticks, where several may be picked), and
+/// the choice's text wrapped beside it.
+fn choice_row(
+    ui: &mut egui::Ui,
+    label: &str,
+    description: &str,
+    picked: bool,
+    multiple: bool,
+    fluid: Fluid,
+) -> egui::Response {
     let pad = fluid.sp_3();
     let ring = fluid.sp_2();
     let width = ui.available_width();
+    let wrap = (width - pad * 3.0 - ring * 2.0).max(1.0);
     let galley = ui.painter().layout(
-        choice.to_owned(),
+        label.to_owned(),
         egui::FontId::proportional(fluid.fs_body()),
         ink::STRONG,
-        (width - pad * 3.0 - ring * 2.0).max(1.0),
+        wrap,
     );
-    let height = (galley.size().y + pad * 2.0).max(fluid.tap_min());
+    // The description reads under the label, smaller and quieter, so the
+    // choice itself is what the eye lands on.
+    let detail = (!description.is_empty()).then(|| {
+        ui.painter().layout(
+            description.to_owned(),
+            egui::FontId::proportional(fluid.fs_body_sm()),
+            ink::MUTED,
+            wrap,
+        )
+    });
+    let gap = fluid.sp_1();
+    let text_height = galley.size().y + detail.as_ref().map_or(0.0, |detail| gap + detail.size().y);
+    let height = (text_height + pad * 2.0).max(fluid.tap_min());
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
     let tone = Tone::Cyan.color();
     let fill = if response.hovered() {
@@ -238,18 +471,39 @@ fn choice_row(ui: &mut egui::Ui, choice: &str, picked: bool, fluid: Fluid) -> eg
     );
     let center = egui::pos2(rect.left() + pad + ring, rect.center().y);
     let ring_ink = if picked { tone } else { ink::MUTED };
-    painter.circle_stroke(center, ring, egui::Stroke::new(1.5, ring_ink));
-    if picked {
-        painter.circle_filled(center, ring * 0.5, tone);
+    if multiple {
+        let square = egui::Rect::from_center_size(center, egui::vec2(ring * 2.0, ring * 2.0));
+        painter.rect_stroke(
+            square,
+            egui::CornerRadius::same(2),
+            egui::Stroke::new(1.5, ring_ink),
+            egui::StrokeKind::Inside,
+        );
+        if picked {
+            let tick = [
+                egui::pos2(square.left() + ring * 0.45, center.y),
+                egui::pos2(center.x - ring * 0.15, square.bottom() - ring * 0.5),
+                egui::pos2(square.right() - ring * 0.4, square.top() + ring * 0.45),
+            ];
+            painter.line(tick.to_vec(), egui::Stroke::new(2.0, tone));
+        }
+    } else {
+        painter.circle_stroke(center, ring, egui::Stroke::new(1.5, ring_ink));
+        if picked {
+            painter.circle_filled(center, ring * 0.5, tone);
+        }
     }
-    painter.galley(
-        egui::pos2(
-            center.x + ring + pad,
-            rect.center().y - galley.size().y / 2.0,
-        ),
-        galley,
-        ink::STRONG,
-    );
+    let left = center.x + ring + pad;
+    let top = rect.center().y - text_height / 2.0;
+    let label_height = galley.size().y;
+    painter.galley(egui::pos2(left, top), galley, ink::STRONG);
+    if let Some(detail) = detail {
+        painter.galley(
+            egui::pos2(left, top + label_height + gap),
+            detail,
+            ink::MUTED,
+        );
+    }
     response
 }
 
@@ -342,6 +596,27 @@ fn buttons(
     let mut action = None;
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         match (round.kind, round.stage()) {
+            (FoldKind::Choices, FoldStage::Asked) => {
+                let send = tap(
+                    ui,
+                    draft.answered(),
+                    RichText::new("Send answers")
+                        .strong()
+                        .color(Tone::Lime.color()),
+                );
+                let hint = if draft.answered() {
+                    format!("Send your answers to {who}")
+                } else {
+                    "Answer every question first: pick an option or write your own".to_owned()
+                };
+                if tip(send, &hint).clicked() {
+                    action = Some(FoldAction::Choose);
+                }
+                let later = tap(ui, true, RichText::new("Not now").color(Tone::Coral.color()));
+                if tip(later, &format!("Answer nothing; {who} is told you declined")).clicked() {
+                    action = Some(FoldAction::Reject);
+                }
+            }
             (FoldKind::Permission, FoldStage::Asked) => {
                 if round.scopes().is_empty() {
                     let allow = tap(
@@ -491,6 +766,7 @@ mod tests {
                 choices: vec!["Yes".to_owned()],
                 example: "v1".to_owned(),
                 scopes: Vec::new(),
+                questions: Vec::new(),
             },
             1,
         )
@@ -514,6 +790,7 @@ mod tests {
                     choice: Some(0),
                     text: draft.text.clone(),
                     note: String::new(),
+                    picks: Vec::new(),
                 },
             )
             .expect("answer");
@@ -559,6 +836,7 @@ mod tests {
                     choice: None,
                     text: "v1!".to_owned(),
                     note: String::new(),
+                    picks: Vec::new(),
                 },
             )
             .expect("answer");
@@ -582,5 +860,158 @@ mod tests {
             )
             .expect("approve");
         assert_eq!(paint(&round, &mut draft), None);
+    }
+
+    fn choices_round() -> FoldRound {
+        use dpl_grant::fold::{ChoiceOption, ChoiceQuestion};
+        let options = |labels: &[&str]| {
+            labels
+                .iter()
+                .map(|label| ChoiceOption {
+                    label: (*label).to_owned(),
+                    description: format!("{label}: a line that explains it"),
+                    preview: Some(format!("+------+\n| {label} |\n+------+")),
+                })
+                .collect()
+        };
+        let question = |text: &str, multiple: bool| ChoiceQuestion {
+            header: "Header".to_owned(),
+            question: text.to_owned(),
+            options: options(&["First", "Second", "Third", "Fourth"]),
+            multiple,
+        };
+        FoldRound::ask(
+            FoldAsk {
+                id: "choices-1".to_owned(),
+                kind: FoldKind::Choices,
+                host: "claude".to_owned(),
+                session: "s".to_owned(),
+                question: "Claude asks".to_owned(),
+                choices: Vec::new(),
+                example: String::new(),
+                scopes: Vec::new(),
+                questions: vec![
+                    question("Which one?", false),
+                    question("Which of these?", true),
+                    question("And which here?", false),
+                    question("Any of those?", true),
+                ],
+            },
+            1,
+        )
+        .expect("asks")
+    }
+
+    /// Where `text` was painted, if it was.
+    fn painted(shapes: &[egui::epaint::ClippedShape], text: &str) -> Option<egui::Rect> {
+        fn find(shape: &egui::Shape, text: &str) -> Option<egui::Rect> {
+            match shape {
+                egui::Shape::Text(painted) if painted.galley.text() == text => {
+                    Some(painted.visual_bounding_rect())
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, text)),
+                _ => None,
+            }
+        }
+        shapes.iter().find_map(|clipped| find(&clipped.shape, text))
+    }
+
+    /// The defect the operator saw (2026-12-15): Claude's multiple choice
+    /// shown as raw JSON, the buttons pushed out of a short window. A
+    /// choices round paints its questions, and the buttons stay inside even
+    /// the smallest window with four questions of four options each.
+    #[test]
+    fn a_choices_round_keeps_its_buttons_inside_the_smallest_window() {
+        let round = choices_round();
+        let mut draft = FoldDraft::new(&round);
+        assert!(!draft.answered(), "nothing picked yet");
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 420.0));
+        let mut shapes = Vec::new();
+        for _ in 0..2 {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let _ = fold_card(ui, &round, &mut draft);
+            });
+            output.textures_delta.clear();
+            shapes = output.shapes;
+        }
+        assert!(
+            painted(&shapes, "Which one?").is_some(),
+            "the question is painted"
+        );
+        assert!(
+            painted(&shapes, "{").is_none() && painted(&shapes, "\"questions\": [").is_none(),
+            "no raw JSON"
+        );
+        for button in ["Send answers", "Not now"] {
+            let at = painted(&shapes, button).unwrap_or_else(|| panic!("{button} is painted"));
+            assert!(
+                screen.contains_rect(at),
+                "{button} at {at:?} is inside {screen:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_question_needs_an_answer_before_sending() {
+        let round = choices_round();
+        let mut draft = FoldDraft::new(&round);
+        assert_eq!(draft.picks.len(), 4);
+        for (index, pick) in draft.picks.iter_mut().enumerate() {
+            assert!(!pick.is_answered());
+            if index < 3 {
+                pick.picked = vec![0];
+            }
+        }
+        assert!(!draft.answered(), "one question still open");
+        draft.picks[3].other = "my own words".to_owned();
+        assert!(draft.answered());
+    }
+
+    /// The operator's screenshot (2026-12-15): a permission card whose
+    /// Allow and Deny fell off the bottom under a long request.
+    #[test]
+    fn a_permission_with_a_long_request_keeps_allow_and_deny_inside() {
+        let round = FoldRound::ask(
+            FoldAsk {
+                id: "permission-1".to_owned(),
+                kind: FoldKind::Permission,
+                host: "claude".to_owned(),
+                session: "s".to_owned(),
+                question: "Claude wants to run a command".to_owned(),
+                choices: vec!["Allow".to_owned(), "Deny".to_owned()],
+                example: "a very long line\n".repeat(200),
+                scopes: Vec::new(),
+                questions: Vec::new(),
+            },
+            1,
+        )
+        .expect("asks");
+        let mut draft = FoldDraft::new(&round);
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 420.0));
+        let mut shapes = Vec::new();
+        for _ in 0..2 {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let _ = fold_card(ui, &round, &mut draft);
+            });
+            output.textures_delta.clear();
+            shapes = output.shapes;
+        }
+        for button in ["Allow", "Deny"] {
+            let at = painted(&shapes, button).unwrap_or_else(|| panic!("{button} is painted"));
+            assert!(
+                screen.contains_rect(at),
+                "{button} at {at:?} is inside {screen:?}"
+            );
+        }
     }
 }

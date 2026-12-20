@@ -508,7 +508,7 @@ impl Shell {
                 status.min.y - cl::space::S3,
             ))
             .pivot(egui::Align2::LEFT_BOTTOM);
-        let (folder, plan) = (&mut self.library_folder, &mut self.library_plan);
+        let (plan, said) = (&mut self.library_plan, &self.library_said);
         let checking = self.library_checking;
         let mut request = None;
         let response = area.show(ui.ctx(), |ui| {
@@ -622,50 +622,73 @@ impl Shell {
                             ),
                         );
                         if keep.clicked() {
-                            request = Some(LibraryRequest::Plan(None));
+                            request = Some(LibraryRequest::PlanHome);
                         }
                         ui.add_space(cl::space::S2);
                     }
-                    ui.label(
-                        RichText::new("Or move it to a drive or folder")
-                            .small()
-                            .color(cl::ink::MUTED),
-                    );
-                    let field = cl::tip(
-                        ui.add(
-                            egui::TextEdit::singleline(folder)
-                                .hint_text("Paste the full path of an empty or new folder")
-                                .desired_width(f32::INFINITY),
-                        ),
-                        "The folder your library moves into. It must be empty, or not exist yet",
-                    );
-                    ui.pilot_track(
-                        &field,
-                        NodeMetadata::new(
-                            node("folder"),
-                            Role::TextInput,
-                            "Folder for your library",
-                        )
-                        .value(folder.clone()),
-                    );
-                    ui.add_space(cl::space::S1);
-                    let check = ui
-                        .add_enabled_ui(!checking && !folder.trim().is_empty(), |ui| {
+                    let choose = ui
+                        .add_enabled_ui(!checking, |ui| {
                             launcher_chip(
                                 ui,
-                                "mark",
-                                if checking { "Checking…" } else { "Check" },
+                                "library",
+                                if checking { "Working…" } else { "Choose a folder…" },
                                 tone,
-                                "See what moving your library there would copy, before anything moves",
+                                "Browse to an empty or new folder, on any drive, to move your library into",
                             )
                         })
                         .inner;
                     ui.pilot_track(
-                        &check,
-                        NodeMetadata::new(node("check"), Role::Button, "Check"),
+                        &choose,
+                        NodeMetadata::new(node("choose"), Role::Button, "Choose a folder to move to"),
                     );
-                    if check.clicked() {
-                        request = Some(LibraryRequest::Plan(Some(folder.trim().to_owned())));
+                    if choose.clicked() {
+                        request = Some(LibraryRequest::ChooseMove);
+                    }
+                    ui.add_space(cl::space::S2);
+                    ui.separator();
+                    ui.add_space(cl::space::S1);
+                    ui.horizontal_wrapped(|ui| {
+                        let open = ui
+                            .add_enabled_ui(!checking, |ui| {
+                                launcher_chip(
+                                    ui,
+                                    "library",
+                                    "Open another library…",
+                                    tone,
+                                    "Browse to another DevPULSE library and open it. DevPULSE restarts on it; this one stays as it is",
+                                )
+                            })
+                            .inner;
+                        ui.pilot_track(
+                            &open,
+                            NodeMetadata::new(node("open"), Role::Button, "Open another library"),
+                        );
+                        if open.clicked() {
+                            request = Some(LibraryRequest::OpenLibrary);
+                        }
+                        let add = ui
+                            .add_enabled_ui(!checking, |ui| {
+                                launcher_chip(
+                                    ui,
+                                    "img",
+                                    "Add a folder…",
+                                    tone,
+                                    "Browse to a folder of your own, on any drive or share, and add it to your library where it is. Nothing in it is copied or changed",
+                                )
+                            })
+                            .inner;
+                        ui.pilot_track(
+                            &add,
+                            NodeMetadata::new(node("add"), Role::Button, "Add a folder"),
+                        );
+                        if add.clicked() {
+                            request = Some(LibraryRequest::AddFolder);
+                        }
+                    });
+                    if let Some(said) = said {
+                        ui.add_space(cl::space::S1);
+                        let line = ui.label(RichText::new(said).small().color(cl::ink::BASE));
+                        ui.pilot_track(&line, NodeMetadata::new(node("said"), Role::Status, said));
                     }
                     if let Some(Err(error)) = plan.as_ref() {
                         ui.add_space(cl::space::S1);
@@ -977,14 +1000,21 @@ pub struct LibraryHome {
     pub drill: bool,
 }
 
-/// What the Library card asks the app (ST3). The shell never moves anything.
+/// What the Library card asks the app (ST3; `open-and-browse`, #386). The
+/// shell never moves anything and never opens a dialog: the app browses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LibraryRequest {
-    /// Work out a move: with the program (`None`), or to the folder pasted.
-    Plan(Option<String>),
+    /// Work out a move into the program's own folder.
+    PlanHome,
+    /// Browse to a folder, then work out a move there.
+    ChooseMove,
     /// Record the planned move and restart (ruled 2026-10-31, "Restart,
     /// copy, then open").
     Move(std::path::PathBuf),
+    /// Browse to another library and open it; DevPULSE restarts on it.
+    OpenLibrary,
+    /// Browse to a folder and join it to the library where it is.
+    AddFolder,
 }
 
 /// A move the app worked out, ready to show on the card.
@@ -1049,7 +1079,8 @@ pub struct Shell {
     /// Try again was tapped on the Backend card; the app takes it.
     backend_retry: bool,
     /// The folder pasted on the Library card.
-    library_folder: String,
+    /// What the app said about the card's last Open or Add.
+    library_said: Option<String>,
     /// The app's answer to the card's last Plan request.
     library_plan: Option<Result<LibraryPlanView, String>>,
     /// What the card asked for; the app takes it.
@@ -1150,7 +1181,7 @@ impl Shell {
             backend: None,
             backend_open: false,
             backend_retry: false,
-            library_folder: String::new(),
+            library_said: None,
             library_plan: None,
             library_request: None,
             library_checking: false,
@@ -1446,6 +1477,7 @@ impl Shell {
                     self.close_status_menus();
                     self.library_open = open;
                     self.library_plan = None;
+                    self.library_said = None;
                     just_toggled = true;
                 }
                 status::StatusAction::ToggleBackend => {
@@ -1557,9 +1589,17 @@ impl Shell {
         self.library_request.take()
     }
 
-    /// The app's answer to a Plan request, shown on the card.
+    /// The app's answer to a move it worked out, or why it refused, shown
+    /// on the card.
     pub fn set_library_plan(&mut self, plan: Result<LibraryPlanView, String>) {
         self.library_plan = Some(plan);
+        self.library_checking = false;
+    }
+
+    /// The app's word on an Open or Add (`None` when the person closed the
+    /// browser without choosing), shown on the card.
+    pub fn set_library_said(&mut self, said: Option<String>) {
+        self.library_said = said;
         self.library_checking = false;
     }
 
@@ -1766,10 +1806,10 @@ impl Shell {
             .iter()
             .map(|h| {
                 let id = h.spec().id;
-                ui.ctx().animate_bool_with_time(
+                cl::patterns::unfold(
+                    ui.ctx(),
                     egui::Id::unique(("dpl_rail_unfold", id.0)),
                     self.open_house == Some(id),
-                    0.18,
                 )
             })
             .collect();
@@ -1840,44 +1880,27 @@ impl Shell {
                                 toggled = Some(spec.id);
                             }
                             let mut block = r.rect;
-                            // The unfold: the section allocates its full height
-                            // scaled by the factor and clip-reveals from the top —
-                            // subroutes extend DOWN, the houses below push down.
-                            if f > 0.001 {
-                                let w = ui.available_width();
-                                let gap = ui.spacing().item_spacing.y;
-                                let rows = spec.subroutes.len() as f32;
-                                let full_h = 8.0 + rows * 26.0 + (rows - 1.0).max(0.0) * gap;
-                                let (rect, _) = ui
-                                    .allocate_exact_size(egui::vec2(w, full_h * f), Sense::hover());
-                                block = block.union(rect);
-                                let mut child = ui.new_child(
-                                    egui::UiBuilder::new()
-                                        .max_rect(Rect::from_min_size(
-                                            rect.min,
-                                            egui::vec2(w, full_h),
-                                        ))
-                                        .layout(Layout::top_down(Align::Min)),
-                                );
-                                child.set_clip_rect(rect.intersect(ui.clip_rect()));
-                                // The unfold PLATE: the open house's subroutes sit on
-                                // their own recessed background — visibly a different
-                                // layer than the rail (operator ask: "slightly
-                                // indented with a different background").
-                                child.painter().rect_filled(
-                                    Rect::from_min_size(rect.min, egui::vec2(w, full_h)),
-                                    CornerRadius::same(cl::RADIUS_SM),
-                                    cl::surface::BASE,
-                                );
+                            // The unfold: the section opens downward and the
+                            // houses below are pushed down (cl::patterns). Its
+                            // plate is recessed, a different layer than the rail
+                            // (operator ask: "slightly indented with a different
+                            // background").
+                            let gap = ui.spacing().item_spacing.y;
+                            let rows = spec.subroutes.len() as f32;
+                            let full_h = 8.0 + rows * 26.0 + (rows - 1.0).max(0.0) * gap;
+                            let body = cl::patterns::accordion_body(ui, f, full_h, |child| {
                                 // The boot-rolled mood strip — the "random mood on
                                 // reload", carried over from the flyout it replaces.
-                                let strip = Rect::from_min_size(rect.min, egui::vec2(w, 3.0));
+                                let strip = Rect::from_min_size(
+                                    child.max_rect().min,
+                                    egui::vec2(child.max_rect().width(), 3.0),
+                                );
                                 cl::mood_gradient(child.painter(), strip, mood);
                                 child.add_space(8.0);
                                 for sub in spec.subroutes {
                                     let selected = active && sub.id == route.sub;
                                     let response = cl::tip(
-                                        sub_item(&mut child, sub.label, spec.tone, selected),
+                                        sub_item(child, sub.label, spec.tone, selected),
                                         sub.blurb,
                                     );
                                     child.pilot_track(
@@ -1899,6 +1922,9 @@ impl Shell {
                                         });
                                     }
                                 }
+                            });
+                            if let Some(rect) = body {
+                                block = block.union(rect);
                             }
                             if open {
                                 let visible = block.intersect(ui.clip_rect());
@@ -2729,14 +2755,12 @@ mod tests {
             harness.query_by_label("Keep it with the program").is_none(),
             "a library already with the program isn't offered that"
         );
-        harness.state_mut().library_folder = r"E:\DevPULSE".into();
-        harness.run_steps(2);
-        harness.get_by_label("Check").click();
+        harness.get_by_label("Choose a folder to move to").click();
         harness.run_steps(2);
         assert_eq!(
             harness.state_mut().take_library_request(),
-            Some(LibraryRequest::Plan(Some(r"E:\DevPULSE".into()))),
-            "Check only asks the app"
+            Some(LibraryRequest::ChooseMove),
+            "the card only asks the app, which browses"
         );
         assert!(
             harness.state().library_checking,
@@ -2765,6 +2789,22 @@ mod tests {
                 .is_some(),
             "a refusal is shown on the card, in the app's words"
         );
+        for (label, asked) in [
+            ("Open another library", LibraryRequest::OpenLibrary),
+            ("Add a folder", LibraryRequest::AddFolder),
+        ] {
+            harness.state_mut().set_library_said(None);
+            harness.get_by_label(label).click();
+            harness.run_steps(2);
+            assert_eq!(harness.state_mut().take_library_request(), Some(asked));
+        }
+        harness
+            .state_mut()
+            .set_library_said(Some("Added 'Footage' to your library, where it is.".into()));
+        harness.run_steps(2);
+        assert!(harness
+            .query_by_label("Added 'Footage' to your library, where it is.")
+            .is_some());
     }
 
     /// With the job board and the preset picker both open, no widget in the

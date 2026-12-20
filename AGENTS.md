@@ -67,9 +67,10 @@ themselves.
 This is THE checkout (`D:\projects\devpulselabs`), on `main` — operator
 ruling 2026-10-10. It holds the operator's library and the staged depot.
 The library is still the old layout (`content/`, `assets/` and `.userdata/`
-at the repo root; operator data, see below) until the operator taps **Move
-it**, which brings it into `library/` (M8, `plans/organize-code-and-data.md`
-§4.4). The
+at the repo root; operator data, see below) until the app's first start on
+this computer brings it into `library/` by itself, a copy (M8,
+`plans/organize-code-and-data.md` §4.4; since 2026-12-16 with no question).
+The
 clone at `D:\localdev\devpulselabs` is NOT used (empty library); never work
 in it, never delete it.
 
@@ -149,8 +150,8 @@ The tool depot is staged beside it from
 - **The product is the EXPERIENCE, not the feature list.** Layman-friendly,
   touch-first, tooltips on controls, finesse. A pass that works but looks/
   feels worse than the old app (`D:\localdev\review-archive\devpulse labs`, READ-ONLY
-  reference) is a regression. The experience inventory (docs/plans/
-  experience-inventory.md, once authored) gates UI passes.
+  reference) is a regression. The experience inventory
+  (`docs/plans/experience-inventory.md`) gates UI passes.
 - **Proof on the real exe**: `cargo green` (fmt+clippy+tests+release build),
   then drills/screenshots. Screenshots at REAL window sizes
   (`--window <w>x<h>`), never only maximized — the footer bug hid there.
@@ -191,8 +192,10 @@ The tool depot is staged beside it from
   writes `roots.toml` only when absent and the library has a valid
   `library.json`. It does not migrate the legacy operator tree. A program
   folder with no `roots.toml` opens this computer's last library
-  (`libraries.json` in the machine-local state folder, M8); only a computer
-  that has opened none asks where the library should live.
+  (`libraries.json` in the machine-local state folder, M8). A computer that
+  has opened none asks nothing: it makes "My library" in the program's own
+  `library\` (the project's, for a build), bringing in any old-layout
+  folders beside the program first, a copy (`open-and-browse`, #386).
   - The workspace test phase of `cargo green` supplies private scratch roots
     under `target/gate-tests`. Direct consumer `cargo test` commands must
     set `CONTENT_ROOT` to a disposable absolute scratch content folder;
@@ -228,10 +231,10 @@ The tool depot is staged beside it from
 - The pre-push hook (`.githooks/pre-push`; fresh clones run
   `git config core.hooksPath .githooks` once) runs formatting and clippy
   only (R295). Never bypass it with --no-verify. The full gate, `cargo
-  green`, runs on both hosted lanes for every PR (see CI below).
+  green`, runs on all three hosted lanes for every PR (see CI below).
 - Never share one `CARGO_TARGET_DIR` between worktrees of this repo: cargo
   reuses another branch's compiled crates and reports false errors.
-- Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-07-27):
+- Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-12-16):
   `--screenshot <png> --shot-frame <n> --route <hub/sub> --focus <id>
   --lib-section <slug> --author-editor --author-layout <id> --author-container <kind>
   --author-draft <n> --card-tab <slug>
@@ -247,7 +250,7 @@ The tool depot is staged beside it from
   --run-workflow <id> --dry-run-workflow <id> --brainstorm-drill <scaffold>
   --open-production-bible <path>
   --chat-open --chat-authored --chat-proof <mode>
-  --seam-port <n> --no-seam --ledger --ai-backfill --bring-in --content-root <path>` (also honored as the
+  --seam-port <n> --no-seam --ledger --ai-backfill --content-root <path>` (also honored as the
   `CONTENT_ROOT` env; drill scratch roots use either; `DPL_LEDGER=1` also
   enables the signal ledger)
 - EguiPilotAI: `cargo build --release -p egui-pilot-ai-cli` + devtools exe

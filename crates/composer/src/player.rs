@@ -14,8 +14,8 @@
 //! Add-to-edit routes through the ONE import seam (`crate::import`) and then
 //! `Composer::add_clip`. A second import path is never invented here.
 
-use crate::import::media_kind;
 use dpl_coldlight::{self as cl, Tone};
+use dpl_files::media_kind;
 use dpl_index::Record;
 use dpl_video::clip::ClipPlayer;
 use egui::{RichText, Sense};

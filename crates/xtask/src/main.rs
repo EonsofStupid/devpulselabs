@@ -54,16 +54,16 @@ fn stage_roots(arguments: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// ST1b's dry run (ruled 2026-10-26): what "Bring in my existing library"
-/// would copy, and where, without writing anything. The move itself happens
-/// in the app, on the operator's tap.
+/// ST1b's dry run (ruled 2026-10-26): what bringing in the old folders
+/// would copy, and where, without writing anything. The copy itself happens
+/// in the app, at its first start (`open-and-browse`, #386).
 fn move_library(arguments: &[String]) -> Result<(), String> {
     const USAGE: &str = "usage: cargo xtask move-library --dry-run <source> [<library>]";
     let (flags, paths): (Vec<&String>, Vec<&String>) =
         arguments.iter().partition(|a| a.starts_with("--"));
     if flags.len() != 1 || flags[0] != "--dry-run" {
         return Err(format!(
-            "{USAGE}\nThe move itself happens in the app, on your tap: \"Bring in my existing library…\"."
+            "{USAGE}\nThe copy itself happens in the app, at its first start on a computer with no library."
         ));
     }
     let absolute = |path: &String| std::path::absolute(path).map_err(|e| e.to_string());
@@ -1105,7 +1105,9 @@ fn dev_library_note(
     }
     match registered {
         Ok(library) => format!("library {}", library.display()),
-        Err(reason) => format!("no library open yet: the window asks ({reason})"),
+        Err(reason) => {
+            format!("no library open yet ({reason}): the app opens one itself, or says why")
+        }
     }
 }
 
@@ -1249,7 +1251,15 @@ fn spawn_audit() -> Result<(), String> {
             if !src.contains("Command::new") {
                 continue;
             }
-            let quiet = src.contains("dpl_proc::quiet") || src.contains("pub fn quiet");
+            // `supervised::spawn`, `supervised::run` and `bounded_output`
+            // apply `quiet` themselves (retired merge 11).
+            // Inside `dpl-proc`, which defines `quiet`, it is `crate::quiet`.
+            let in_proc = path.starts_with(Path::new("crates").join("proc"));
+            let quiet = src.contains("dpl_proc::quiet")
+                || src.contains("dpl_proc::supervised")
+                || src.contains("dpl_proc::bounded_output")
+                || src.contains("pub fn quiet")
+                || (in_proc && src.contains("crate::quiet"));
             let exempt = src.contains("spawn-audit: exempt");
             if !quiet && !exempt {
                 offenders.push(path.display().to_string());
@@ -2806,10 +2816,10 @@ mod dev_tests {
             dev_library_note(&args, false, &registered),
             format!("library {}", PathBuf::from("D:/lib/library").display())
         );
-        let none = Err("Choose where to keep your library".to_owned());
+        let none = Err("No library is set up on this computer yet".to_owned());
         assert_eq!(
             dev_library_note(&args, false, &none),
-            "no library open yet: the window asks (Choose where to keep your library)"
+            "no library open yet (No library is set up on this computer yet): the app opens one itself, or says why"
         );
     }
 

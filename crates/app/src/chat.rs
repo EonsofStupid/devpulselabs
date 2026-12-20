@@ -23,8 +23,6 @@ use dpl_ai_core::turn::TurnId;
 use dpl_ai_core::usage::TokenUsage;
 use dpl_ai_imagine::{ImagineCache, ImagineClient, ImaginePolicy, SystemImagineClient};
 use dpl_ai_profiles::ProviderProfileDraft;
-#[cfg(feature = "eguipilotai-devtools")]
-use dpl_chat_core::ChatDomain;
 use dpl_chat_core::{
     ChatEvent, ChatEventId, ChatSessionId, ContentChapter, ContentEpisode, ContentEpisodeId,
     ContentSlide, ContentSpine, ContentView, SessionGroup, SessionState, SessionSummary,
@@ -96,11 +94,11 @@ pub enum ChatProofMode {
     ProjectsCompact,
     NewChat,
     NewChatCompact,
-    /// The More AIs tab at 1100x700 (AH1a). View-only, so it also runs live,
-    /// on this machine's real catalog and scan.
-    MoreAis,
-    /// The More AIs tab at the 720x560 minimum.
-    MoreAisCompact,
+    /// CS1: a Codex chat open, Gemini's chats unfolded beside Codex's, at
+    /// 1100x700.
+    TwoAis,
+    /// The same at 1440x900.
+    TwoAisLarge,
     /// The connectors panel over Codex, with authored servers in every
     /// state a live Codex reports (retired merge 10b).
     Connectors,
@@ -108,12 +106,6 @@ pub enum ChatProofMode {
 
 #[cfg(feature = "eguipilotai-devtools")]
 impl ChatProofMode {
-    /// A state that only arranges the view, so it may run without the
-    /// authored fixture: it cannot activate a provider or reach Social.
-    pub const fn view_only(self) -> bool {
-        matches!(self, Self::MoreAis | Self::MoreAisCompact)
-    }
-
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "approval" => Some(Self::Approval),
@@ -137,9 +129,9 @@ impl ChatProofMode {
             "new-chat-compact" => Some(Self::NewChatCompact),
             "projects" => Some(Self::Projects),
             "projects-compact" => Some(Self::ProjectsCompact),
-            "more-ais" => Some(Self::MoreAis),
-            "more-ais-compact" => Some(Self::MoreAisCompact),
             "connectors" => Some(Self::Connectors),
+            "two-ais" => Some(Self::TwoAis),
+            "two-ais-large" => Some(Self::TwoAisLarge),
             _ => None,
         }
     }
@@ -608,7 +600,8 @@ fn open_found_app(state: &Shared, provider: ProviderId) {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    match command.spawn() {
+    // No console flashes up behind the app; its own window opens as usual.
+    match dpl_proc::quiet(&mut command).spawn() {
         Ok(_) => tracing::info!(%provider, path = %path.display(), "opened a desktop AI app"),
         Err(error) => {
             tracing::warn!(%error, %provider, path = %path.display(), "desktop AI app could not open");
@@ -768,21 +761,21 @@ impl ChatWindowCoordinator {
             #[cfg(feature = "eguipilotai-devtools")]
             if matches!(
                 proof_mode,
-                Some(
-                    ChatProofMode::Compact
-                        | ChatProofMode::MoreAisCompact
-                        | ChatProofMode::NewChatCompact
-                )
+                Some(ChatProofMode::Compact | ChatProofMode::NewChatCompact)
             ) {
                 registry
                     .update_geometry(id, Some([32, 32]), WindowGeometry::MINIMUM)
                     .expect("the authored compact proof geometry is valid");
             }
             #[cfg(feature = "eguipilotai-devtools")]
-            if proof_mode == Some(ChatProofMode::MoreAis) {
+            if let Some(size) = match proof_mode {
+                Some(ChatProofMode::TwoAis) => Some([1100, 700]),
+                Some(ChatProofMode::TwoAisLarge) => Some([1440, 900]),
+                _ => None,
+            } {
                 registry
-                    .update_geometry(id, Some([32, 32]), [1100, 700])
-                    .expect("the More AIs proof geometry is valid");
+                    .update_geometry(id, Some([32, 32]), size)
+                    .expect("the two-AI proof geometry is valid");
             }
             #[cfg(feature = "eguipilotai-devtools")]
             if matches!(
@@ -839,14 +832,7 @@ impl ChatWindowCoordinator {
             window.observe_content(read_content_view());
         }
         #[cfg(feature = "eguipilotai-devtools")]
-        if let Some(mode) = proof_mode.filter(|mode| mode.view_only()) {
-            window
-                .apply(dpl_chat_window::ChatWindowIntent::SelectMoreAis)
-                .expect("More AIs is always a tab");
-            tracing::debug!(?mode, "More AIs proof view");
-        }
-        #[cfg(feature = "eguipilotai-devtools")]
-        if let Some(mode) = proof_mode.filter(|mode| !mode.view_only()) {
+        if let Some(mode) = proof_mode {
             if mode != ChatProofMode::Approval {
                 window
                     .apply(dpl_chat_window::ChatWindowIntent::DismissInteraction(
@@ -865,17 +851,17 @@ impl ChatWindowCoordinator {
                 }
                 ChatProofMode::Social => {
                     window
-                        .apply(dpl_chat_window::ChatWindowIntent::SelectDomain(
-                            ChatDomain::Social,
-                        ))
-                        .expect("the authored Social domain is valid");
+                        .apply(dpl_chat_window::ChatWindowIntent::SetOverlay(Some(
+                            dpl_chat_window::DomainOverlay::People,
+                        )))
+                        .expect("People opens over the chat");
                 }
                 ChatProofMode::Content => {
                     window
-                        .apply(dpl_chat_window::ChatWindowIntent::SelectDomain(
-                            ChatDomain::Content,
-                        ))
-                        .expect("the Content domain is valid");
+                        .apply(dpl_chat_window::ChatWindowIntent::SetOverlay(Some(
+                            dpl_chat_window::DomainOverlay::Content,
+                        )))
+                        .expect("Content opens over the chat");
                     // Load a REAL spine so the proof shows slides, not an
                     // empty board: the first census row, whatever it is.
                     if let Some(first) = window.content_episode_ids().first().cloned() {
@@ -1069,14 +1055,25 @@ impl ChatWindowCoordinator {
                         .apply(dpl_chat_window::ChatWindowIntent::ToggleRoomLibrary)
                         .expect("the library opens");
                 }
+                ChatProofMode::TwoAis | ChatProofMode::TwoAisLarge => {
+                    window
+                        .apply(dpl_chat_window::ChatWindowIntent::SelectSession {
+                            provider: dpl_ai_codex::PROVIDER,
+                            session: dpl_chat_core::ChatSessionId(101),
+                        })
+                        .expect("the authored Codex chat exists");
+                    window
+                        .apply(dpl_chat_window::ChatWindowIntent::ToggleAiRow(ProviderId(
+                            "gemini",
+                        )))
+                        .expect("Gemini's chats unfold");
+                }
                 ChatProofMode::Approval
                 | ChatProofMode::Ai
                 | ChatProofMode::Compact
                 | ChatProofMode::Snapped
                 | ChatProofMode::Projects
-                | ChatProofMode::ProjectsCompact
-                | ChatProofMode::MoreAis
-                | ChatProofMode::MoreAisCompact => {}
+                | ChatProofMode::ProjectsCompact => {}
             }
         }
         #[cfg(feature = "eguipilotai-devtools")]
@@ -2218,7 +2215,10 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
                         .iter()
                         .try_for_each(|kind| std::fs::create_dir_all(root.join(kind)))
                 });
-            if let Err(error) = made.and_then(|()| reveal_folder(&root)) {
+            if let Err(error) = made
+                .map_err(|error| error.to_string())
+                .and_then(|()| dpl_files::reveal(&root))
+            {
                 tracing::warn!(path = %root.display(), %error, "room library folder could not be opened");
             }
         }
@@ -5097,21 +5097,6 @@ fn load_room_library(root: &Path) -> dpl_chat_core::rooms::Library {
         tracing::warn!(%issue, "room library file not loaded");
     }
     library
-}
-
-/// Show a folder in the system's file manager.
-fn reveal_folder(path: &Path) -> std::io::Result<()> {
-    #[cfg(windows)]
-    let mut command = std::process::Command::new("explorer.exe");
-    #[cfg(target_os = "macos")]
-    let mut command = std::process::Command::new("open");
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut command = std::process::Command::new("xdg-open");
-    command.arg(path);
-    let mut child = dpl_proc::quiet(&mut command).spawn()?;
-    // Reap it off the UI thread; the file manager outlives nothing we own.
-    std::thread::spawn(move || child.wait());
-    Ok(())
 }
 
 fn update_codex(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {

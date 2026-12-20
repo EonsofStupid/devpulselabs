@@ -204,7 +204,7 @@ item 5 is a feature that was already written and never connected.
 - Item 2: the widened audit must FAIL on a deliberately reintroduced
   transitive egui edge before it is trusted.
 - Item 5: the chat drills — `chat-local-histories`, `chat-content-spine`,
-  `chat-provider-tab`, `chat-codex-persisted-ready` — unchanged.
+  `chat-two-ais`, `chat-codex-persisted-ready` — unchanged.
 
 ## 6. The honest summary
 

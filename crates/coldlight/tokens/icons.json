@@ -421,6 +421,10 @@
       "label": "Connectors",
       "blurb": "the services an AI can reach, and their sign-in"
     },
+    {"id": "people", "lucide": "users", "label": "People", "blurb": "the people you talk with, and your conversations"},
+    {"id": "content", "lucide": "book-open", "label": "Content", "blurb": "your shows, episodes and templates"},
+    {"id": "new-chat", "lucide": "square-pen", "label": "New chat", "blurb": "start a new chat with an AI"},
+    {"id": "general", "lucide": "message-circle", "label": "General", "blurb": "your chat with Clyffy, DevPULSE's own AI"},
     {
       "id": "component",
       "lucide": "component",

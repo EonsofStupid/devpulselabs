@@ -9,6 +9,8 @@ pub(super) struct Editor {
     spec: IntakeSpec,
     bible: BibleDoc,
     path: String,
+    /// The system's open dialog while it is up (Open…).
+    pick: Option<dpl_files::FilePick>,
     dirty: bool,
     source_dir: Option<PathBuf>,
     pending: Option<(BibleDoc, Option<PathBuf>)>,
@@ -280,6 +282,7 @@ impl Editor {
             spec,
             bible: blank(workflow),
             path: String::new(),
+            pick: None,
             dirty: false,
             source_dir: None,
             pending: None,
@@ -465,25 +468,58 @@ impl Editor {
             }
         });
         self.show_sources(ui);
+        if let Some(pick) = &self.pick {
+            match pick.poll() {
+                dpl_files::Picked::Waiting => {
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_millis(100));
+                }
+                dpl_files::Picked::Cancelled => self.pick = None,
+                dpl_files::Picked::Chosen(chosen) => {
+                    self.pick = None;
+                    if let Some(file) = chosen.into_iter().next() {
+                        self.path = file.display().to_string();
+                        self.load();
+                    }
+                }
+            }
+        }
         ui.horizontal_wrapped(|ui| {
             ui.label("Document");
-            let input = ui.add(
-                egui::TextEdit::singleline(&mut self.path)
-                    .desired_width(300.0)
-                    .hint_text("Full path to a bible or promoted board"),
+            let shown = ui.label(
+                egui::RichText::new(if self.path.is_empty() {
+                    "none chosen yet"
+                } else {
+                    self.path.as_str()
+                })
+                .small()
+                .color(cl::ink::MUTED),
             );
             ui.pilot_track(
-                &input,
-                NodeMetadata::new(control("path"), Role::TextInput, "Production document path")
+                &shown,
+                NodeMetadata::new(control("path"), Role::Label, "Production document")
                     .value(&self.path),
             );
             if button(
                 ui,
-                "load",
-                "Load",
-                "Open bible.json or intake-prefill.json from this path.",
-            ) {
-                self.load();
+                "open",
+                if self.pick.is_some() {
+                    "Choosing…"
+                } else {
+                    "Open…"
+                },
+                "Choose a bible.json or intake-prefill.json anywhere on this computer.",
+            ) && self.pick.is_none()
+            {
+                self.pick = Some(dpl_files::FilePick::open_file(
+                    "Open a production bible or promoted board",
+                    &[dpl_files::Kind {
+                        label: "Production documents",
+                        extensions: &["json"],
+                    }],
+                    None,
+                    ui.ctx(),
+                ));
             }
         });
         if self.pending.is_some() {

@@ -1,0 +1,606 @@
+# C2b proof, under CS1: Chat opens on General, which the bar names; General's
+# one control picks the signed-in AI that powers it; the rail holds each
+# activated AI; Add an AI says what every other AI needs; the composer
+# carries one `+` menu and mode chips. Every step asserts the accessibility
+# checklist as it goes: the control's role and name (located by them), its
+# value or selected state, the popup's focus trap and focus return.
+#
+# `chat-authored` is deterministic: Codex is Ready and Gemini Experimental
+# (both activated), Claude is Blocked and Grok is signed out (neither). The
+# fixture's Codex advertises Tools, Plans, Attachments and Images but not
+# Modes, so Thinking is withheld and Web search is offered.
+#
+# Nothing here signs in or sends: the Grok sign-in button is only asserted
+# present, and no message is typed.
+id = "chat-general-composer"
+fixture = "chat-authored"
+record = true
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "viewport"
+state = "open"
+
+[steps.expectation.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "wait"
+milliseconds = 750
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "focus-viewport"
+
+[steps.action.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.overlay/interaction-1003/reject"
+
+# General is open, and the bar names it.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "General"
+
+[steps.expectation.target]
+id = "chat.primary/chat.open"
+
+# Its one control: which signed-in AI powers it.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "button"
+name = "Choose what powers General"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.general"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+# Chosen from the signed-in AIs only: Codex and Gemini, never the
+# signed-out Grok.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "radio"
+name = "Power General with ChatGPT / Codex"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.general.backing/gemini"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "count"
+value = 0
+
+[steps.expectation.target]
+id = "chat.primary/chat.general.backing/grok"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "press"
+key = "Escape"
+
+[steps.action.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+# The activated AIs have rows in the rail; the others do not.
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.rail.ai/codex"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.rail.ai/gemini"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "count"
+value = 0
+
+[steps.expectation.target]
+id = "chat.primary/chat.rail.ai/grok"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "count"
+value = 0
+
+[steps.expectation.target]
+id = "chat.primary/chat.rail.ai/claude"
+
+# ADD AN AI — the catalog says what every other AI needs next.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.sidebar.providers"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "dialog"
+name = "AI provider catalog"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "Sign in"
+
+[steps.expectation.target]
+id = "chat.primary/chat.provider.catalog/grok"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "Not on this computer"
+
+[steps.expectation.target]
+id = "chat.primary/chat.provider.catalog/claude"
+
+# One tap leads into the existing setup flow: the connection card and its
+# sign-in button appear in the chat pane.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.provider.catalog/grok"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.provider.login/grok"
+
+# A Codex chat: the bar names it, and the composer below is Codex's.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.rail.ai/codex"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.sidebar.sessions/codex/chat-101"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "Choice poll redesign"
+
+[steps.expectation.target]
+id = "chat.primary/chat.open"
+
+# THE `+` MENU — one control, closed until asked.
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "button"
+name = "Add to message"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "closed"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.more"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "count"
+value = 0
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.menu"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.composer.more"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.menu"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "open"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.more"
+
+# The census, by role and name; Voice is shown but withheld.
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "menu-item"
+name = "Attach files"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "menu-item"
+name = "Image / video"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "menu-item"
+name = "Component"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "visible"
+
+[steps.expectation.target]
+role = "menu-item"
+name = "Voice"
+
+[steps.expectation.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "disabled"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.voice"
+
+# The trap: opening the menu puts focus on its first entry, and Tab
+# walks the entries in reading order.
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "focused"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.attachment"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "press"
+key = "Tab"
+
+[steps.action.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "wait"
+milliseconds = 150
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "focused"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.media"
+
+# Esc closes it and hands focus back to the message.
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "press"
+key = "Escape"
+
+[steps.action.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "count"
+value = 0
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.menu"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "closed"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.more"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "focused"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer"
+
+# THE MODES — Codex does not advertise thinking modes, so Thinking is
+# withheld with a reason; Web search is offered, and toggles.
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "disabled"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.mode/thinking"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "enabled"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.mode/web-search"
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "off"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.mode/web-search"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+role = "button"
+name = "Web search"
+
+[steps.action.target.viewport]
+key = "chat.primary"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "on"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.mode/web-search"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.composer.mode/web-search"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "off"
+
+[steps.expectation.target]
+id = "chat.primary/chat.composer.mode/web-search"
+
+# General is the way back.
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.clyffy.session"
+
+[[steps]]
+kind = "wait"
+milliseconds = 300
+
+[[steps]]
+kind = "expect"
+
+[steps.expectation]
+type = "value"
+value = "General"
+
+[steps.expectation.target]
+id = "chat.primary/chat.open"
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "close-viewport"
+
+[steps.action.viewport]
+key = "chat.primary"

@@ -1,7 +1,8 @@
 # GF1a — guide revision evidence
 
 2026-11-02, Windows. `review/guided-workflow-standard`, baseline `711fc72` plus
-uncommitted GF0/GF1a changes. [Plan](../../plans/guide-edit-preservation.md).
+uncommitted GF0/GF1a changes. The GF1a pass plan is in git history
+(`git log --all -- docs/plans/guide-edit-preservation.md`).
 
 ## Behavior proved
 

@@ -22,7 +22,7 @@ type = "focus-viewport"
 [steps.action.viewport]
 key = "chat.primary"
 
-# Claude activated by its local transcripts, so it earns a tab.
+# Claude, activated by its local transcripts, has its row in the rail.
 [[steps]]
 kind = "expect"
 
@@ -30,9 +30,32 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.mode.provider/claude"
+id = "chat.primary/chat.rail.ai/claude"
 
-# The chats themselves. This heading renders ONLY when rows exist.
+# Its row opens its chats (the open AI stays open).
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "click"
+
+[steps.action.target]
+id = "chat.primary/chat.rail.ai/claude"
+
+[[steps]]
+kind = "wait"
+milliseconds = 400
+
+[[steps]]
+kind = "action"
+
+[steps.action]
+type = "scroll-into-view"
+
+[steps.action.target]
+id = "chat.primary/chat.rail.ai/claude/chats"
+
+# The list exists ONLY when chats were found.
 [[steps]]
 kind = "expect"
 
@@ -40,7 +63,7 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "chat.primary/chat.sidebar.sessions.history"
+id = "chat.primary/chat.rail.ai/claude/chats"
 
 [[steps]]
 kind = "action"

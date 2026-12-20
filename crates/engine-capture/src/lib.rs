@@ -17,11 +17,12 @@
 //! so pause and resume work and everything shares the video's timeline.
 pub mod recording;
 
+use dpl_proc::supervised::Owned;
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::{Mutex, OnceLock};
@@ -158,14 +159,18 @@ const FFMPEG_ERRORS_ONLY: [&str; 4] = ["-hide_banner", "-nostats", "-loglevel", 
 
 /// How many of ffmpeg's last stderr lines a recording keeps.
 const STDERR_TAIL_LINES: usize = 64;
+/// How long ffmpeg gets to finish the file once its input closes (retired
+/// merge 11: the old wait had no end). A long recording's encoder may run a
+/// little behind; past this it is hung, stopped, and named.
+const FINISH_DEADLINE: Duration = Duration::from_secs(120);
 
 /// The last lines a child wrote to stderr, drained on its own thread so an
 /// encoder can never stall on a full pipe.
 struct StderrTail(Option<std::thread::JoinHandle<Vec<String>>>);
 
 impl StderrTail {
-    fn drain(child: &mut Child) -> Self {
-        let Some(err) = child.stderr.take() else {
+    fn drain(stderr: Option<std::process::ChildStderr>) -> Self {
+        let Some(err) = stderr else {
             return Self(None);
         };
         let handle = std::thread::Builder::new()
@@ -295,16 +300,23 @@ fn verify_recording(out_path: &str, want_audio: bool) -> Result<(), String> {
 /// Close a recording honestly: zero frames, a failed encoder, and a bad file
 /// are each an error carrying ffmpeg's own reason — never "saved".
 fn finish_recording(
-    mut ff: Child,
+    mut ff: Owned,
     tail: StderrTail,
     recorded: Recorded,
     out_path: &str,
     want_audio: bool,
 ) -> Result<Recorded, String> {
     let frames = recorded.frames;
+    // Past the deadline, dropping `ff` stops the encoder.
     let status = ff
-        .wait()
-        .map_err(|e| format!("ffmpeg did not finish: {e}"))?;
+        .wait_for(FINISH_DEADLINE)
+        .map_err(|e| format!("ffmpeg did not finish: {e}"))?
+        .ok_or_else(|| {
+            format!(
+                "ffmpeg did not finish the file within {} s",
+                FINISH_DEADLINE.as_secs()
+            )
+        })?;
     let stderr = tail.text();
     if frames == 0 {
         return Err(with_reason(
@@ -369,7 +381,8 @@ fn record_monitor(
         return Err("zero output size".into());
     }
 
-    let mut ff = ffmpeg_cmd()
+    let mut command = ffmpeg_cmd();
+    command
         .args(FFMPEG_ERRORS_ONLY)
         .args([
             "-y",
@@ -392,11 +405,11 @@ fn record_monitor(
             out_path,
         ])
         .stdin(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
+        .stderr(Stdio::piped());
+    let mut ff = dpl_proc::supervised::spawn("ffmpeg recorder", &mut command)
         .map_err(|e| format!("ffmpeg spawn failed ({}): {e}", ffmpeg_display()))?;
-    let tail = StderrTail::drain(&mut ff);
-    let mut stdin = ff.stdin.take().ok_or("ffmpeg stdin")?;
+    let tail = StderrTail::drain(ff.take_stderr());
+    let mut stdin = ff.take_stdin().ok_or("ffmpeg stdin")?;
 
     let (recorder, rx) = mon
         .video_recorder()
@@ -1438,12 +1451,12 @@ pub(crate) fn record_monitor_ctl(
     while rx.try_recv().is_ok() {}
     recorder.start().map_err(|_| "recorder start failed")?;
 
-    let mut ff = match ffmpeg_cmd()
+    let mut command = ffmpeg_cmd();
+    command
         .args(&args)
         .stdin(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
+        .stderr(Stdio::piped());
+    let mut ff = match dpl_proc::supervised::spawn("ffmpeg recorder", &mut command) {
         Ok(child) => child,
         Err(e) => {
             // The recorder is already running — put it back to sleep so a
@@ -1452,8 +1465,8 @@ pub(crate) fn record_monitor_ctl(
             return Err(format!("ffmpeg spawn failed ({}): {e}", ffmpeg_display()));
         }
     };
-    let tail = StderrTail::drain(&mut ff);
-    let mut stdin = ff.stdin.take().ok_or("ffmpeg stdin")?;
+    let tail = StderrTail::drain(ff.take_stderr());
+    let mut stdin = ff.take_stdin().ok_or("ffmpeg stdin")?;
 
     let start = Instant::now();
     let mut tick = 0u64;
@@ -1518,7 +1531,7 @@ pub(crate) fn record_monitor_ctl(
     };
     if clock.is_some() && frames == 0 {
         // A segment paused or stopped before any frame arrived holds nothing.
-        let _ = ff.wait();
+        let _ = ff.wait_for(FINISH_DEADLINE);
         let _ = std::fs::remove_file(out_path);
         return Ok(recorded);
     }

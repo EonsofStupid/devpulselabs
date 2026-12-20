@@ -1,8 +1,8 @@
 # ST3: asking to move the library, on the real exe. Profile `st3-portable`
 # runs a copy of the devtools exe in a scratch program folder
 # (`target/st3-proof/portable/`) whose library is with the program. The cell
-# names it, a relative path is refused on the card, a full path shows the
-# plan, and Move it closes the app, which opens again and moves. The last
+# names it, Choose a folder… (answered by the profile's DPL_PICK_FOLDER) shows
+# the plan, and Move it closes the app, which opens again and moves. The last
 # step ends this session, so the move's result is checked on disk: the
 # commands are in docs/plans/portable-storage.md §8 (ST3).
 id = "st3-ask"
@@ -49,18 +49,11 @@ kind = "expect"
 type = "visible"
 
 [steps.expectation.target]
-id = "root/shell.library/folder"
+id = "root/shell.library/choose"
 
-[[steps]]
-kind = "action"
-
-[steps.action]
-type = "fill"
-text = "elsewhere"
-
-[steps.action.target]
-id = "root/shell.library/folder"
-
+# Choose a folder… opens the system's folder browser; in this profile
+# DPL_PICK_FOLDER answers for it. Working out the move runs on its own
+# thread, so its answer takes a moment.
 [[steps]]
 kind = "action"
 
@@ -68,44 +61,7 @@ kind = "action"
 type = "click"
 
 [steps.action.target]
-id = "root/shell.library/check"
-
-# Check works on its own thread, so its answer takes a moment.
-[[steps]]
-kind = "wait"
-milliseconds = 1500
-
-[[steps]]
-kind = "expect"
-
-[steps.expectation]
-type = "visible"
-
-[steps.expectation.target]
-id = "root/shell.library/refused"
-
-[[steps]]
-kind = "capture"
-name = "refused"
-
-[[steps]]
-kind = "action"
-
-[steps.action]
-type = "fill"
-text = 'D:\projects\devpulselabs\target\st3-proof\elsewhere\deeper\DevPULSE'
-
-[steps.action.target]
-id = "root/shell.library/folder"
-
-[[steps]]
-kind = "action"
-
-[steps.action]
-type = "click"
-
-[steps.action.target]
-id = "root/shell.library/check"
+id = "root/shell.library/choose"
 
 [[steps]]
 kind = "wait"

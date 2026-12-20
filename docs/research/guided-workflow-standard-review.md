@@ -4,7 +4,8 @@
 **Baseline:** main `711fc72`, isolated `review/guided-workflow-standard`.  
 **Status:** research and static source review; proposed design, not ratified implementation.  
 **Request:** [R297](../requirements.md#r294--2026-11-01).  
-**Review plan:** [guided-workflow-standard-review](../plans/guided-workflow-standard-review.md).
+**Review plan:** the 2026-11-01 review pass (in git history:
+`git log --all -- docs/plans/guided-workflow-standard-review.md`).
 
 ## 1. Decision
 
@@ -89,10 +90,11 @@ The current browser driver is Rust-owned direct CDP, documented in
 ## 4. Findings to fix before expansion
 
 **Implementation follow-up, 2026-11-02:** F1 is addressed locally by
-[GF1a](../plans/guide-edit-preservation.md), with
+GF1a, with
 [test and executable evidence](../proof/guide-edit-preservation/README.md).
 This is a bounded source-guide editor repair; exported/nested guides refuse.
-F2 and F7 are now addressed locally by [GF1b](../plans/recorder-stop-save.md):
+F2 and F7 are now addressed locally by GF1b
+([evidence](../proof/recorder-stop-save/README.md)):
 generation-tagged bounded work, a Stop barrier, source-preserving retryable Save,
 exclusive recovery leases and native Stop/Save acknowledgements. The
 [evidence](../proof/recorder-stop-save/README.md) records 155 passing affected

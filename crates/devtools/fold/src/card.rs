@@ -5,7 +5,7 @@
 use crate::store;
 use dpl_coldlight::patterns::grant::{fold_card, host_name, FoldAction, FoldDraft};
 use dpl_coldlight::{self as cl, Fluid, Tone};
-use dpl_grant::fold::{FoldRound, FoldStep};
+use dpl_grant::fold::{choices_text, FoldRound, FoldStep};
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -117,6 +117,21 @@ impl Card {
     }
 
     fn act(&mut self, action: FoldAction) {
+        if action == FoldAction::Choose {
+            // The picks are the answer, final as sent: recorded and approved
+            // together, so the asking AI gets them at once.
+            let text = choices_text(self.round.questions(), &self.draft.picks);
+            self.record_all(vec![
+                FoldStep::Answer {
+                    choice: None,
+                    text: text.clone(),
+                    note: String::new(),
+                    picks: self.draft.picks.clone(),
+                },
+                FoldStep::Approve { text, scope: None },
+            ]);
+            return;
+        }
         if action == FoldAction::ApproveEdited {
             let text = self.draft.text.clone();
             self.record_all(vec![
@@ -124,6 +139,7 @@ impl Card {
                     choice: self.draft.choice,
                     text: text.clone(),
                     note: self.draft.note.trim().to_owned(),
+                    picks: Vec::new(),
                 },
                 FoldStep::Approve { text, scope: None },
             ]);
@@ -134,6 +150,7 @@ impl Card {
                 choice: self.draft.choice,
                 text: self.draft.text.clone(),
                 note: self.draft.note.trim().to_owned(),
+                picks: Vec::new(),
             },
             FoldAction::Approve(scope) => FoldStep::Approve {
                 text: self.round.current_text().to_owned(),
@@ -142,7 +159,7 @@ impl Card {
             FoldAction::Reject => FoldStep::Reject {
                 note: self.draft.note.trim().to_owned(),
             },
-            FoldAction::ApproveEdited => return,
+            FoldAction::ApproveEdited | FoldAction::Choose => return,
         };
         self.record(step);
     }

@@ -57,7 +57,8 @@ names, not new callable endpoints. The Arazzo fixture describes hypothetical
 OpenAPI operations; its polling representation is not an event-preserving
 translation of export completion. No API server is created.
 
-See [mapping plan](../../../docs/plans/ui-procedure-mapping-spike.md),
+See the GF0 mapping plan (in git history:
+`git log --all -- docs/plans/ui-procedure-mapping-spike.md`),
 [adoption assessment](../../../docs/research/ui-procedure-standard-adoption.md),
 the fixtures' provenance and the schemas' source/license records. This local
 prototype retains the repository license; no independently reusable SDK or

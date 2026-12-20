@@ -80,7 +80,7 @@ impl ChatWindow {
         self.history_focus = None;
         self.history_page = None;
         self.composer_status = None;
-        self.ai_tab = AiTab::General;
+        self.general_open = true;
         Ok(())
     }
 
@@ -89,7 +89,7 @@ impl ChatWindow {
         self.history_focus = None;
         self.history_page = None;
         self.composer_status = None;
-        self.ai_tab = AiTab::General;
+        self.general_open = true;
     }
 
     pub fn project_provider_views(&self) -> Vec<ProviderView> {

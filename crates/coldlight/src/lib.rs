@@ -3403,6 +3403,12 @@ mod tests {
             "utility-redock",
             // Retired merge 10b: the `+` menu's connectors (MCP servers).
             "connectors",
+            // CS1: the rail's People and Content icons, and the narrow rail's
+            // New chat and General.
+            "people",
+            "content",
+            "new-chat",
+            "general",
             // egui 0.38: the brainstorm board's "break this idea down" button,
             // whose ↳ glyph is in none of the bundled fonts.
             "idea-split",

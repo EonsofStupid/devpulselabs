@@ -29,7 +29,8 @@ Laws:
    `.userdata\index.db` by copy → verify → labeled rename
    (`.migrated-to-userdata`) — never deletion.
 5. `dpl-roots` resolves the library through the explicit CLI/environment
-   drill seam or `roots.toml` beside the executable. No parent walk, CWD
+   drill seam, `roots.toml` beside the executable, or this computer's list
+   of libraries (M8, amended 2026-12-16 below). No parent walk, CWD
    search or silent empty fallback. Boot creates rings only after resolving
    the selected library, and names them in the log (the honesty law).
 
@@ -46,8 +47,9 @@ library or creates a replacement. Looking for a marker does not write files.
 
 New libraries have `common/{cache,temp}` and
 `accounts/me/{content,assets,.userdata,.usr/.ai}`. The three ring meanings
-above stay intact; regenerable shared files use `common`. Creation requires
-an explicit first-launch choice and never overwrites a marker or roots file.
+above stay intact; regenerable shared files use `common`. A computer with
+no library makes one at the first start, with no question (amended
+2026-12-16 below). Creation never overwrites a marker or roots file.
 Composer state writes to `.userdata/composer-state.json`; an existing
 content-root state file is a read-only fallback until migration.
 
@@ -71,14 +73,15 @@ R291 ("stored inside the project properly … you let the person decide"):
   `roots.toml` and an imported `library/` in `<project>`, out of reach of
   `cargo clean`. Exactly those two fixed levels are checked; nothing walks.
   A copied or released executable is unchanged.
-- **Today's rings move in once, on the person's tap.** The first screen's
-  "Bring in my existing library…" plans the move read-only — each of
-  `content/`, `assets/` and `.userdata/` under a chosen folder, with its
-  files and bytes — then copies them to `accounts/me/{content,assets,
-  .userdata}` of a new library the person places, compares every file byte
-  for byte, and publishes `account.json`, `library.json` and `roots.toml`
-  last. Links, a destination that holds files, and a library inside a ring
-  (or the reverse) are refused. On any failure the move removes what it made.
+- **Today's rings move in once, at the first start** (amended 2026-12-16
+  below). On a computer with no library, the move is planned read-only —
+  each of `content/`, `assets/` and `.userdata/` beside the program, with
+  its files and bytes — then they are copied to `accounts/me/{content,
+  assets,.userdata}` of a new library in the program's own `library/`,
+  with the copy shown. Every file is compared byte for byte, and
+  `account.json`, `library.json` and `roots.toml` are published last.
+  Links, a destination that holds files, and a library inside a ring (or
+  the reverse) are refused. On any failure the move removes what it made.
   The source is only read: the old folders stay exactly as they were.
 - `cargo xtask move-library --dry-run <source> [<library>]` prints the same
   plan. The move itself has no command-line form.
@@ -162,11 +165,27 @@ and `.usr/.ai/`.
   - **The index takes one operation at a time in a process,** and a locked
     database is never set aside as corrupt.
 
+## Amendment 2026-12-16 — the first start opens a library by itself (#386)
+
+- **This computer remembers its libraries** (M8, #356): `libraries.json`
+  in the machine-local state folder. A library opens from the seam, then
+  `roots.toml` beside the program, then this computer's last library.
+- **When none gives one, nothing asks.** The first start makes "My
+  library" in the program's own `library/` (a build's project, ST1b) and
+  opens it. Old-layout folders beside the program are brought in first, as
+  ST1b says, and left as they were. A page asks only when that fails.
+- **Every folder is chosen in the system's folder browser;** no path is
+  typed. Locate… on the Disconnected page, and the Library card's Choose a
+  folder… (a move), Open another library… and Add a folder… all open it.
+
 Precedent: Unreal `Saved`/`Intermediate`/`Content`, Resolve
 cache/media-pool/gallery, Lightroom ingest/catalog/library. Embedded
 Turso (metadata) + in-process Arrow/DataFusion over Parquet (analytics)
-is the right-sized standalone stack — ClickHouse/Postgres rejected as
-servers in a portable app.
+was the right-sized standalone stack when this was written, with
+ClickHouse and Postgres rejected as servers in a portable app. Since
+2026-12-08 the app carries its own Postgres 19 beside it (R312,
+`plans/backend-postgres.md` §3.9), and the library index moves onto it
+with BE4.
 
 ## Amendment 2026-08-03 — analytics is DataFusion, not DuckDB
 

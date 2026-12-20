@@ -15,30 +15,6 @@ use dpl_ai_core::session::ProviderSessionId;
 use dpl_ai_core::turn::TurnId;
 use std::fmt;
 
-/// Stable top-level Chat modes. Each domain owns independent selection,
-/// draft, scroll, unread, and overlay state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub enum ChatDomain {
-    #[default]
-    Ai,
-    /// The operator's content — shows, episodes, and their slide spines.
-    /// Its own domain because it is neither AI's nor Social's: Chat is the
-    /// point of operations for the content, not a place content is filed
-    /// under a provider.
-    Content,
-    Social,
-}
-
-impl ChatDomain {
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Ai => "AI",
-            Self::Content => "Content",
-            Self::Social => "Social",
-        }
-    }
-}
-
 /// The address of one episode in the seeds+content union.
 ///
 /// The grammar is the harness grammar the Workbench already accepts:
@@ -450,18 +426,6 @@ mod tests {
     #[test]
     fn typed_session_identity_has_a_stable_display_form() {
         assert_eq!(ChatSessionId(42).to_string(), "chat-42");
-    }
-
-    #[test]
-    fn ai_is_the_default_chat_domain() {
-        assert_eq!(ChatDomain::default(), ChatDomain::Ai);
-        assert_eq!(ChatDomain::Social.label(), "Social");
-    }
-
-    #[test]
-    fn content_is_a_domain_with_its_own_label() {
-        assert_eq!(ChatDomain::Content.label(), "Content");
-        assert_ne!(ChatDomain::Content, ChatDomain::Ai);
     }
 
     #[test]

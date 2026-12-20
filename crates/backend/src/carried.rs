@@ -137,9 +137,29 @@ fn answers(setup: &Setup, port: u16) -> bool {
 }
 
 fn free_port() -> Result<u16, BackendError> {
-    (FIRST_PORT..FIRST_PORT + 200)
+    free_port_in(FIRST_PORT..FIRST_PORT + 200)
+}
+
+/// The first free port in `preferred`. Something else can hold that whole
+/// range (Windows' host network service reserves blocks of ports for WSL and
+/// containers, and they show in no list), so then the system names one.
+fn free_port_in(preferred: std::ops::Range<u16>) -> Result<u16, BackendError> {
+    let start = preferred.start;
+    preferred
+        .into_iter()
         .find(|port| std::net::TcpListener::bind(("127.0.0.1", *port)).is_ok())
-        .ok_or_else(|| failed("a free port", format!("none from {FIRST_PORT}")))
+        .or_else(|| {
+            std::net::TcpListener::bind(("127.0.0.1", 0))
+                .and_then(|listener| listener.local_addr())
+                .map(|address| address.port())
+                .ok()
+        })
+        .ok_or_else(|| {
+            failed(
+                "a free port",
+                format!("none from {start}, and the system offered none"),
+            )
+        })
 }
 
 /// Makes the data folder with the secret; no server runs yet.
@@ -366,6 +386,32 @@ pub fn stop(setup: &Setup, home: &Path) -> Result<(), BackendError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every preferred port taken: the system names a free one instead.
+    #[test]
+    fn a_taken_range_still_finds_a_port() {
+        let held: Vec<std::net::TcpListener> = (0..3)
+            .map(|_| std::net::TcpListener::bind(("127.0.0.1", 0)).expect("a port"))
+            .collect();
+        let ports: Vec<u16> = held
+            .iter()
+            .map(|listener| listener.local_addr().expect("an address").port())
+            .collect();
+        // A range made only of the held ports, when they happen to be
+        // consecutive; otherwise just the first, which is held either way.
+        let first = ports[0];
+        let range = if ports.windows(2).all(|pair| pair[1] == pair[0] + 1) {
+            first..first + 3
+        } else {
+            first..first + 1
+        };
+        let port = free_port_in(range.clone()).expect("a free port");
+        assert!(
+            !range.contains(&port),
+            "{port} is in the held range {range:?}"
+        );
+        assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    }
 
     #[test]
     fn the_data_folder_is_named_by_major_and_platform() {

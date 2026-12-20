@@ -1,8 +1,10 @@
 # Move and organize: components on one pattern, data in `.userdata`
 
 **R311 (2026-11-24/25), R316 (2026-11-30).** **Status:** M1 (#333), M2
-(#339), M6 (#334) and M7 landed. M8 was amended and approved on 2026-12-08
-(§4.4) and is being built; M3–M5 follow.
+(#339), M6 (#334), M7 and M8 (#356, §4.4) landed. Since #386 (2026-12-16)
+the first start on a computer with no library brings the old folders in by
+itself; the operator's library came into `library\` that day. M3–M5
+follow.
 
 This is the one work queue for the move. It does not restate design that
 already has an owner: component layout is
@@ -193,23 +195,24 @@ build. Approved through the card unchanged (round
 `question-1796775325960-60332`).
 
 **Ground truth (read in the code 2026-12-08):**
-- "Bring in my existing library" is built: it copies, checks every file byte
-  for byte, writes `library.json` last, and never deletes the source. A move
-  is a dry run first, then **Move it**.
+- Bringing in the old folders is built: it copies, checks every file byte
+  for byte, writes `library.json` last, and never deletes the source. Since
+  `open-and-browse` (2026-12-16) it runs by itself at the first start on a
+  computer with no library, with no question.
 - Locations (ST5) let a drive, a share or any folder join the library in
   place. They are remembered and reconnect on their own when they come back,
   even on another drive letter. Extending a library needs no build.
-- **Three gaps make a window ask:**
-  1. **A library is remembered only by a program folder** (`roots.toml`
-     beside the exe), and none exists. The release exe asks today, and so
+- **Three gaps made a window ask** (M8 closed them):
+  1. **A library was remembered only by a program folder** (`roots.toml`
+     beside the exe), and none existed. The release exe asked, and so
      would any unzipped copy.
-  2. **The dev run hardcodes the library:** `cargo xtask dev` passes
-     `--content-root <checkout>\content`, so it opens as a "Test library".
-     The drive MCP looks for the seam token at `<checkout>\.userdata` for
+  2. **The dev run hardcoded the library:** `cargo xtask dev` passed
+     `--content-root <checkout>\content`, so it opened as a "Test library".
+     The drive MCP looked for the seam token at `<checkout>\.userdata` for
      the same reason.
-  3. **The bring-in does not re-point locations.** A location is recorded
-     relative to the library; after the move it would point somewhere else
-     (the operator's two themeforest folders would break).
+  3. **The bring-in did not re-point locations.** A location is recorded
+     relative to the library; after the move it would have pointed somewhere
+     else (the operator's two themeforest folders would break).
 
 **Design:**
 1. **This computer remembers its libraries** (`portable-storage.md` §4.2):
@@ -219,7 +222,9 @@ build. Approved through the card unchanged (round
      written through `.tmp` and a rename. It holds no secrets.
    - **Opening order:** a seam (`--content-root`/`CONTENT_ROOT`), then the
      program folder's `roots.toml`, then this computer's last library, then
-     the first-launch pages.
+     the first start (#386): old-layout folders beside the program are
+     copied into its `library\`, or a new "My library" is made there. A page
+     asks only when that fails.
    - A library opened from the list is treated as linked: it is looked for
      on other drive letters, and when it is away, the Disconnected page names
      it and offers Locate.
@@ -229,9 +234,9 @@ build. Approved through the card unchanged (round
    - Locate… in a program folder that opened its library from the list
      points the list at the folder it finds, so no `roots.toml` appears
      beside an exe that never had one. Everywhere else Locate… replaces the
-     program folder's `roots.toml`, as before. The first-launch choices
-     (and "Use a library on this machine", which shows them) write
-     `roots.toml` as before; the library they open then goes on the list.
+     program folder's `roots.toml`, as before. The first start, and "Use a
+     library on this machine" on the Disconnected page, write `roots.toml`
+     as before; the library they open then goes on the list.
    - A copy that opened its library from the list can't move it ("Move it
      from the DevPULSE you set it up with"): a move rewrites the program
      folder's `roots.toml`, and that copy has none.
@@ -247,10 +252,13 @@ build. Approved through the card unchanged (round
 3. **The bring-in re-points locations:** `locations::rebase` runs in the
    copy after the byte check and before `library.json` is published, as the
    move between drives already does (`switch.rs`).
-4. **The operator's move:**
+4. **The operator's move** (done 2026-12-16):
    - `cargo xtask move-library --dry-run <checkout>` lists every folder,
-     file count and size;
-   - the operator checks it, then taps **Move it** in the app;
+     file count and size; the copy itself runs only in the app;
+   - since #386 the first start on a computer with no library copies the
+     old folders beside the program into its `library\`, showing the copy,
+     with no question; the dev run's first start brought the operator's
+     library into `D:\projects\devpulselabs\library` that way;
    - the old tree is left untouched until the operator deletes it.
 5. **The layout is corrected** to the AI home ruled on 2026-12-06
    (`ai-folder.md`): `accounts\me\.userdata\.ai\`, not `.usr\.ai` (§4.3).
@@ -295,7 +303,7 @@ does `.userdata\chat` (an older AI home, already carried into
 | **M5** | Interactive | checklist, reveal, choice, quiz, cost-meter, predict, drag-match, stats (a card flips to its detail), code (Copy holds "Copied"); interaction state moves to `state.rs`, live on the deck and at rest in thumbnails and the editor | their structs and `ui()`s; the `SlideTemplate` trait and `contract::instantiate` once nothing implements it |
 | **M6** | The AI home in the code (built; `.usr/.ai`, moved to `.userdata/.ai` on 2026-12-06) | `dpl-roots`: `Layout.ai` at `.usr/.ai`, `ai_root()`, the one-time carry; provider accounts, provider profiles and the role and room library write under it | `.aidata`, `aidata_root()`, the three AI paths under `userdata_root()` |
 | **M7** | Chats per project (built) | chats and each project's provider sessions under the AI home's `projects\<id>\`; the project folder keeps only the link | the archive body under `<project>\.devpulse\chat` |
-| **M8** | The library registered once, then the operator's move (§4.4) | this computer's `libraries.json`, read after `roots.toml`; the dev run and the drive MCP open the registered library; the bring-in re-points locations; then the dry run and the operator's **Move it** into this layout | the dev run's `--content-root <checkout>\content`; the drive's `<checkout>\.userdata\seam.json` |
+| **M8** | The library registered once (built, #356), then the operator's move (done at the first start, #386; §4.4) | this computer's `libraries.json`, read after `roots.toml`; the dev run and the drive MCP open the registered library; the bring-in re-points locations; then the dry run, and the first start's copy into this layout | the dev run's `--content-root <checkout>\content`; the drive's `<checkout>\.userdata\seam.json` |
 
 Order: M1, then M2 to M5, then M6 to M8. M6 does not depend on M2 to M5 and
 can go first if the operator wants the data folders before the components.
@@ -398,7 +406,8 @@ place. M6's carry is the pattern: copy, verify, leave the source untouched.
   - the bring-in re-points a location to the same folder and only reads
     the source.
 - **The page, headless:** Move it re-points a location (the location test
-  added to `move_it_brings_the_folders_in_and_opens`).
+  added to `move_it_brings_the_folders_in_and_opens`; since #386 it is
+  `the_first_start_brings_the_old_folders_in_and_opens`).
 - **xtask:** the dev run passes no library unless asked, and its line names
   the registered library, or says the window will ask.
 - **Real exe, scratch only** (`target/m8-proof/`, a scratch `LOCALAPPDATA`):

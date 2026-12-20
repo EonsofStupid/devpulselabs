@@ -24,8 +24,9 @@ Today (read 2026-11-18):
   - `dpl_ai_profiles::SUPPLEMENTS` has three fixed rows: Clyffy,
     "Add local provider" and "Add custom provider".
   - `ProviderConfigurationKind { Local, Custom }` gives each kind its own
-    rules (loopback only, HTTPS only), its own copy in
-    `crates/chat/window/src/lib.rs:6260-6330` and its own DB value.
+    rules (loopback only, HTTPS only), its own copy in the configuration
+    dialog (`provider_configuration_overlay` in
+    `crates/chat/window/src/lib.rs`) and its own DB value.
   - A saved profile holds a name, an endpoint and a model, and nothing else.
     It cannot chat: "Its compatible transport adapter is not qualified yet."
 - **No AI can be reached over HTTP.** ADR-011 makes `ureq` the single outbound
@@ -60,9 +61,9 @@ Today (read 2026-11-18):
 | Catalog loader | `crates/ai/core/src/catalog.rs` | It parses the registry and the overlay at build time (`include_str!`), checks `schema == "dpl.ai-catalog/1"`, and leaks to `'static`. It refuses duplicates, unknown capabilities, upper-case needles, and a desktop entry with an adapter. |
 | Capability vocabulary | `crates/ai/core/src/capability.rs` | 22 stable slugs. A target capability is "intended"; it is qualified only by what the runtime advertises at connect (`qualified_capabilities`). |
 | Runtime contract | `crates/ai/core/src/adapter.rs` | `ProviderRuntime`: commands in, events out, never blocking. It has a typed `RuntimeFailureKind`. Any new transport implements this. |
-| Profiles | `crates/ai/profiles/src/lib.rs` | Turso `chat/provider-profiles.db`; table `chat_provider_profiles(profile_key, kind, display_name, endpoint, model)`. Kinds are `local` and `custom`. |
-| Profile UI | `crates/chat/window/src/lib.rs:6078-6130, 6260-6330` | More AIs → "ADD A PROVIDER" lists the two Configure supplements; the dialog has three text fields. |
-| Host wiring | `crates/app/src/chat.rs:817-851, 1899` | The store opens only when the provider runtime is enabled; `HostIntent::SaveProviderProfile`. |
+| Profiles | `crates/ai/profiles/src/lib.rs` | The backend's table `ai.provider_profiles(key, kind, display_name, endpoint, model)` (BE2, `crates/backend/migrations/V0003__ai.sql`). Kinds are `local` and `custom`. |
+| Profile UI | `crates/chat/window/src/lib.rs` (`catalog_sections`, `provider_configuration_overlay`) | **Add an AI** in the rail opens the provider catalog; its "ADD A PROVIDER" section lists the two Configure supplements, and each opens a dialog with three text fields. |
+| Host wiring | `crates/app/src/chat.rs` (`save_provider_profile`), `crates/app/src/chat/stores.rs` | Profiles arrive once the backend answers; `HostIntent::SaveProviderProfile` saves through the backend's worker. |
 | Prior art: ACP registry | `FORMAT.md` (AH1 plan §3) | Per agent: `distribution` by `binary` (per target: archive, cmd, args, env, sha256), `npx` or `uvx`. This is the **stdio agent** minimum. |
 | Prior art: models.dev | `github.com/sst/models.dev`, fetched 2026-11-18 | Provider: `name`, `env[]` (auth variables), `doc`, `api` (base URL, "required with openai-compatible"). Model: `modalities{input,output}`, `capabilities{tools,reasoning,…}`, `limit{context,input,output}`, `cost{input,output,cache}`, `open_weights`, `release_date`, `knowledge`, `status`. This is the **documented model** shape we align field names with. |
 | Prior art: OpenAI-compatible HTTP | Hugging Face Inference Providers docs, fetched 2026-11-18 | `https://router.huggingface.co/v1`, `Authorization: Bearer <HF token>`, `GET /v1/models` lists models with context length and pricing. vLLM, OpenRouter and most vendors speak the same request. |
@@ -166,9 +167,9 @@ The schema stores only a **reference**, never a key:
 
 ### 4.5 The "Add an AI" flow (ColdLight, touch-first, tooltips on every control)
 
-More AIs replaces "ADD A PROVIDER" and its two rows with one row, **Add an
-AI**. It opens a dialog with three short steps. The operator never picks a
-protocol or a product:
+**Add an AI** in the rail opens the provider catalog. There, "ADD A
+PROVIDER" and its two rows become one row that opens a dialog with three
+short steps. The operator never picks a protocol or a product:
 
 1. **Where is it?** One field takes:
    - a web address on this computer, the network or the internet, any host and
@@ -205,10 +206,11 @@ protocol or a product:
    are prefilled, and **More details** opens the documented blocks (4.2).
    Save is enabled only when the test has passed.
 
-A saved AI shows in More AIs beside the built-in ones, in the same row and
-state model, with **Edit**, **Test again** and **Remove**. It earns a tab once
-it is Ready, like every other AI. Frontier and local AIs sit in the same list,
-the same way, so any of them can back Clyffy or join a room later.
+A saved AI shows in the provider catalog beside the built-in ones, in the
+same tile and state model, with **Edit**, **Test again** and **Remove**. Once
+it is Ready and activated it is in the rail, like every other AI. Frontier
+and local AIs sit in the same list, the same way, so any of them can back
+Clyffy or join a room later.
 
 ### 4.7 Find on this computer
 
@@ -288,7 +290,7 @@ The generic `acp` runtime stays A2b, as approved.
   drill names one):
   - Find, or type its address;
   - Test connection detects `openai-chat` and lists its models;
-  - save it, and it shows in More AIs;
+  - save it, and it shows in the provider catalog;
   - in AH2b, one real streamed reply.
   CI has no such server, so this drill runs on this laptop and its evidence
   goes in §8.

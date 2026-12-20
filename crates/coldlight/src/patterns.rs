@@ -19,6 +19,45 @@ use egui::{
     Stroke, TextStyle, Ui, UiBuilder, Vec2,
 };
 
+/// How long an accordion section takes to open or close, in seconds.
+pub const UNFOLD_SECONDS: f32 = 0.18;
+
+/// How far an accordion section is open, from 0 to 1, animated toward
+/// `open`. The caller holds which sections are open: the hub rail opens one
+/// at a time, the chat rail several.
+pub fn unfold(ctx: &egui::Context, id: Id, open: bool) -> f32 {
+    ctx.animate_bool_with_time(id, open, UNFOLD_SECONDS)
+}
+
+/// An accordion section's body: `full_height` scaled by `factor` (from
+/// [`unfold`]), revealed from the top so the section opens downward and
+/// pushes what follows. The rows sit on a recessed plate, visibly a layer
+/// below the rail. Returns the part on screen, or `None` while closed.
+pub fn accordion_body(
+    ui: &mut Ui,
+    factor: f32,
+    full_height: f32,
+    add_rows: impl FnOnce(&mut Ui),
+) -> Option<Rect> {
+    if factor <= 0.001 {
+        return None;
+    }
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, full_height * factor), Sense::hover());
+    let full = Rect::from_min_size(rect.min, Vec2::new(width, full_height));
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .max_rect(full)
+            .layout(Layout::top_down(Align::Min)),
+    );
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    child
+        .painter()
+        .rect_filled(full, CornerRadius::same(crate::RADIUS_SM), surface::BASE);
+    add_rows(&mut child);
+    Some(rect)
+}
+
 /// The treatment every pattern here dresses in: the quiet workhorse plate
 /// with a hard offset shadow and no blur. Its `Active` state is the one
 /// selected control on a surface (tone edge, tone wash).

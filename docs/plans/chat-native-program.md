@@ -237,7 +237,7 @@ window.
 | R15 | The Providers control: ink-bleed hover, thumbnails, provider modal | same, l.24-34 |
 | R16 | **Clyffy**: face of the AI; not in group chat; own session, powered by any provider | same, l.239-241; `docs-history-2026-10-12:docs/plans/chat-boundary.md:5-13` |
 | R17 | A **secondary cockpit**: load routes, **popup windows**, **task windows** that minimize and restore | `docs-history-2026-10-12:docs/plans/providers-presence-and-the-brain.md:281-285` |
-| R18 | **Chat owns its store** | `adr-017-provider-capability-registry.md:156` |
+| R18 | **Chat owns its store** | `adr-017-provider-capability-registry.md:154` |
 | R19 | **Chat separated from AI**; AI powers the platform; social later | `docs-history-2026-10-12:docs/plans/ai-chat-social-separation.md:10-12`; `docs-history-2026-10-12:docs/plans/chat-boundary.md` |
 | R20 | **Commands work, Enter sends**: `/route`, `/model`, `/routines`, with guided values | `docs-history-2026-10-12:docs/plans/chat-boundary.md:5-13` |
 | R21 | If ChatGPT is active it **shows active and I can chat** | `docs-history-2026-10-12:docs/plans/codex-conversation-transport.md:10-11,230` |
@@ -295,8 +295,8 @@ new crate:
 crates/chat/window/src/
   lib.rs            ChatWindow — composes the screen from the modules below
   launcher.rs       status-bar launcher (the WindowAccessory hookup)
-  tabs.rs           provider tabs (R7, R31, R34) — presence dot, unread badge
-  sidebar.rs        the extended sidebar: that provider's sessions, general + per project (R31, R9)
+  open_chat.rs      the bar naming the open chat, renamed in place (CS1)
+  rail.rs           the rail: each activated AI and its chats, general + per project; People and Content (CS1; R31, R9)
   conversation.rs   message list, streaming text + caret, tool/result rows
   composer.rs       text field, Enter sends (R20), chips (Assist, Attach, Media, model), route chip (R3)
   commands.rs       /route /model /routines typeahead with guided values (R20)
@@ -591,13 +591,15 @@ the order.
    re-vendored and the version gate re-pinned.
 2. **CW2: Claude Code on the operator's subscription.** A4.
 3. **CW3: the shared room.** C1 (the chat store), the room of §4.3.7
-   (participants; every turn carries the room's transcript) and tabs as
-   conversations (New, Close, Clear). **Amended 2026-10-20 (R284; operator
+   (participants; every turn carries the room's transcript) and
+   conversations (New, Close, Clear; since CS1 a conversation is a chat in
+   the rail, never a tab). **Amended 2026-10-20 (R284; operator
    rulings "Approve" and "Council"):** CW3 is built as the rooms passes, each
    with its own plan:
    - **RM1** the library as data (schemas, built-ins, the operator's files,
      the Rooms & roles view);
-   - **RM2** the room log (absorbs C1 and the tabs);
+   - **RM2** the room log (absorbs C1 and the conversation list, which is
+     the rail since CS1);
    - **RM3** participants, the context packet, and local endpoints;
    - **RM4** Council, the first room that runs;
    - **RM5** Brainstorm, Author + Critic, Router, then Debate.
@@ -757,8 +759,9 @@ for the look.
    - **signed in**, from the vendor's own status command.
 
    Each one shows plainly what it can do here.
-2. **A general chat by default.** Tabs drill down per provider. Picking one (for
-   example Claude) lets the operator attach the current project to that session.
+2. **A general chat by default.** Each activated AI unfolds its chats in the
+   rail (CS1, §4.8.5). Picking one (for example Claude) lets the operator
+   attach the current project to that session.
 3. **Trust first.** Before any AI can read or write in a folder, a built-in prompt
    asks once per project, in the spirit of VS Code's workspace trust. The answer is
    remembered, and the AI is denied until it is given.
@@ -833,8 +836,10 @@ for the look.
 | Look and accessibility | ColdLight `roles.json` chat surface (K2) + C2a patterns | Raw colour leaves `chat/window`. An accessibility checklist goes into every pilot scenario. |
 
 #### 4.8.4 Passes, in order (one PR each; recording-for-AI alternates)
-1. **KB** (landed, #326) — the chat defects: Codex Ready, Grok sign-in, the compact tab bar.
-2. **C2b** (landed) — general chat by default, the tab model, the composer + menu
+1. **KB** (landed, #326) — the chat defects: Codex Ready, Grok sign-in, the
+   compact tab bar (CS1 deleted the tabs for the rail).
+2. **C2b** (landed) — general chat by default, provider tabs (CS1 deleted
+   them for the rail), the composer + menu
    with modes, the ColdLight chat surface, and the accessibility checklist.
 3. **AH1** (landed, #329 and AH1b) — the AI catalog as data (ACP registry), installed / running /
    signed-in detection, desktop tells, and the trust prompt.
@@ -862,13 +867,13 @@ owed). Each is one pass, after §4.8.4's.
 
 | Pass | What | Done when |
 |---|---|---|
-| **CS1** | **The window's layout**, ruled 2026-12-15 (§4.6, decision 7; designed below). `accordion` is lifted out of the shell rail (`crates/shell/src/lib.rs`) into `cl::patterns`. | As in the design below. |
+| **CS1** | **The window's layout**, ruled 2026-12-15 (§4.6, decision 7; designed below). `accordion` is lifted out of the shell rail (`crates/shell/src/lib.rs`) into `cl::patterns`. | **Landed 2026-12-15 (#385).** As in the design below. |
 | **CS2** | **The project axis.** Sessions group as General, then per project, from `IndexedSession.workspace`. A project is its git repository root, never the working-directory string. | Two projects and General each list only their own sessions. |
 | **CS3** | **The context boundary.** A session carries a `ContextScope` (`General` or `Project(id)`), the only way to address stored context. General cannot reach a project, and a project cannot reach another. Lands before any context is written. | A test that addresses across scopes is refused. |
 | **CS4** | **Platform AI.** The first consumer of `providers_that_can` (`crates/fabric/src/lib.rs`) outside chat: a hub asks for a capability and runs a turn. This is pass C4's proof. | A non-chat surface runs a real turn. |
 | **CS5** | **The chat cache.** Moka (already in the workspace, `crates/estate`) in `chat/store`, bounded and timed, keyed by scope, after CS2 and CS3. Its dependency ceiling is amended on purpose. | A cached read never crosses a scope. |
 | **CS6** | **API keys as first-class.** An active API profile behaves like an active subscription: it is in the rail and unfolds its sessions. Keys stay `${VAR}` references. | An API profile's sessions open like a subscription's. |
-| **C4a** | **Shared conversation context.** The operator previews selected saved context and continues it with a named second AI. Each AI keeps its own native session; DevPULSE links the two ids and sends a bounded snapshot through the destination's normal turn. Earlier tool output is context, never a tool request; a changed workspace or revision needs a fresh preview; too large or unsupported is refused visibly. | A real Codex → Claude continuation uses the selected context; switching tabs alone sends nothing; a restart keeps both ends and the handoff's provenance. |
+| **C4a** | **Shared conversation context.** The operator previews selected saved context and continues it with a named second AI. Each AI keeps its own native session; DevPULSE links the two ids and sends a bounded snapshot through the destination's normal turn. Earlier tool output is context, never a tool request; a changed workspace or revision needs a fresh preview; too large or unsupported is refused visibly. | A real Codex → Claude continuation uses the selected context; switching chats alone sends nothing; a restart keeps both ends and the handoff's provenance. |
 
 **CS1, the window's layout (ruled by the operator 2026-12-15; their words
 await a requirement card).** Anyone, technical or not, sees where they are
@@ -901,7 +906,8 @@ cannot be used.
     the top bar follows;
   - it opens the People and Content overlays;
   - no tab row remains, and every control has a tooltip and a pilot id;
-  - the operator approves the real window before it merges.
+  - the operator looks at the real window. It merges on the local gate
+    first (R304; the operator, 2026-12-15: merge on green).
 - **Asked and answered (2026-12-15):**
   - the channel name is the open chat's title;
   - People and Content are rail icons, with counts on hover and an overlay
