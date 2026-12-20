@@ -9705,9 +9705,16 @@ mod tests {
                 window,
             );
         harness.run_steps(2);
-        // The narrow rail's Add an AI opens the catalog.
+        // The narrow rail's Add an AI opens the catalog. The catalog is a new
+        // area, which egui lays out a frame after it opens (0.38): step until
+        // it is there, never past ten frames.
         harness.get_by_label("Add an AI").click();
-        harness.run_steps(2);
+        for _ in 0..10 {
+            if harness.query_by_label("AI provider catalog").is_some() {
+                break;
+            }
+            harness.step();
+        }
         // Scroll the row to the end, as a person would, then tap the last AI.
         harness
             .get_by_role_and_label(egui::accesskit::Role::Button, last)
