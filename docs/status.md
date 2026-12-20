@@ -218,15 +218,9 @@ shows **Bring in my existing library…**; **Move it** brings it into
 **Dependencies and portable build.** #362 integrated 18 of Dependabot #359's 23 updates. These include `process-wrap` 11, `windows-sys`
   0.101, `jsonschema` 0.61, `agent-client-protocol` 5.7 and `toml` 1.2.
   #363 subsequently updated `serde` and `process-wrap`. Its local and three hosted gates passed. The merged `main` run passed on all three platforms.
-- **egui stays at 0.36.** #359 moved `egui` to 0.38 but `eframe` and
-  `egui-wgpu` only to 0.37, so it failed on all three lanes. The whole
-  family at 0.38 is a migration in its own right:
-  - `egui::Event::Screenshot` is gone, and the screenshot harness and
-    EguiPilotAI use it;
-  - `Id::new` is deprecated at 623 call sites in 50 files;
-  - `WidgetType` became `Role`.
-
-  Dependabot now holds the egui family's minors for that milestone.
+- **egui moved to 0.38 in its own milestone** (#383, above). Dependabot
+  still holds the family's minors, because each one breaks the API and is
+  its own milestone.
 - **The forge's merged branches are deleted.** All nine were the exact
   heads of merged PRs (#350–#361), and the forge's `main` is now GitHub's.
 - The portable copy at `C:\DevPULSE Test` was verified at #362. Its two executables matched the checkout release, all six depot tools verified, and the native bring-in page opened against scratch state.
@@ -425,9 +419,14 @@ commit as the audit table.
 2. **Scenarios are not hermetic.** Chains share scratch libraries under
    `target/eguipilotai/`. They pass in their documented order on fresh
    libraries, and fail when run alphabetically over old state.
-3. **EguiPilotAI cannot photograph a child window.** eframe delivers no
-   screenshot for an immediate or a deferred viewport, so
-   `platform-sees-providers` and `providers-control` fail.
+   - All 88 run alphabetically from clean state (2026-12-15): 51 pass on
+     `main` (egui 0.36) and 51 on egui 0.38.
+   - The Author chain (`ls2a`, 13 runs in order) also fails at random: on
+     both builds, the Templates shelf is sometimes missing after tapping
+     Make, at different steps each time (7 of 13 failed on each).
+3. *Fixed by egui 0.38 (2026-12-15):* EguiPilotAI now photographs a child
+   window, and `platform-sees-providers` and `providers-control` pass. The
+   number stays, because landed plans cite this list by number.
 4. **Rescan sees only the top of `content/inbox`** (`scan_inbox`,
    `crates/index/src/lib.rs:465`).
 5. **`content/artifacts.db.corrupt`** (2026-07-24). Never delete it. Not
@@ -486,8 +485,19 @@ commit as the audit table.
     - The worst crates: chat window, Coach hub and Workbench.
     - It is baselined, so `cargo green` fails on any increase; each count
       can only go down from here.
+23. **A debug build dies under EguiPilotAI on this laptop** (2026-12-15).
+    - It happens about a second after the pilot attaches, inside the
+      Direct3D 12 debug layer that wgpu turns on in debug builds. The crash
+      is either exception `0x87d` or an access violation in `D3D12Core.dll`.
+    - The same crash hit an egui 0.36 debug build on 2026-12-13, so it
+      predates egui 0.38.
+    - OBS's capture hook is loaded into the app. It is suspected, not
+      proven.
+    - Runs pass with `WGPU_VALIDATION=0` or `WGPU_BACKEND=vulkan`. One
+      plain debug run, without the pilot, did not crash.
 
 **Fixed:**
+- EguiPilotAI unable to photograph a child window (egui 0.38, #383);
 - an approval card staying open after its asker gave up, and reads waiting behind an open card (D1);
 - the agent seam answering any request with no check (D0: a token for each launch);
 - `cargo green` never checking the devtools feature (A2);
@@ -564,22 +574,26 @@ commit as the audit table.
 1. **Chat, before new room implementation (R319).** Resolve the outstanding native drill findings. Then qualify a real provider turn and native resume, and reconcile the shared room log, participant identity, and each participant’s native session reference with BE3. The room acceptance test is a shared exchange followed by a restart and continuation in the same provider sessions.
 2. **The operator's Move it** (in the test build); then M8's done-when
    checks on the real library. Then the USB check and `video`/`audio`.
-3. **The egui 0.38 migration,** a milestone with its own plan: the whole
-   family at once, the screenshot harness and EguiPilotAI on the new
-   capture API, and `Id::new` at 623 call sites.
-4. **The forge's speed,** a `forge-ci.md` amendment for approval. In
-   run 23 the Windows lane's release build took 9m12s of its 12 warm
-   minutes (Linux 49s, this laptop 1m46s, for the same one crate). The
-   suspect to test is Defender's real-time scan, which has no process
-   exclusions. The amendment also covers the keep-up timer and
-   `forge-status` crashing on a commit the forge never ran (`null`
-   statuses).
-5. **D1's live allow,** when the operator is at the app (one minute).
-6. **BE3:** chats on the backend, live through Dragonfly.
-7. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
+3. **The forge's speed,** a `forge-ci.md` amendment for approval.
+   - On the Windows runner itself, the app crate's release build alone took
+     650 s (2026-12-15). The same crate builds in 49 s on Linux and about
+     1m40s on this laptop.
+   - The suspect is Defender's real-time scan, which has path exclusions
+     but no process exclusions. Adding process exclusions on the runner was
+     blocked in auto mode, so it waits for the operator's word. A Dev Drive
+     (ReFS, performance mode) is the alternative.
+   - The amendment also covers:
+     - the keep-up timer;
+     - `forge-status` crashing on a commit the forge never ran (`null`
+       statuses);
+     - the release rebuild of `xtask` at the start of every run, about
+       1.5 minutes.
+4. **D1's live allow,** when the operator is at the app (one minute).
+5. **BE3:** chats on the backend, live through Dragonfly.
+6. **D2,** then **BE4** (Turso removed), **A4** (dev stats), **D3**, **D4**,
    **BE5 to BE7**, then **A5**.
-8. **(b)**, then **(c)**, the remaining test audit, and **M3–M5**, the components.
-9. **The seeds beside the exe:** `find_upward` still finds the repo's
+7. **(b)**, then **(c)**, the remaining test audit, and **M3–M5**, the components.
+8. **The seeds beside the exe:** `find_upward` still finds the repo's
    `seeds/` by walking up from the exe; it needs its own plan.
 
 ## Hazards outside this repo
