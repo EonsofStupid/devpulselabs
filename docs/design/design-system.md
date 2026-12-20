@@ -65,7 +65,7 @@ for egui and is the whole point of §5.
 ## 0.5 The platform contract — what egui 0.38 actually gives us
 
 *Added 2026-08-09 against egui 0.35; re-checked 2026-12-15 against
-`~/.cargo/registry/src/*/egui-0.38.1/src` (plan `egui-038.md`). Version pinned in
+`~/.cargo/registry/src/*/egui-0.38.1/src` (the egui 0.38 milestone). Version pinned in
 `Cargo.toml`. The API changes that move code are in the `egui-build` skill.*
 
 You cannot design a system on a platform you are guessing about. This section
