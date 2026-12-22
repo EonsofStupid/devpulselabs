@@ -183,6 +183,7 @@ skipped for now** ("we will focus on fixing what exists first").
 
 | Plan | State |
 |---|---|
+| [Charts](plans/charts.md), R311, R323 | M4 in flight on `feat/charts-m4`. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M3, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M4 (charts) and M5 (interactive) next. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | BE1, BE2, BE-C landed; BE3 (chats), BE4 (index), BE5–BE7 owed. |
 | [Internal build](plans/internal-build.md), R312, R313 | No code. |
