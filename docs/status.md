@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-19
+updated: 2026-12-21
 active_lane: component-library
 dirty: false
 ---
@@ -12,103 +12,57 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 → [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-19)
+## Now (2026-12-21)
 
-**egui 0.38 (#390): the whole egui family at once, with its design pass.**
-- **One version:** `egui`, `eframe`, `egui-wgpu`, `egui_extras` and
-  `egui_kittest` are at 0.38, with no deprecated call left (Clippy denies
-  warnings). Dependabot still holds the family's minor versions: each one
-  breaks the API, so each is its own milestone with a design pass.
-- **The API:** `Id::new` became `Id::unique` (0.38 keeps `Id::new` only as
-  a deprecated alias of it, so every id is the same hash); `WidgetType`
-  became `Role`; `Ui::id` became `Ui::scope_id`; screenshots go through
-  egui's callback, in the screenshot harness and EguiPilotAI.
-- **Fonts:** 0.38's test harness refuses a missing glyph. JetBrains Mono,
-  already vendored, is the last fallback; the board's ↳ ✕ ✦ buttons draw
-  icons (`idea-split` is new); Away is ◑; the chat window's tests install
-  the app's fonts.
-- **What you see** (12 routes at 1280×800 and 1100×700; before on `main`
-  at #389, after on this branch; each run on its own scratch library):
-  text rows are about 2–3 px taller, so stacked cards and list rows shift
-  down about 3 px each, and a list's last row sits a little lower in its
-  scroll; Test Lab's tabs and the Find node field have a little more
-  padding. Nothing truncates or clips on any route. The one regression
-  the first pass found, the WiredFRONT editor's comp-name field cutting its
-  hint, stays fixed: the field is as wide as its hint. These changes are
-  left as they are, shown to the operator before the merge.
-- **The gate:** `cargo green` on Windows, with a private Postgres: 1,756
-  tests passed, 0 failed, 6 ignored; the drift ratchet unchanged
-  (240 → 240); the release build and smoke.
-- **Merged with #384–#389** on 2026-12-19, after waiting four days: the
-  conflicts were code those PRs rewrote that the branch had only renamed;
-  11 new calls took the same renames; and CS1's catalog-scroll test now
-  waits for the catalog, which 0.38 lays out a frame after it opens.
-- **Not re-run after that merge:** the EguiPilotAI scenarios (on
-  2026-12-15, 51 of 88 passed on 0.36 and 51 on 0.38) and a picture of the
-  chat window itself, which `--screenshot` cannot take. Its 23 UI tests
-  draw it on 0.38 with the app's fonts.
-- The parked 0.37 attempt (`parked/egui-0.37-migration`) is deleted.
+**Interactions I1 — on `feat/component-library`, pushed, PR not opened yet.**
+The PR waits for R322–R324 to be recorded on the card (Waiting, below).
+Plan: [`plans/interactions.md`](plans/interactions.md); shots:
+`docs/proof/i1-interactions/`.
+- **The data** (`dpl_doc::interaction`): when a block is tapped or its video
+  ends, the slide runs a chain of steps — an action (next, back, close,
+  play, pause, show, hide, open as a pop-up, pulse), an optional motion-pool
+  effect, and a wait. Strict JSON (`deny_unknown_fields`); `validate` checks
+  sources, targets, events and effects against the catalog;
+  `schemas/slide.v3.schema.json` gains `interactions`. `Slide.recipe` is
+  deleted.
+- **The catalog** (`ACTIONS`, `EVENTS`): which blocks send which events and
+  take which actions, with the words and effects the editor offers.
+- **One dispatcher** (`dpl_slides::live::Live`) for the show and the
+  editor's preview; `Live::tap` is the one tap rule (the open pop-up first,
+  then the smallest shown block with a chain, else the beat). The renderer
+  paints hidden and pop-up-only blocks, a step's motion, driven videos, and
+  the pop-up (`render/popup.rs`), which plays a video through ffmpeg.
+- **The show:** tap a line, it pulses, and 0.3 s later its video opens as a
+  pop-up and plays; tap outside or ✕ closes it; when it ends, the chain can
+  close it and go on. Shot on the release exe with a real clip.
+- **The editor** (Workbench › Edit › On tap): "When it's tapped" — each
+  line's chain as chips; a step opens to Does / To / Moving / After rows;
+  "+ Then…" chains another; the preview is live (tap it to try).
+- **The Author Interactions shelf** lists all 9 actions, each replaying its
+  tap through the real dispatcher; tapping one starts a wired card on its
+  On tap tab.
+- **Motion pool:** `reward-pulse` and `hotspot-pulse` got size tracks (every
+  existing caller reads only their timing, `.at()`).
+- **Docs:** `design-system.md` §3 is "Interactions — behaviour as data"
+  (recipe keeps its look meaning); the M5 row of `organize-code-and-data.md`
+  puts the components' state machines on this engine; `AGENTS.md` lists the
+  new proof flags `--tap`, `--author-interaction`, `--author-shelf`.
+- **The gate:** `cargo green`, 1,772 tests passed, 0 failed, 6 ignored;
+  drift 240 → 240; release build and smoke. (The first run was stopped by
+  Claude Code when the computer ran low on memory; the reruns used
+  `CARGO_BUILD_JOBS=8`.)
+- **Dropped from the plan:** the `picture-popup` seed (no picture or video
+  ships with the app; the shelf starts a wired card from every action).
 
-**Files once (#389): open, save and browse, built once in `dpl-files`.**
-- **`dpl-files`** (a new support crate, ruled on the card): the system's
-  open, open-many, save-as and choose-folder dialogs, show in folder,
-  `media_kind` (the one file-kind table), `unclaimed` (a save never writes
-  over a file), and the Browse panel moved whole out of the editor, with
-  `BrowseExtras` for what only the editor knows (pack ingest, template
-  previews). `rfd` lives here only (inventory row 73).
-- **Used by:** the app (startup pages, the Library card, show in folder);
-  the editor (its Browse, and its intake's last typed path, now Open…);
-  Workbench (Bring in pictures… on a card's Picture tab: the open-many
-  dialog, copied into the library through the editor's import, the shelf
-  re-reads); WiredFRONT's gallery (Save a copy… on every card: captures,
-  renders, guides, imports); chat (Attach files opens the dialog; the
-  chosen files go into the message by full path).
-- **Saving:** a save stays in the library; every gallery item adds Save a
-  copy… anywhere (ruled on the card).
-- **Tests never open a system window:** a dependent turns on `no-dialogs`
-  for its tests; the devtools build answers from `DPL_PICK_FOLDER` and
-  `DPL_PICK_FILE`.
-- **Not yet seen:** the system dialogs on screen (proofs don't capture
-  system windows); Browse inside Workbench (it brings files in with the
-  system dialog instead).
-
-**Your library is in its new home, and the app opens without asking.**
-- **The first start, on your real setup** (the dev run, 2026-12-16): your
-  374 old files came into `D:\projects\devpulselabs\library` in about half
-  a second, checked file by file; none of the originals changed. The
-  library opened, and the backend answered (`cargo xtask backend status`:
-  Postgres 19.0, schema 3).
-- **#386:** no first-launch question; every typed path is the system's
-  folder browser (`rfd` 0.18, app only, inventory row 73); the Library card
-  (status bar) has Choose a folder… (move), Open another library… and Add a
-  folder…. The browser itself is not yet seen on screen: proofs don't
-  capture system windows.
-- **The backend's port:** every port from 56905 to 61000 on this computer
-  refuses to bind, with no program on them and no Windows reservation
-  listed (the host network service and Tailscale run). The backend now lets
-  the system name a port when its own range is taken (#386); today it runs
-  on 31279.
-- **#387:** `main`'s Linux lane failed on a race in a new test (a copy
-  faster than the first frame); fixed.
-
-**CS1 (#385): the chat window's layout.** The top bar names the open chat
-(rename in place); the rail lists each activated AI and its chats, Add an
-AI, People and Content; the narrow window is an icon rail. Shots:
-`docs/proof/cs1-*.png`.
-
-**`docs-conform` (#388): the docs say what the code does.**
-- Deleted: 27 old journals, 11 finished plans (among them
-  `retired-merges`, whose §4e "no code was dropped" table is at
-  `git show 7bf12187:docs/plans/retired-merges.md`, and `docs-one-truth`,
-  whose leftovers are in "Next"), and an obsolete proof folder.
-- Rewritten to match the code: the library passages (first start, no
-  question, the folder browser), the chat passages (CS1's rail and bar, no
-  tabs or More AIs), and every "superseded" banner (kept what is current,
-  deleted what was replaced).
-- The map lists every doc once, with true rows; the HTML mocks are listed
-  as references. AGENTS.md and the skills say three lanes, three hosts and
-  the real token paths.
-- Three messages in code no longer describe the old first launch.
+**Landed before this** (details in each PR):
+- **#390 egui 0.38:** the whole egui family at once, with its design pass;
+  text rows ~2–3 px taller; EguiPilotAI scenarios not re-run since the merge.
+- **#389 Files once:** `dpl-files` — open, save and browse built once, used
+  by the app, editor, Workbench, WiredFRONT and chat.
+- **#386–#387:** the library in its new home; the app opens without asking;
+  the backend names its own port when its range is taken.
+- **#385 CS1:** the chat window's layout. **#388:** the docs conform to the
+  code.
 
 **Ruled by the operator, 2026-12-16** (on the approval card):
 - **Order:** the docs first, then the component library.
@@ -205,6 +159,10 @@ skipped for now** ("we will focus on fixing what exists first").
     access violation in `D3D12Core.dll`). It hit an egui 0.36 build too.
     OBS's capture hook is suspected, not proven. Runs pass with
     `WGPU_VALIDATION=0` or `WGPU_BACKEND=vulkan`.
+24. **The Author shelf squeezes at 1100×700:** every shelf's cards shrink to
+    thumbnails that overlap and cut their captions (seen on Starters and
+    Interactions, 2026-12-21). The "wall of UI" the operator called far too
+    basic (R324): the Library and Author get organized by the content graph.
 
 ## Waiting on the operator
 
@@ -220,6 +178,11 @@ skipped for now** ("we will focus on fixing what exists first").
   after (b); plug in a USB drive holding a linked folder and see it come
   back; give the `video` and `audio` locations Change folder… or Remove;
   Codex's four click checks (CW1); D1's live allow on the in-app card.
+- **Record R322, R323 and R324 on the approval card** (start Claude Code in
+  `d:/projects/devpulselabs`, lowercase — the card only loads there). The
+  drafts and every ruling are in the session's memory
+  (`component-library-rulings-2026-12-20`, `content-graph-r324-2026-12-21`).
+  Then the I1 PR opens and merges on the local gate.
 - **Decisions:**
   1. Whether to record the 2026-12-01 capability message as a requirement
      (R317 is reserved for it; Blender and "other tools" have no ruling).
@@ -233,6 +196,7 @@ skipped for now** ("we will focus on fixing what exists first").
 
 | Plan | State |
 |---|---|
+| [Interactions](plans/interactions.md), R323 part 5 (drafted) | I1 built and gated on `feat/component-library`; PR after the card. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M3–M5 (components) next. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | BE1, BE2, BE-C landed; BE3 (chats), BE4 (index), BE5–BE7 owed. |
 | [Internal build](plans/internal-build.md), R312, R313 | No code. |
@@ -246,35 +210,43 @@ skipped for now** ("we will focus on fixing what exists first").
 
 ## Next, in order
 
-1. **The component library** (ruled after files): a ColdLight control kit
-   with a catalog wall of every control; the 19 hand-painted slide
-   components onto the data engine (M3–M5); blocks and seeds; a "use this"
-   path; components rendered to pictures and video. Absorbs the
-   design-system merges (`coldlight-matrix`, `doctrine`, `visual-language`,
-   `adr-016`) and design-system step 3′.
-2. **Postgres configured and measured:** settings sized per machine, a
+1. **The component library** (ruled after files; "just build it all",
+   2026-12-21): I1 interactions (built) → M3 columns → M4 charts → M5 the
+   interactive components as state machines on the engine; the ColdLight
+   control kit with a catalog wall of every control; blocks and seeds; a
+   "use this" path; components rendered to pictures and video. Chains mix
+   interactions with motion and effects (the operator, 2026-12-21).
+2. **The content graph (R324, drafted):** assets get permanent ids and
+   slides point at them by id; the graph (made from, uses, fills, follows,
+   pins, serves, opens) is derived into Postgres; the Library and Author are
+   organized by its links and the taxonomy. Needs BE4 (item 3).
+3. **Postgres configured and measured:** settings sized per machine, a
    measurements view, Postgres under the supervisor, then the library index
    onto Postgres (BE4). `design/library.md` is written with it.
-3. **Instances as data:** schemas checked when files load; the AI catalog
+4. **Instances as data:** schemas checked when files load; the AI catalog
    and workflows read from the library, with compiled-in seeds (with AH2).
-4. **An extension manifest:** one kind that generalizes how experiments and
+5. **An extension manifest:** one kind that generalizes how experiments and
    Coach packs are found; connectors as separate programs under the
    approval card.
-5. **The factory** (after files and components): the internal build, a
+6. **The factory** (after files and components): the internal build, a
    generator for new kinds from the golden patterns, and its UI.
-6. **The companion window and its measurement** (the operator's answers,
+7. **The companion window and its measurement** (the operator's answers,
    2026-12-15).
-7. **CS2 to CS6** (chat program §4.8.5), starting with the project axis;
+8. **CS2 to CS6** (chat program §4.8.5), starting with the project axis;
    then chat before rooms (R319).
-8. **The forge's speed:** on the Windows runner the app's release build
+9. **The forge's speed:** on the Windows runner the app's release build
    alone took 650 s (2026-12-15), against 49 s on Linux and about 1m40s
    here. The suspect is Defender's real-time scan (path exclusions, no
    process exclusions; adding them waits for the operator's word; a Dev
    Drive is the alternative). The `forge-ci.md` amendment also covers the
    keep-up timer, `forge-status` on a commit the forge never ran, and
    `xtask`'s release rebuild at the start of every run.
-9. **(b) the Run fix**, **(c) the requirements split**, and **the seeds
+10. **(b) the Run fix**, **(c) the requirements split**, and **the seeds
     beside the exe** (`find_upward` still walks up to the repo's `seeds/`).
+11. **A node and SVG library for building agent workflows** (the operator,
+    2026-12-21): nodes populated from configured providers, subscriptions
+    and API-key labels; planned after the component library, grounded in
+    `crates/workflows` and the provider rulings.
 
 ## Hazards outside this repo
 

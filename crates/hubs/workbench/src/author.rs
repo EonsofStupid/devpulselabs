@@ -4241,6 +4241,15 @@ mod dashboard_tests {
         s.card_tab_drill("background");
         assert_eq!(s.screen, Screen::Content, "--card-tab");
 
+        let mut s = AuthorSurface::default();
+        assert!(s.shelf_drill("interactions"));
+        assert_eq!(s.screen, Screen::Content, "--author-shelf");
+        assert_eq!(s.shelf, Shelf::Interactions);
+        assert!(
+            !AuthorSurface::default().shelf_drill("recipes"),
+            "the old slug is gone"
+        );
+
         // The default is still the dashboard — that is the whole point.
         assert_eq!(AuthorSurface::default().screen, Screen::Dashboard);
     }
@@ -4256,7 +4265,8 @@ mod dashboard_tests {
             + s.seeds.len()
             + dpl_slides::elements::census::elements().len()
             + dpl_slides::blocks::census::blocks().len()
-            + cl::TRAITS.len();
+            + cl::TRAITS.len()
+            + dpl_doc::interaction::ACTIONS.len();
         assert_eq!(s.to_build_with(), expected);
         assert!(expected > 0, "the kit is not empty");
     }

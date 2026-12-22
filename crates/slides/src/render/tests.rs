@@ -616,8 +616,13 @@ fn a_popup_paints_over_the_stage_and_its_block_never_on_it() {
         after.background.contains_rect(popup.card),
         "the card sits on the stage"
     );
+    assert_eq!(
+        popup.close.center(),
+        popup.card.right_top(),
+        "the close mark sits on the card's corner, clear of what it shows"
+    );
     assert!(
-        popup.card.contains_rect(popup.close),
-        "the close mark is on the card"
+        after.background.contains_rect(popup.close),
+        "and on the stage"
     );
 }

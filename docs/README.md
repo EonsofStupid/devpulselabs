@@ -96,6 +96,7 @@ library docs into `design/library.md` with the library and Postgres work.
 | Doc | Truth for |
 |---|---|
 | [`plans/workbench-editor.md`](plans/workbench-editor.md) | **The** Workbench editor (in flight). |
+| [`plans/interactions.md`](plans/interactions.md) | Interactions I1: events, actions and chains on a slide, the one dispatcher and the pop-up (in flight; R323 part 5). |
 | [`plans/authoring-charter.md`](plans/authoring-charter.md) | The authoring thesis. Folds into the Workbench editor plan. |
 | [`plans/experience-inventory.md`](plans/experience-inventory.md) | The UI-pass gate. |
 | [`plans/control-shelf-button.md`](plans/control-shelf-button.md) | Control shelf (not yet built). |
