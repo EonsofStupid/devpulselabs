@@ -2728,3 +2728,164 @@ slide's own `variant` (`dpl.slide/3`) and a lesson's choice for one use
 > Agents.MD and any expected named file whether architecture.md, system.md readme.md these are suppose to be concise and warplink that are properly grouped and organized under .ai and allows us to then properly organize ADRs, dev plan implementations, under .ai we also want the examples of the multiple choice so we can start expanding off that and then copying and authoring them properly as templates tand have the minimal requirements and naming and patterns to help set us/them users for true success while still maximizing AI and its capabilities and not being overly rigid/restrictive by focusing more on just ensuring that best practices, and the ideal minimal input/parameters are providing the foundation that set you up for success with 10x engineer foresight.
 
 > Clear adatpers/ports patterns and naming that ensure you are not reward hacking but also ensuring the code itself is hypermodular colocated and plugnplay structure grouped by taxonomy and boring predictable folder patterns.
+
+### R322 · 2026-12-15 · A requirement is authored, and every assumption is asked
+
+A requirement is written up as a senior developer would write it: the
+operator's intent in the industry's terms, aligned with what is already
+ruled, each earlier ruling cited by its R-id. Every assumption is asked
+before anything is recorded or built. The operator's words stay verbatim
+beneath it. This applies to every requirement, R299's "do not just spit my
+words back" with it.
+
+> HOW IS THIS NOT FUCKING CLEARLY CAPTURED IN A SENIOR DEV TERMINOLOGY PLATFORM INDUSTRY ALIGNED CORRRECTING AND HELPING ME MAKING NO ASSUMPTIONS SO WE AVOID THIS USELESS BULLSHIUT
+
+Source: the 2026-12-15 ruling is recorded only in agent wording, in
+`status.md` from `13a9580a` (Merge 10d) until `eebf0c69` (#388) moved the
+owed cards to git: "a requirement is written up as a senior developer
+would, and every assumption is asked". The operator's verbatim words of
+that day are not in the repo. The quote above is the operator's, verbatim,
+2026-12-20, reaffirming it. Cites R249, R263, R299.
+
+### R323 · 2026-12-20 · The component library: tiers, the UI boundary, routes from folders, interactions
+
+1. **Tiers.** The library is one tree, named by the industry's tiers:
+   design tokens, then primitives, then components, then patterns, then
+   templates. Templates come in three scales: section, page and site. The
+   earlier words map onto these: elements are primitives and blocks are
+   patterns (R43, R69, R75, R129). Each tier is a folder with fixed,
+   self-describing names (R249, R311, R316, R320; `design-system.md` §4.7).
+   Variants stay with the slide and the lesson (R316).
+2. **One library for the app and its content.** Every component, the app's
+   own controls included, is in the library and its catalog, whether or not
+   the app uses it. The same native components draw the app, slides,
+   lessons, pictures, video and site pages (status Next 1, the catalog wall
+   of every control; the 2026-12-16 ruling on site and content output).
+3. **The UI boundary.** ColdLight holds only tokens and primitive controls.
+   Each feature crate draws its screens through its own `src/ui/` folder,
+   and only `src/ui/` may use ColdLight. The `structure` phase of
+   `cargo green` fails any other file that does.
+4. **Routes from folders.** An app screen is a folder,
+   `crates/hubs/<hub>/src/routes/<screen>/`. A build step generates each
+   hub's route ids and the hub registry from that tree, checked by the
+   compiler and a census test. No route constant or registry line is
+   written by hand. Content routes (shows, lessons) come from library
+   folders at runtime.
+5. **Interactions** (2026-12-21). Behaviour takes the industry's names:
+   an *event* is what happened (tap, hover, appear, ended); an *action* is
+   a typed command (next, play, show, open a modal, run an effect); an
+   *interaction* wires them: on an event, do an action to a target.
+   "Recipe" keeps its industry meaning, a set of look variants, so R128's
+   Looks + Interactions holds and R150's "interactions are… recipes" reads
+   as interactions; `design-system.md` §3 is rewritten to match. There are
+   two kinds, and one dispatcher runs both: a component's own state
+   machine, in its `state.rs`; and interactions the operator or an AI
+   authors between pieces (tap A, play video B), stored as data on the
+   slide (R44, R98, R287 LS4c, R314, R318). Each `component.json` declares
+   the events it sends and the actions it takes. The gate fails a slide
+   that names an event or action its component lacks, and a manifest
+   action that no code carries out. One action value serves the editor,
+   AI, EguiPilotAI drills and stage cues (R119, R302).
+   An interaction runs a *chain*: each step is an action, an optional
+   effect from the motion pool and a wait, so interactions, motion and
+   effects mix and chain together (I1). Tapping a line can open its video
+   as a pop-up that plays, the first step towards videos as interactive
+   visual modals (R318).
+
+> the part you need to understand is that the specific library for the slides, lessons/content is suppose to be better authored.  This giant view of just some bullshti card is not moving that vision which is suppose to actually be authored so it is modular you have the base directory with the full components, patterns and then the templates whether section page site full templates, regardless if that button is being used for the actual software itself we should be able to have it available for use where the UI ensures that we never render directly from coldlight/design but colocated properly under its ui folder.  Our folders and files are suppose to be boring and predictable self describing folder names and properly setting us so we never hand author the routes but can have dev develop reliably following strict file folder conventions established for rust and then also for svelte
+
+> err egui not svelte,
+
+Source: operator session, 2026-12-20, after #390's before-and-after shots
+of Workbench › Library.
+
+> so look, do you understand now the library of components, our semantic and composite catalog that allows us to easily click select interaction effect, apply, or onclick play video, but build internal framework/engine for building interactive content and so we invest upfront effort now that allows me to work with AI and have clear established primitives that can be combined for modules and have it so we can truly have this library faithfully built into the codebase
+
+> help me learn true SME platform industry best practices so i can be proud of my code design and structure
+
+> so get this built finally so you can show me that the UI is finally moving towards what really get built for these kinds of experiences where we invest all the effort upfront so we can then rewrad ourselves with easy to make content, where videos can be converted eventually into true interactive visual modals
+
+> look we are in pre-release build it all to see if that will finally be our golden pattern to extend from that will take a few passes as you need to have it so we can easily mix interactions motion and other effects and interactions have them chain together…
+
+Source: operator session, 2026-12-21 (part 5; the last two are the I1
+plan's go-ahead).
+
+**Operator rulings 2026-12-20** (asked one at a time): tiers — "Industry
+names, mapped"; the UI boundary — "Yes, that rule"; routes — "Yes, folders
+define routes"; recording — "Record both". **Operator rulings
+2026-12-21:** interaction scope — "Both kinds"; recording — "Part 5 of
+R323"; naming — "Industry names"; the chains' words — "R325 + R323
+part 5". Cites R43, R44, R50, R69, R75, R98, R119, R128, R129, R150, R249,
+R263, R287, R299, R302, R311, R314, R316, R318, R320, R325.
+
+### R324 · 2026-12-21 · The content graph: WiredFRONT's raw to Workbench's built, linked by identity
+
+1. **The pipeline.** WiredFRONT is the raw side (editing, captures, After
+   Effects); its finished assets are what Workbench builds slides, lessons
+   and shows from (R25, R82, R287).
+2. **The content graph.** Every library item is a node with a permanent id:
+   asset, clip, slide, component, look, lesson, objective, show. Every
+   relationship is a typed edge: made from, uses, fills, follows, pins,
+   serves, opens and plays (R323 part 5). The documents on disk stay the
+   truth; Postgres, the backbone (R312), holds the graph derived from them
+   and rebuilt from them, the way the capture index is. The UI and AI read
+   the links (used by, made from) instead of guessing from names.
+3. **Assets by identity.** Every asset has a permanent id. A slide refers to
+   an asset by its id, and the library resolves where the file is now (the
+   ST5c rule: connections follow by identity).
+4. **Taxonomy.** The graph's vocabulary is the taxonomy (R318, R320;
+   `schemas/taxonomy.v1`), boring and predictable, so links and instructions
+   are clear to people and to AI.
+
+> you understand that wall of UI we had was extremely basic and not at all something that would truly allow us to if you think about ti right.  I have the library for wiredfront that is my video/image editor and works with after effects.  We have the workbench editor that takes those finished raw content which should then allow us to have it so we can properly build content slides and lessons and the UI organizes it all for us upfront and in a way that allows graph reasoning to be highly effective and optimzied clear links and instructions and taxonomy aligned boring predictable
+
+Source: operator session, 2026-12-21, during the interactions pass (I1).
+
+**Operator rulings 2026-12-21** (asked one at a time): the graph's store —
+"Derived into Postgres"; asset links — "By id"; recording — "Its own R324".
+Cites R25, R79, R82, R287, R312, R318, R320, R323.
+
+### R325 · 2026-12-21 · The workflow graph: a node library for agent workflows, filled from what is configured
+
+1. **One engine, its graph form.** The node builder is WF2 of the one
+   workflow engine, `dpl-workflows`: the workflow document grows nodes and
+   typed edges, and one engine runs content workflows and agent workflows
+   alike (R120, R250; WF1 is its linear case). The builder draws and edits
+   that document. It is never a second engine.
+2. **The node library.** A node is a component in the library and its
+   catalog (R323): an agent with its role and provider, a tool, or a
+   content step (generate, import, make a slide, render). The library
+   lists only what is configured: each provider with an active
+   subscription or API key appears under its label, never a key's value
+   (R191, R302, R307; the Providers list).
+3. **Changes over time.** The operator may buy, add or change a
+   subscription at any time. Each provider's setting is declared and
+   typed, and a change is written whole, all at once (a new file swapped
+   in), never half-saved. One signal announces it, and the node library
+   updates without a restart.
+4. **The signals standard.** In-app signals stay typed Rust enums the
+   compiler checks (the fabric). Every signal that leaves the app's
+   memory (saved to the ledger or the content graph, R324; sent to an AI;
+   crossing a process) carries one envelope: its type, source, id and
+   time, in CloudEvents 1.0's terms (CNCF), and its provenance (what made
+   it, from what, by whom), in W3C PROV's terms. This is the industry's
+   split between domain events and integration events.
+5. **Icons.** Node icons extend the Lucide set ColdLight owns (R133) with
+   custom icons and animated SVG node icons, drawn by `dpl-svg`, all
+   local, nothing fetched.
+
+> …we also want to build a node library svg library so we can have the UI to build workflows for agents and have it tailored for ease of use so have it populate dynamically with information we take the time to configure and provider subscirptions api key labels et c
+
+> but we also want to make sure that we are capturing the pattrerns that allow us to allow the user properly save and adjust what is available over time we understand the user can purchase at any time and support so once updated properly atomic vars properly implemented and declared our signal properly standardized with our pattern that ensures metadata of the type provenance and platform industry bleeding practices for ensuring our signals are adopting bleeidng edge patterns
+
+> we extend the lucide and create custom icons and animated svg node icons so it is all locally available
+
+Source: operator session, 2026-12-21: the I1 plan's go-ahead (the first
+quote, its second half), then the R325 questions.
+
+**Operator rulings 2026-12-21** (asked one at a time): engine — "Yes, WF2
+of the one engine"; what fills the library — "Only what's configured",
+with the second quote; icons — the third quote; settings — "Yes, that"
+(one declared setting, written whole, one signal); the envelope — "Every
+one that leaves"; recording — "R325 + R323 part 5". Cites R120, R133,
+R191, R250, R302, R307, R323, R324.

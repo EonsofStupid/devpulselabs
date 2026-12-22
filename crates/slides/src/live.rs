@@ -1,5 +1,5 @@
 //! A slide's live interaction state — the one dispatcher (R323 part 5,
-//! `docs/plans/interactions.md` §4.3).
+//! `docs/design/design-system.md` §3).
 //!
 //! The slide's data says what should happen ([`dpl_doc::interaction`]);
 //! [`Live`] is what has happened so far on this visit: which blocks a step

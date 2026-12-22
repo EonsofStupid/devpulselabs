@@ -1,4 +1,4 @@
-//! Interactions — behaviour as data (R323 part 5, `docs/plans/interactions.md`).
+//! Interactions — behaviour as data (R323 part 5, `docs/design/design-system.md` §3).
 //!
 //! When a block sends an [`Event`] (it was tapped, its video ended), the
 //! slide runs that source's chain: ordered [`Step`]s, each an [`Action`] (a

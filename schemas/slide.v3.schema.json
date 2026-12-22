@@ -146,7 +146,7 @@
       }
     },
     "interactions": {
-      "description": "What the slide does when something happens on it (R323 part 5): when a block sends an event, run its chain of steps. docs/plans/interactions.md §4.1.",
+      "description": "What the slide does when something happens on it (R323 part 5): when a block sends an event, run its chain of steps. docs/design/design-system.md §3.",
       "type": "array",
       "items": {
         "type": "object",

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-21
+updated: 2026-12-22
 active_lane: component-library
 dirty: false
 ---
@@ -12,12 +12,16 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 → [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-21)
+## Now (2026-12-22)
 
-**Interactions I1 — on `feat/component-library`, pushed, PR not opened yet.**
-The PR waits for R322–R324 to be recorded on the card (Waiting, below).
-Plan: [`plans/interactions.md`](plans/interactions.md); shots:
-`docs/proof/i1-interactions/`.
+**Interactions I1 lands with this PR** (`feat/component-library`). Its
+plan is deleted on landing; the model it built is `design-system.md` §3,
+and its evidence is the PR and `docs/proof/i1-interactions/`.
+**R322–R325 are recorded** (approved as written on the approval card,
+2026-12-22): R322 a requirement is authored and every
+assumption asked; R323 the component library (tiers, the `src/ui/`
+boundary, routes from folders, interactions with chains); R324 the content
+graph; R325 the workflow graph (below, Next 11).
 - **The data** (`dpl_doc::interaction`): when a block is tapped or its video
   ends, the slide runs a chain of steps — an action (next, back, close,
   play, pause, show, hide, open as a pop-up, pulse), an optional motion-pool
@@ -178,11 +182,6 @@ skipped for now** ("we will focus on fixing what exists first").
   after (b); plug in a USB drive holding a linked folder and see it come
   back; give the `video` and `audio` locations Change folder… or Remove;
   Codex's four click checks (CW1); D1's live allow on the in-app card.
-- **Record R322, R323 and R324 on the approval card** (start Claude Code in
-  `d:/projects/devpulselabs`, lowercase — the card only loads there). The
-  drafts and every ruling are in the session's memory
-  (`component-library-rulings-2026-12-20`, `content-graph-r324-2026-12-21`).
-  Then the I1 PR opens and merges on the local gate.
 - **Decisions:**
   1. Whether to record the 2026-12-01 capability message as a requirement
      (R317 is reserved for it; Blender and "other tools" have no ruling).
@@ -196,7 +195,6 @@ skipped for now** ("we will focus on fixing what exists first").
 
 | Plan | State |
 |---|---|
-| [Interactions](plans/interactions.md), R323 part 5 (drafted) | I1 built and gated on `feat/component-library`; PR after the card. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M3–M5 (components) next. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | BE1, BE2, BE-C landed; BE3 (chats), BE4 (index), BE5–BE7 owed. |
 | [Internal build](plans/internal-build.md), R312, R313 | No code. |
@@ -215,8 +213,8 @@ skipped for now** ("we will focus on fixing what exists first").
    interactive components as state machines on the engine; the ColdLight
    control kit with a catalog wall of every control; blocks and seeds; a
    "use this" path; components rendered to pictures and video. Chains mix
-   interactions with motion and effects (the operator, 2026-12-21).
-2. **The content graph (R324, drafted):** assets get permanent ids and
+   interactions with motion and effects (R323 part 5).
+2. **The content graph (R324):** assets get permanent ids and
    slides point at them by id; the graph (made from, uses, fills, follows,
    pins, serves, opens) is derived into Postgres; the Library and Author are
    organized by its links and the taxonomy. Needs BE4 (item 3).
@@ -243,10 +241,14 @@ skipped for now** ("we will focus on fixing what exists first").
    `xtask`'s release rebuild at the start of every run.
 10. **(b) the Run fix**, **(c) the requirements split**, and **the seeds
     beside the exe** (`find_upward` still walks up to the repo's `seeds/`).
-11. **A node and SVG library for building agent workflows** (the operator,
-    2026-12-21): nodes populated from configured providers, subscriptions
-    and API-key labels; planned after the component library, grounded in
-    `crates/workflows` and the provider rulings.
+11. **The workflow graph (R325):** WF2 of the one workflow engine
+    (`crates/workflows`; WF1 is its linear case), drawn and edited as nodes
+    and typed edges. Its node library lists only what is configured
+    (providers by their labels, never a key's value; agents and roles;
+    tools; content steps). A provider's setting is declared, typed and
+    written whole; one signal updates the library live. Signals that leave
+    the app carry a CloudEvents 1.0 + W3C PROV envelope. Node icons extend
+    the owned Lucide set with custom and animated SVG icons, all local.
 
 ## Hazards outside this repo
 
