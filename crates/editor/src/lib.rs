@@ -2608,7 +2608,7 @@ impl Editor {
                 if input.lost_focus() {
                     self.burst = None;
                 }
-                input.changed().then(|| Value::String(words))
+                input.changed().then_some(Value::String(words))
             }
             FieldKind::List | FieldKind::Numbers => {
                 let numbers = field.kind == FieldKind::Numbers;

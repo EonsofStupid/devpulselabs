@@ -55,7 +55,7 @@ pub fn paint(body: &Body) -> Vec<(String, Rect)> {
             })
     };
     let nx = labels.len().max(2) as f32 - 1.0;
-    let max_v = series.iter().flat_map(|s| values(s)).fold(0.0f32, f32::max) * 1.1;
+    let max_v = series.iter().flat_map(&values).fold(0.0f32, f32::max) * 1.1;
 
     for (j, label) in labels.iter().enumerate() {
         let at = stage.mono_label(
