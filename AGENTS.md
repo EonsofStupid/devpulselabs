@@ -234,12 +234,12 @@ The tool depot is staged beside it from
   green`, runs on all three hosted lanes for every PR (see CI below).
 - Never share one `CARGO_TARGET_DIR` between worktrees of this repo: cargo
   reuses another branch's compiled crates and reports false errors.
-- Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-12-16):
+- Harness flags (ground-truthed vs `crates/app/src/main.rs` 2026-12-21):
   `--screenshot <png> --shot-frame <n> --route <hub/sub> --focus <id>
   --lib-section <slug> --author-editor --author-layout <id> --author-container <kind>
-  --author-draft <n> --card-tab <slug>
+  --author-draft <n> --author-interaction <id> --author-shelf <slug> --card-tab <slug>
   --window <w>x<h> --mood 0 --viziwiz --viziwiz-snap --present <id> --run-lesson <id>
-  --presenter-drill <n> --displays <Name:WxH@X,Y[*];…> --session-drill <s> --steps-hotkey-drill
+  --presenter-drill <n> --tap <block-id> --displays <Name:WxH@X,Y[*];…> --session-drill <s> --steps-hotkey-drill
   --video-drill <s> [--video-format <f>] [--video-audio <mode>] --open-rail <hub>
   --open-episode <e> --open-session <s> --open-replay <rel>
   --clone-seed <seed> <show> <ep> --import-drill <dir> --add-location <dir>

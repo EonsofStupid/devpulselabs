@@ -1,6 +1,8 @@
 use super::refs::{family_of, size_of};
 use super::template::slide_of;
 use super::*;
+use crate::live::Live;
+use crate::motion::Beat;
 use dpl_coldlight::{self as cl};
 use egui::Color32;
 
@@ -121,7 +123,15 @@ fn render_step_is_stable_across_every_beat() {
         ctx.run_ui(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let rect = ui.max_rect();
-                maps.push(render_step(ui, rect, &slide, &styling, step, 5.0, 0.0));
+                maps.push(render_step(
+                    ui,
+                    rect,
+                    &slide,
+                    &styling,
+                    step,
+                    Beat { now: 5.0, t0: 0.0 },
+                    &Live::default(),
+                ));
             });
         })
         .textures_delta
@@ -544,4 +554,70 @@ fn a_templates_values_become_a_slide() {
         Some("center")
     );
     assert!(slide.block("title").is_some() && slide.block("eyebrow").is_some());
+}
+
+/// R323 part 5: a block an `open` targets lives in the pop-up — never on
+/// the stage, and over everything once a tap opens it; the map says where
+/// the card and its close mark landed.
+#[test]
+fn a_popup_paints_over_the_stage_and_its_block_never_on_it() {
+    use dpl_doc::interaction::{Action, Event, Step};
+    let mut slide = dpl_doc::Slide::new("title@1");
+    slide.blocks = vec![
+        sized("title", "Tap me", "h1"),
+        sized("note", "The detail", "h3"),
+    ];
+    slide.set_chain(
+        Event::Tap,
+        "title",
+        vec![Step::of(Action::Open {
+            target: "note".into(),
+        })],
+    );
+    let styling = dpl_doc::Styling::standalone();
+    let ctx = egui::Context::default();
+    cl::apply_theme(&ctx);
+    let mut live = Live::default();
+    let render = |live: &Live| {
+        let mut map = RenderMap::default();
+        ctx.run_ui(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let rect = ui.max_rect();
+                map = render_step(
+                    ui,
+                    rect,
+                    &slide,
+                    &styling,
+                    0,
+                    Beat { now: 9.0, t0: 0.0 },
+                    live,
+                );
+            });
+        })
+        .textures_delta
+        .clear();
+        map
+    };
+    let before = render(&live);
+    let ids: Vec<&str> = before.blocks.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["title"],
+        "the pop-up's block takes no room on the stage"
+    );
+    assert!(before.popup.is_none());
+
+    assert!(live.dispatch(&slide, Event::Tap, "title", 9.0));
+    live.tick(&slide, 9.0);
+    let after = render(&live);
+    let popup = after.popup.expect("the tap opened the pop-up");
+    assert_eq!(popup.block, "note");
+    assert!(
+        after.background.contains_rect(popup.card),
+        "the card sits on the stage"
+    );
+    assert!(
+        popup.card.contains_rect(popup.close),
+        "the close mark is on the card"
+    );
 }

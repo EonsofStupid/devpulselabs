@@ -6,7 +6,8 @@ use super::body::Body;
 use super::refs::{family_of, size_of};
 use super::{laid_out, Playhead, RenderMap, Stage};
 use crate::elements::divider::rule;
-use crate::elements::media::{media_block_backdrop, PictureLook};
+use crate::elements::media::{media_block_backdrop, Drive, PictureLook};
+use crate::live::{combine, driven};
 use dpl_coldlight::{self as cl};
 use dpl_doc::component::{Anchor, Container, Mark, Place};
 use egui::{Color32, Rect, Ui};
@@ -23,6 +24,7 @@ pub(super) fn render_inner(
         now,
         t0,
         stage,
+        live,
     } = at;
     // The slide's component lays it out (LS4a): its slots in reading order,
     // aligned as its variant says, each slot's default size and ink in the
@@ -48,6 +50,16 @@ pub(super) fn render_inner(
         .is_some_and(|l| l.align == dpl_doc::component::Align::Center);
     let slide = &resolved;
     let step = step.map(|s| s.min(slide.step_count() - 1));
+    // What the slide's interactions have done on this visit (R323 part 5),
+    // in deck mode only: wall mode shows every block, so each can be edited.
+    // A block an `open` targets lives in the pop-up and takes no room here.
+    let live = live.filter(|_| step.is_some());
+    let popup_only = match live {
+        Some(_) => dpl_doc::interaction::popup_only(slide),
+        None => Default::default(),
+    };
+    let off_stage = |id: &str| live.is_some_and(|l| l.hidden(slide, id, now));
+    let live_motion = |id: &str| live.map_or(cl::motion::Motion::REST, |l| l.motion(id, now));
     let accent = background(ui, rect, slide.background.as_ref(), now, t0);
     // The card's own colour (its look's, or its component's Colour prop)
     // leads every "tone" line, rule, mark and container bar; else the
@@ -94,17 +106,24 @@ pub(super) fn render_inner(
             ..
         } = block
         {
-            if visible_at(id) {
-                let m = match step {
+            if visible_at(id) && !off_stage(id) {
+                let entrance = match step {
                     None | Some(0) if rises(block) => fx.sample(now, t0, 0),
                     Some(s) if s > 0 && reveal_pos(id) == Some(s - 1) && rises(block) => {
                         fx.sample(now, t0, 0)
                     }
                     _ => cl::motion::Motion::REST,
                 };
+                let m = combine(entrance, live_motion(id));
+                // A video the chains play, pause or open is theirs to drive;
+                // any other loops behind the slide.
+                let drive = match live {
+                    Some(live) if driven(slide, id) => Drive::Clip(live.clip(id)),
+                    _ => Drive::Loop,
+                };
                 media_block_backdrop(
                     ui,
-                    rect,
+                    Rect::from_center_size(rect.center(), rect.size() * m.scale.max(0.05)),
                     show,
                     src,
                     poster.as_deref(),
@@ -114,6 +133,7 @@ pub(super) fn render_inner(
                         alpha: m.alpha,
                         lift: fluid.sp_5() * m.offset.y,
                     },
+                    drive,
                 );
             }
         }
@@ -160,6 +180,7 @@ pub(super) fn render_inner(
         .map(|b| {
             b.words().is_some()
                 && !in_body(b)
+                && !popup_only.contains(b.id())
                 && slot_of(b).is_some_and(|s| s.place == Some(Place::Top))
         })
         .collect();
@@ -167,7 +188,7 @@ pub(super) fn render_inner(
         .blocks
         .iter()
         .zip(&pinned)
-        .map(|(b, pin)| b.words().is_some() && !pin && !in_body(b))
+        .map(|(b, pin)| b.words().is_some() && !pin && !in_body(b) && !popup_only.contains(b.id()))
         .collect();
     let ruled: Vec<Option<dpl_doc::component::Rule>> = slide
         .blocks
@@ -267,6 +288,7 @@ pub(super) fn render_inner(
     let mut map = RenderMap {
         background: rect,
         blocks: Vec::with_capacity(slide.blocks.len()),
+        popup: None,
     };
     let (flow_h, pin_h) = total;
     let mut y = match laid.as_ref().map_or(Anchor::Middle, |l| l.anchor) {
@@ -277,7 +299,7 @@ pub(super) fn render_inner(
     };
     let mut pin_y = flow.min.y + pad;
     for (i, block) in slide.blocks.iter().enumerate() {
-        if in_body(block) {
+        if in_body(block) || popup_only.contains(block.id()) {
             continue;
         }
         let Some(dpl_doc::Words {
@@ -296,13 +318,13 @@ pub(super) fn render_inner(
             // A data block is not painted here (its component paints it,
             // LS4b), so it claims no part of the stage — it used to claim
             // all of it, and a tap could never reach the background.
-            if matches!(block, dpl_doc::Block::Media { .. }) {
+            if matches!(block, dpl_doc::Block::Media { .. }) && !off_stage(block.id()) {
                 map.blocks.push((block.id().to_string(), rect));
             }
             continue;
         };
         let rp = reveal_pos(id);
-        let visible = visible_at(id);
+        let visible = visible_at(id) && !off_stage(id);
         // A rule above the line takes one gap of the column.
         let rule_at = ruled[i].map(|r| {
             let at = y;
@@ -319,11 +341,13 @@ pub(super) fn render_inner(
         // Animation policy: wall mode / step 0 = the entrance staggering
         // every VISIBLE rising line; later steps animate only the line that
         // just revealed — and only if it rises.
-        let m = match step {
+        let entrance = match step {
             None | Some(0) if rises(block) => fx.sample(now, t0, i),
             Some(s) if s > 0 && rp == Some(s - 1) && rises(block) => fx.sample(now, t0, 0),
             _ => cl::motion::Motion::REST,
         };
+        // A show's entrance, a hide's fade or a pulse, on top (R323 part 5).
+        let m = combine(entrance, live_motion(id));
         let px = size
             .and_then(|size| size_of(&fluid, size))
             .unwrap_or_else(|| fluid.fs_body())
@@ -332,18 +356,25 @@ pub(super) fn render_inner(
         // card's, else the background's accent.
         let line_accent = tone.and_then(cl::hue_accent).unwrap_or(card_accent);
         let color = cl::ink::named(ink.unwrap_or("base"), line_accent).gamma_multiply(m.alpha);
-        let font = egui::FontId::new(px, family_of(font.unwrap_or("")));
+        let family = family_of(font.unwrap_or(""));
         // Centred lines centre each wrapped row; the galley then sits around
         // the stage's middle (egui lays a centred job out around x = 0).
-        let (galley, x) = if center {
-            let mut job = egui::text::LayoutJob::simple(text.to_owned(), font, color, wrap);
-            job.halign = egui::Align::Center;
-            (painter.layout_job(job), flow.center().x)
+        let lay = |grow: f32| {
+            let font = egui::FontId::new(px * grow, family.clone());
+            if center {
+                let mut job =
+                    egui::text::LayoutJob::simple(text.to_owned(), font, color, wrap * grow);
+                job.halign = egui::Align::Center;
+                painter.layout_job(job)
+            } else {
+                painter.layout(text.to_owned(), font, color, wrap * grow)
+            }
+        };
+        let galley = lay(1.0);
+        let x = if center {
+            flow.center().x
         } else {
-            (
-                painter.layout(text.to_owned(), font, color, wrap),
-                flow.min.x + pad,
-            )
+            flow.min.x + pad
         };
         let block_rect = if center {
             let w = galley.size().x.max(wrap * 0.15);
@@ -372,7 +403,18 @@ pub(super) fn render_inner(
                 };
                 rule(&painter, left, at, w, card_accent, m.alpha);
             }
-            painter.galley(egui::pos2(x, line_y + lift), galley, color);
+            // A pulse grows the line around its own middle, wrapping as it
+            // did at rest; the stage's layout never moves.
+            let grow = m.scale.max(0.05);
+            if (grow - 1.0).abs() > 0.001 {
+                let rest = galley.size();
+                let big = lay(grow);
+                let d = (big.size() - rest) * 0.5;
+                let dx = if center { 0.0 } else { d.x };
+                painter.galley(egui::pos2(x - dx, line_y + lift - d.y), big, color);
+            } else {
+                painter.galley(egui::pos2(x, line_y + lift), galley, color);
+            }
         }
         if pinned[i] {
             pin_y += heights[i] + gap;
@@ -404,6 +446,23 @@ pub(super) fn render_inner(
                 t0,
             }));
         }
+    }
+    // The pop-up, over everything (R323 part 5).
+    let opened = live.and_then(|live| {
+        let id = live.popup()?;
+        let block = slide.blocks.iter().find(|b| b.id() == id)?;
+        Some((live, block))
+    });
+    if let Some((live, block)) = opened {
+        map.popup = Some(super::popup::paint(
+            ui,
+            rect,
+            block,
+            fluid,
+            card_accent,
+            live,
+            now,
+        ));
     }
     map
 }

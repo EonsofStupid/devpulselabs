@@ -145,7 +145,51 @@
         }
       }
     },
-    "recipe": { "$ref": "#/$defs/ref" },
+    "interactions": {
+      "description": "What the slide does when something happens on it (R323 part 5): when a block sends an event, run its chain of steps. docs/plans/interactions.md §4.1.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["when", "source", "run"],
+        "properties": {
+          "when": { "enum": ["tap", "ended"] },
+          "source": { "$ref": "#/$defs/slot_id" },
+          "run": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["action"],
+              "properties": {
+                "action": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["do"],
+                      "properties": { "do": { "enum": ["next", "back", "close"] } }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["do", "target"],
+                      "properties": {
+                        "do": { "enum": ["play", "pause", "show", "hide", "open", "pulse"] },
+                        "target": { "$ref": "#/$defs/slot_id" }
+                      }
+                    }
+                  ]
+                },
+                "effect": { "$ref": "#/$defs/ref" },
+                "wait_ms": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
     "ext": { "type": "object" }
   }
 }

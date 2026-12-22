@@ -10,21 +10,35 @@
 mod background;
 pub mod body;
 pub mod doc_slide;
+mod popup;
 mod refs;
 mod stack;
 pub mod template;
 #[cfg(test)]
 mod tests;
 
+use crate::live::Live;
+use crate::motion::Beat;
 use egui::{Rect, Ui};
 
 /// Where each part of a document landed after paint — the editor (W4)
 /// hit-tests taps against this. `background` is the whole stage; `blocks`
-/// pairs each block id with the rect it painted into.
+/// pairs each block id with the rect it painted into; `popup` is the open
+/// pop-up's, when one is (R323 part 5).
 #[derive(Debug, Clone)]
 pub struct RenderMap {
     pub background: Rect,
     pub blocks: Vec<(String, Rect)>,
+    pub popup: Option<PopupMap>,
+}
+
+/// Where the open pop-up landed: its card (a tap outside it closes it), its
+/// close mark, and the block it shows.
+#[derive(Debug, Clone)]
+pub struct PopupMap {
+    pub block: String,
+    pub card: Rect,
+    pub close: Rect,
 }
 
 impl Default for RenderMap {
@@ -32,6 +46,7 @@ impl Default for RenderMap {
         Self {
             background: Rect::ZERO,
             blocks: Vec::new(),
+            popup: None,
         }
     }
 }
@@ -100,20 +115,22 @@ pub fn render_thumbnail(
             now,
             t0,
             stage: Stage::Thumbnail,
+            live: None,
         },
     )
 }
 
-/// A MINIATURE at a beat (RL): what the card shows after `step` taps — the
-/// On tap panel's preview, sized like every thumbnail.
+/// A MINIATURE at a beat (RL): what the card shows after `step` taps, as
+/// `live` has changed it (R323 part 5) — the On tap panel's preview, sized
+/// like every thumbnail. `beat` is the slide's clock at this frame.
 pub fn render_thumbnail_step(
     ui: &mut Ui,
     rect: Rect,
     slide: &dpl_doc::Slide,
     styling: &dpl_doc::Styling,
     step: usize,
-    now: f64,
-    t0: f64,
+    beat: Beat,
+    live: &Live,
 ) -> RenderMap {
     stack::render_inner(
         ui,
@@ -122,9 +139,10 @@ pub fn render_thumbnail_step(
         styling,
         Playhead {
             step: Some(step),
-            now,
-            t0,
+            now: beat.now,
+            t0: beat.t0,
             stage: Stage::Thumbnail,
+            live: Some(live),
         },
     )
 }
@@ -149,6 +167,7 @@ pub fn render_traced(
             now,
             t0,
             stage: Stage::Full,
+            live: None,
         },
     )
 }
@@ -158,15 +177,18 @@ pub fn render_traced(
 /// reveals[0..k], the LATEST reveal rising from `t0` (the deck restarts
 /// its clock every beat, so each beat animates exactly one thing). Layout
 /// measures ALL blocks — no reflow between steps; hidden blocks aren't
-/// painted but their rects still land in the RenderMap.
+/// painted but their rects still land in the RenderMap. `live` is what the
+/// slide's interactions have done on this visit (R323 part 5): what they
+/// showed, hid, pulsed and opened, and the videos they play. `beat` is
+/// the slide's clock at this frame.
 pub fn render_step(
     ui: &mut Ui,
     rect: Rect,
     slide: &dpl_doc::Slide,
     styling: &dpl_doc::Styling,
     step: usize,
-    now: f64,
-    t0: f64,
+    beat: Beat,
+    live: &Live,
 ) -> RenderMap {
     stack::render_inner(
         ui,
@@ -175,9 +197,10 @@ pub fn render_step(
         styling,
         Playhead {
             step: Some(step),
-            now,
-            t0,
+            now: beat.now,
+            t0: beat.t0,
             stage: Stage::Full,
+            live: Some(live),
         },
     )
 }
@@ -187,12 +210,15 @@ pub fn render_step(
 /// Bundled rather than passed loose: the four travel together through every
 /// entry point, and splitting them across a long argument list is how the
 /// deck's beat and the wall's stagger got confused for each other.
-pub(super) struct Playhead {
+pub(super) struct Playhead<'a> {
     /// `Some(k)` is deck mode at beat k; `None` is wall mode (all visible).
     pub(super) step: Option<usize>,
     pub(super) now: f64,
     pub(super) t0: f64,
     pub(super) stage: Stage,
+    /// What the slide's interactions have done (deck mode only): wall mode
+    /// shows every block, so each can be edited.
+    pub(super) live: Option<&'a Live>,
 }
 
 /// The layout a slide's component gives it, with the slide's variant

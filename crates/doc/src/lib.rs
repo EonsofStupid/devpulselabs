@@ -8,6 +8,7 @@
 pub mod component;
 pub mod episode;
 pub mod id;
+pub mod interaction;
 pub mod legacy;
 pub mod lesson;
 pub mod link;
@@ -92,9 +93,11 @@ pub struct Slide {
     pub tags: Vec<String>,
     #[serde(default, skip_serializing_if = "SlideProvenance::is_empty")]
     pub provenance: SlideProvenance,
-    /// Reserved (ruling #4): the interaction recipe, unused this pass.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub recipe: Option<String>,
+    /// What the slide does when something happens on it (R323 part 5):
+    /// when a block is tapped or its video ends, run a chain of steps
+    /// ([`interaction`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<interaction::Interaction>,
     /// Room for experiments; never read by the app.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub ext: Map<String, Value>,
@@ -151,7 +154,7 @@ impl Slide {
             role: None,
             tags: Vec::new(),
             provenance: SlideProvenance::default(),
-            recipe: None,
+            interactions: Vec::new(),
             ext: Map::new(),
         }
     }
@@ -1113,6 +1116,7 @@ pub fn validate(slide: &Slide) -> Vec<Issue> {
         }
     }
 
+    interaction::validate(slide, &mut issues);
     issues
 }
 
@@ -2630,6 +2634,24 @@ mod tests {
             id: new_id(),
             rev: 2,
         });
+        quote.set_chain(
+            interaction::Event::Tap,
+            "quote",
+            vec![
+                interaction::Step {
+                    action: interaction::Action::Pulse {
+                        target: "quote".into(),
+                    },
+                    effect: Some("hotspot-pulse".into()),
+                    wait_ms: 0,
+                },
+                interaction::Step {
+                    action: interaction::Action::Next,
+                    effect: None,
+                    wait_ms: 400,
+                },
+            ],
+        );
         docs.push(("sample".into(), serde_json::to_value(&quote).unwrap()));
         for (name, doc) in docs {
             let errors: Vec<String> = validator.iter_errors(&doc).map(|e| e.to_string()).collect();

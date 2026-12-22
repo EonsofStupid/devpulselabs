@@ -5,6 +5,7 @@
 
 use dpl_coldlight::{self as cl, Tone};
 use dpl_vector::arc_stroke;
+use dpl_video::clip::ClipPlayer;
 use egui::{Align2, Rect, Ui};
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
@@ -43,7 +44,7 @@ pub fn media_backdrop(ui: &mut Ui, rect: Rect, media: &Media, tone: Tone, now: f
             paint_image(ui, rect, src, PictureLook::FILL);
         }
         Media::Video { src } => {
-            paint_video(ui, rect, src, None, PictureLook::FILL);
+            paint_video(ui, rect, src, None, PictureLook::FILL, Drive::Loop);
         }
         Media::Anim { ambient } => ambient_backdrop(ui, rect, *ambient, tone.color(), now, t0),
     }
@@ -104,10 +105,11 @@ pub fn media_block_backdrop(
     src: &str,
     poster: Option<&str>,
     look: PictureLook,
+    drive: Drive<'_>,
 ) {
     let rect = rect.translate(egui::vec2(0.0, look.lift));
     let painted = match show {
-        "video" => paint_video(ui, rect, src, poster, look),
+        "video" => paint_video(ui, rect, src, poster, look, drive),
         // "image" and any unrecognized value degrade to the image ladder
         // (locate → paint → labeled plate), never a crash.
         _ => paint_image(ui, rect, src, look),
@@ -244,15 +246,26 @@ fn legibility(ui: &Ui, at: Rect, alpha: f32) {
         .rect_filled(at, cl::RADIUS, egui::Color32::from_black_alpha(shade));
 }
 
-/// The video ladder (B1): ffmpeg-subprocess loop → poster still → labeled
-/// plate. `poster` is an optional explicit ref (W11 documents); absent, the
-/// derived `poster_of` still applies.
+/// How a video block plays (R323 part 5).
+#[derive(Clone, Copy)]
+pub enum Drive<'a> {
+    /// Looping behind the slide, as a backdrop does.
+    Loop,
+    /// Driven by the slide's chains: the clip's frames once it has played,
+    /// else its poster.
+    Clip(Option<&'a ClipPlayer>),
+}
+
+/// The video ladder (B1): ffmpeg-subprocess loop (or the chains' clip) →
+/// poster still → labeled plate. `poster` is an optional explicit ref (W11
+/// documents); absent, the derived `poster_of` still applies.
 fn paint_video(
     ui: &mut Ui,
     rect: Rect,
     path: &str,
     poster: Option<&str>,
     look: PictureLook,
+    drive: Drive<'_>,
 ) -> Option<Rect> {
     let Some(file) = dpl_video::locate_asset(path) else {
         if let Some(at) = offline(ui, rect, path, look) {
@@ -262,7 +275,11 @@ fn paint_video(
         return None;
     };
     let tint = egui::Color32::WHITE.gamma_multiply(look.alpha);
-    if let Some(at) = dpl_video::loop_backdrop(ui, rect, &file, look.contain, tint) {
+    let frame = match drive {
+        Drive::Loop => dpl_video::loop_backdrop(ui, rect, &file, look.contain, tint),
+        Drive::Clip(clip) => clip.and_then(|clip| paint_clip(ui, rect, clip, look.contain, tint)),
+    };
+    if let Some(at) = frame {
         // Legibility diffusion, same as the image slot.
         legibility(ui, at, look.alpha);
         return Some(at);
@@ -277,6 +294,75 @@ fn paint_video(
         Some(p) => Some(paint_still(ui, rect, &p, look)),
         None => {
             missing_plate(ui, rect, &format!("video · {path} · waiting for ffmpeg"));
+            None
+        }
+    }
+}
+
+/// Paint a clip player's newest frame into `rect`, cover-fit or `contain`;
+/// `None` until its first frame. A playing clip asks for the next frame.
+fn paint_clip(
+    ui: &Ui,
+    rect: Rect,
+    clip: &ClipPlayer,
+    contain: bool,
+    tint: egui::Color32,
+) -> Option<Rect> {
+    let tex = clip.texture(ui.ctx())?;
+    let aspect = dpl_video::DECODE_W as f32 / dpl_video::DECODE_H as f32;
+    let size = egui::vec2(aspect, 1.0);
+    let (at, uv) = fit_picture(rect, Some(size), contain);
+    ui.painter().image(tex, at, uv, tint);
+    if clip.playing() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(16));
+    }
+    Some(at)
+}
+
+/// A picture or video shown as THE subject — a pop-up's (R323 part 5): all
+/// of it, letterboxed, never dimmed and never framed. A video shows its
+/// clip's frames once it plays, else its poster, else a labelled plate.
+pub fn subject(
+    ui: &mut Ui,
+    rect: Rect,
+    show: &str,
+    src: &str,
+    poster: Option<&str>,
+    clip: Option<&ClipPlayer>,
+    alpha: f32,
+) -> Option<Rect> {
+    let look = PictureLook {
+        contain: true,
+        frame: None,
+        alpha,
+        lift: 0.0,
+    };
+    let tint = egui::Color32::WHITE.gamma_multiply(alpha);
+    if show != "video" {
+        return paint_image(ui, rect, src, look);
+    }
+    if let Some(at) = clip.and_then(|clip| paint_clip(ui, rect, clip, true, tint)) {
+        return Some(at);
+    }
+    let file = dpl_video::locate_asset(src);
+    let still = poster
+        .and_then(dpl_video::locate_asset)
+        .filter(|p| p.is_file())
+        .or_else(|| {
+            file.as_deref()
+                .map(dpl_video::poster_of)
+                .filter(|p| p.is_file())
+        })
+        .or_else(|| dpl_video::location_poster(src).filter(|p| p.is_file()));
+    match (still, file) {
+        (Some(p), _) => Some(paint_still(ui, rect, &p, look)),
+        (None, Some(_)) => {
+            missing_plate(ui, rect, &format!("video · {src} · starting"));
+            None
+        }
+        (None, None) => {
+            missing_plate(ui, rect, &format!("video · {src} · file not found"));
             None
         }
     }

@@ -11,6 +11,7 @@
 //! reorder / add / delete blocks are W4b (egui_dnd, RS2).
 
 use dpl_coldlight::{self as cl};
+use dpl_doc::interaction::{self, Action, ActionKind, Event, Reach, ACTIONS};
 use dpl_slides::render;
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use egui_pilot_ai::{NodeMetadata, PilotId, PilotKey, UiPilotExt};
@@ -117,6 +118,14 @@ pub struct Editor {
     preview: usize,
     /// The preview's own clock.
     preview_clock: dpl_slides::motion::Clock,
+    /// What the card's interactions have done in the preview (R323 part
+    /// 5): a tap on the preview runs them, as the show does.
+    preview_live: dpl_slides::live::Live,
+    /// Where the preview's blocks and pop-up landed last frame.
+    preview_map: render::RenderMap,
+    /// The step of a chain open for editing: its event, its source block's
+    /// id, and its place in the chain.
+    chain_edit: Option<(Event, String, usize)>,
 }
 
 /// A label in a fixed-width column, left-aligned and cut short with an
@@ -146,10 +155,83 @@ fn line_name(block: &dpl_doc::Block) -> String {
         }
         Some(_) => "An empty line".to_owned(),
         None => match block {
+            dpl_doc::Block::Media { .. } if interaction::is_video(block) => "The video".to_owned(),
             dpl_doc::Block::Media { .. } => "The picture".to_owned(),
             _ => format!("The {}", block.id()),
         },
     }
+}
+
+/// One step as its chip says it: "2 · Open as a pop-up: The video, after
+/// 0.3 s".
+fn step_summary(slide: &dpl_doc::Slide, i: usize, step: &interaction::Step) -> String {
+    let spec = step.action.kind().spec();
+    let target = step
+        .action
+        .target()
+        .and_then(|id| slide.blocks.iter().find(|b| b.id() == id))
+        .map(|b| format!(": {}", line_name(b)))
+        .unwrap_or_default();
+    let wait = match step.wait_ms {
+        0 => String::new(),
+        ms => format!(", after {} s", f64::from(ms) / 1000.0),
+    };
+    format!("{} · {}{target}{wait}", i + 1, spec.label)
+}
+
+/// The block an action of `kind` would work on, for a step of `source`'s
+/// chain: the step's own target when it can reach it, else the first block
+/// it can — the source itself for a pulse, another block for the rest.
+/// `Some("")` for an action with no target; `None` when nothing is in
+/// reach (Play on a card with no video).
+fn target_for(
+    slide: &dpl_doc::Slide,
+    kind: ActionKind,
+    source: &str,
+    step: &interaction::Step,
+) -> Option<String> {
+    let reach = kind.spec().target;
+    if reach == Reach::Nothing {
+        return Some(String::new());
+    }
+    let admitted = |id: &str| slide.blocks.iter().any(|b| b.id() == id && reach.admits(b));
+    if let Some(own) = step.action.target().filter(|id| admitted(id)) {
+        return Some(own.to_owned());
+    }
+    let prefer_self = kind == ActionKind::Pulse;
+    let mut reachable = slide.blocks.iter().filter(|b| reach.admits(b));
+    let first = reachable.clone().next().map(|b| b.id().to_owned());
+    let preferred = if prefer_self {
+        reachable.find(|b| b.id() == source)
+    } else {
+        reachable.find(|b| b.id() != source)
+    };
+    preferred.map(|b| b.id().to_owned()).or(first)
+}
+
+/// The step "+ Add a step" puts at the end of `source`'s chain `run`: the
+/// first opens another block as a pop-up (a pulse when there is none);
+/// later ones pulse the source a moment after.
+fn next_step(slide: &dpl_doc::Slide, source: &str, run: &[interaction::Step]) -> interaction::Step {
+    let pulse = Action::Pulse {
+        target: source.to_owned(),
+    };
+    if !run.is_empty() {
+        return interaction::Step {
+            action: pulse,
+            effect: None,
+            wait_ms: 300,
+        };
+    }
+    let other = slide
+        .blocks
+        .iter()
+        .find(|b| b.id() != source)
+        .map(|b| b.id().to_owned());
+    interaction::Step::of(match other {
+        Some(target) => Action::Open { target },
+        None => pulse,
+    })
 }
 
 /// A text or quote line's tray view: every value RESOLVED through the
@@ -236,6 +318,9 @@ impl Editor {
             script_saved: Ok(()),
             preview: 0,
             preview_clock: dpl_slides::motion::Clock::default(),
+            preview_live: dpl_slides::live::Live::default(),
+            preview_map: render::RenderMap::default(),
+            chain_edit: None,
             undo: Vec::new(),
             saved: Ok(()),
         })
@@ -1695,6 +1780,8 @@ impl Editor {
                     ui.set_width(w * 0.62);
                     self.lines_part(ui, &lines);
                     ui.add_space(cl::space::S3);
+                    self.chains_part(ui, &lines);
+                    ui.add_space(cl::space::S3);
                     self.words_part(ui, &lines);
                 });
                 ui.add_space(cl::space::S3);
@@ -1702,6 +1789,8 @@ impl Editor {
             });
         } else {
             self.lines_part(ui, &lines);
+            ui.add_space(cl::space::S3);
+            self.chains_part(ui, &lines);
             ui.add_space(cl::space::S3);
             self.words_part(ui, &lines);
             ui.add_space(cl::space::S3);
@@ -1773,6 +1862,257 @@ impl Editor {
         }
     }
 
+    /// When it's tapped (R323 part 5): each line's and picture's chain —
+    /// what it does when it's tapped in the show, one step after another —
+    /// and each video's, for when it ends. A step shows as one chip; tapping
+    /// it opens its rows: what it does, to what, moving how, after how long.
+    fn chains_part(&mut self, ui: &mut Ui, lines: &[(String, String)]) {
+        ui.label(tray_title("When it's tapped"));
+        ui.label(small(
+            "Make a line or picture do something when it's tapped in the show — open a pop-up, play a video, pulse — one step after another.",
+        ));
+        ui.add_space(cl::space::S1);
+        let name_of = |id: &str| {
+            lines
+                .iter()
+                .find(|(line, _)| line == id)
+                .map_or_else(|| id.to_owned(), |(_, name)| name.clone())
+        };
+        let sources: Vec<(Event, String, String)> = self
+            .slide
+            .blocks
+            .iter()
+            .flat_map(|b| {
+                let name = name_of(b.id());
+                interaction::events_of(b).map(move |e| (e, b.id().to_owned(), name.clone()))
+            })
+            .collect();
+        let mut write: Option<(Event, String, Vec<interaction::Step>)> = None;
+        for (event, source, name) in &sources {
+            let run: Vec<interaction::Step> = self
+                .slide
+                .chain(*event, source)
+                .map(<[interaction::Step]>::to_vec)
+                .unwrap_or_default();
+            let heading = match event {
+                Event::Tap => name.clone(),
+                Event::Ended => format!("{name}, when it ends"),
+            };
+            let key = format!("chain-{}-{source}", event.spec().id);
+            ui.horizontal_wrapped(|ui| {
+                let label = column_label(
+                    ui,
+                    RichText::new(&heading).small().color(cl::ink::BASE),
+                    150.0,
+                    30.0,
+                );
+                cl::tip(label, event.spec().tip);
+                if run.is_empty() {
+                    let _ = chip(
+                        ui,
+                        &format!("{key}-none"),
+                        "Does nothing",
+                        true,
+                        "Tapping it in the show goes on to the next tap, as a tap anywhere does",
+                    );
+                }
+                for (i, step) in run.iter().enumerate() {
+                    let open = self.chain_edit.as_ref() == Some(&(*event, source.clone(), i));
+                    if chip(
+                        ui,
+                        &format!("{key}-{i}"),
+                        &step_summary(&self.slide, i, step),
+                        open,
+                        "Change this step",
+                    ) {
+                        self.chain_edit = (!open).then(|| (*event, source.clone(), i));
+                    }
+                }
+                let add = if run.is_empty() {
+                    "+ Add a step"
+                } else {
+                    "+ Then…"
+                };
+                if chip(
+                    ui,
+                    &format!("{key}-add"),
+                    add,
+                    false,
+                    "Add a step that runs after the ones before it",
+                ) {
+                    let mut more = run.clone();
+                    more.push(next_step(&self.slide, source, &run));
+                    self.chain_edit = Some((*event, source.clone(), more.len() - 1));
+                    write = Some((*event, source.clone(), more));
+                }
+            });
+            let editing = self
+                .chain_edit
+                .as_ref()
+                .filter(|(e, s, i)| e == event && s == source && *i < run.len())
+                .map(|(_, _, i)| *i);
+            if let Some(i) = editing {
+                if let Some(changed) = self.step_ui(ui, &key, source, &run, i) {
+                    write = Some((*event, source.clone(), changed));
+                }
+            }
+        }
+        if let Some((event, source, run)) = write {
+            self.mutate(|slide| slide.set_chain(event, &source, run));
+            self.preview_live.restart();
+        }
+    }
+
+    /// One step's rows: what it does, to what, moving how, after how long;
+    /// then Remove and Done. Returns the chain when a tap changed it.
+    fn step_ui(
+        &mut self,
+        ui: &mut Ui,
+        key: &str,
+        source: &str,
+        run: &[interaction::Step],
+        i: usize,
+    ) -> Option<Vec<interaction::Step>> {
+        let step = &run[i];
+        let spec = step.action.kind().spec();
+        let mut next: Option<Vec<interaction::Step>> = None;
+        let mut set = |step: interaction::Step| {
+            let mut changed = run.to_vec();
+            changed[i] = step;
+            next = Some(changed);
+        };
+        let row = |ui: &mut Ui, title: &str| {
+            ui.add_space(150.0 + cl::space::S2);
+            column_label(ui, small(title), 70.0, 30.0);
+        };
+        ui.horizontal_wrapped(|ui| {
+            row(ui, "Does");
+            for action in &ACTIONS {
+                let Some(target) = target_for(&self.slide, action.kind, source, step) else {
+                    continue;
+                };
+                if chip(
+                    ui,
+                    &format!("{key}-{i}-do-{}", action.id),
+                    action.label,
+                    action.kind == spec.kind,
+                    action.tip,
+                ) && action.kind != spec.kind
+                {
+                    set(interaction::Step {
+                        action: action.kind.on(&target),
+                        effect: None,
+                        wait_ms: step.wait_ms,
+                    });
+                }
+            }
+        });
+        if let Some(target) = step.action.target() {
+            ui.horizontal_wrapped(|ui| {
+                row(ui, "To");
+                for block in self.slide.blocks.iter().filter(|b| spec.target.admits(b)) {
+                    if chip(
+                        ui,
+                        &format!("{key}-{i}-to-{}", block.id()),
+                        &line_name(block),
+                        block.id() == target,
+                        "What this step works on",
+                    ) && block.id() != target
+                    {
+                        set(interaction::Step {
+                            action: spec.kind.on(block.id()),
+                            ..step.clone()
+                        });
+                    }
+                }
+            });
+        }
+        if spec.moves() {
+            ui.horizontal_wrapped(|ui| {
+                row(ui, "Moving");
+                for (effect, label) in spec.effects {
+                    if chip(
+                        ui,
+                        &format!("{key}-{i}-fx-{effect}"),
+                        label,
+                        step.effect_id() == Some(*effect),
+                        "How it moves — from the motion pool",
+                    ) && step.effect_id() != Some(*effect)
+                    {
+                        set(interaction::Step {
+                            effect: (spec.effect != Some(*effect)).then(|| (*effect).to_owned()),
+                            ..step.clone()
+                        });
+                    }
+                }
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            row(ui, "After");
+            for (ms, label) in [
+                (0, "Right away"),
+                (300, "0.3 s"),
+                (600, "0.6 s"),
+                (1000, "1 s"),
+                (2000, "2 s"),
+            ] {
+                if chip(
+                    ui,
+                    &format!("{key}-{i}-wait-{ms}"),
+                    label,
+                    step.wait_ms == ms,
+                    "How long after the step before it this one runs",
+                ) && step.wait_ms != ms
+                {
+                    set(interaction::Step {
+                        wait_ms: ms,
+                        ..step.clone()
+                    });
+                }
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(150.0 + cl::space::S2);
+            if chip(
+                ui,
+                &format!("{key}-{i}-remove"),
+                "Remove this step",
+                false,
+                "Take this step out of the chain",
+            ) {
+                let mut changed = run.to_vec();
+                changed.remove(i);
+                next = Some(changed);
+                self.chain_edit = None;
+            }
+            if chip(
+                ui,
+                &format!("{key}-{i}-done"),
+                "Done",
+                false,
+                "Close this step",
+            ) {
+                self.chain_edit = None;
+            }
+        });
+        ui.add_space(cl::space::S1);
+        next
+    }
+
+    /// A tap on the preview at `at`: what it would do in the show — the
+    /// card's interactions first, else on to the next tap.
+    fn try_tap(&mut self, at: egui::Pos2, now: f64) {
+        let step = self.preview_step();
+        if !self
+            .preview_live
+            .tap(&self.preview_map, &self.slide, step, at, now)
+            && step < self.slide.reveals.len()
+        {
+            self.preview = step + 1;
+            self.preview_clock.restart();
+        }
+    }
+
     /// The card as it looks at the chosen point, and the chips that choose
     /// it.
     fn preview_part(&mut self, ui: &mut Ui) {
@@ -1794,27 +2134,61 @@ impl Editor {
                 ) {
                     self.preview = step;
                     self.preview_clock.restart();
+                    self.preview_live.restart();
                 }
             }
+            if !self.slide.interactions.is_empty()
+                && chip(
+                    ui,
+                    "preview-again",
+                    "Start again",
+                    false,
+                    "Put the card back as it was before anything was tapped",
+                )
+            {
+                self.preview_live.restart();
+                self.preview_clock.restart();
+            }
         });
+        if !self.slide.interactions.is_empty() {
+            ui.label(small("Tap the card to try what each tap does."));
+        }
         let w = ui.available_width().min(420.0);
-        let (stage, _) = ui.allocate_exact_size(egui::vec2(w, w * 9.0 / 16.0), Sense::hover());
+        let (stage, resp) = ui.allocate_exact_size(egui::vec2(w, w * 9.0 / 16.0), Sense::click());
         ui.painter()
             .rect_filled(stage, cl::RADIUS, cl::surface::WELL);
         let now = ui.input(|i| i.time);
         let t0 = self.preview_clock.tick(now);
+        // A tap on the preview runs what it would in the show (R323 part 5).
+        if let Some(at) = resp
+            .clicked()
+            .then(|| resp.interact_pointer_pos())
+            .flatten()
+        {
+            self.try_tap(at, now);
+        }
+        for nav in self.preview_live.tick(&self.slide, now) {
+            let taps = self.slide.reveals.len();
+            self.preview = match nav {
+                dpl_slides::live::Nav::Next => (self.preview_step() + 1).min(taps),
+                dpl_slides::live::Nav::Back => self.preview_step().saturating_sub(1),
+            };
+        }
         let inner_rect = stage.shrink(1.0);
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(inner_rect));
         inner.set_clip_rect(stage.intersect(ui.clip_rect()));
-        let _ = render::render_thumbnail_step(
+        self.preview_map = render::render_thumbnail_step(
             &mut inner,
             inner_rect,
             &self.slide,
             &self.styling,
             self.preview_step(),
-            now,
-            t0,
+            dpl_slides::motion::Beat { now, t0 },
+            &self.preview_live,
         );
+        if self.preview_live.moving(now) {
+            ui.ctx().request_repaint();
+        }
         ui.painter().rect_stroke(
             stage,
             cl::RADIUS,

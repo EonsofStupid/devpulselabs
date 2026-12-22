@@ -993,7 +993,7 @@ impl Shelf {
             Shelf::Combos => "blocks",
             Shelf::Pieces => "elements",
             Shelf::Themes => "traits",
-            Shelf::Interactions => "recipes",
+            Shelf::Interactions => "interactions",
         }
     }
 
@@ -1272,6 +1272,117 @@ pub(crate) struct AuthorSurface {
     /// What the strip actually took last frame, measured as it drew. Zero
     /// until it has drawn once; see [`AuthorSurface::strip_height`].
     strip_h: f32,
+    /// The Interactions shelf's cards (R323 part 5): each action's example
+    /// card, replaying its tap on a loop. Built on first sight.
+    interactions: Vec<InteractionCard>,
+}
+
+/// One card of the Interactions shelf: an action's example slide and what
+/// its tap has done on this loop.
+struct InteractionCard {
+    kind: dpl_doc::interaction::ActionKind,
+    slide: dpl_doc::Slide,
+    live: dpl_slides::live::Live,
+    /// When this loop began.
+    since: Option<f64>,
+}
+
+/// How long one loop of an Interactions card runs, tap and rest.
+const INTERACTION_LOOP: f64 = 3.2;
+/// How long a loop shows the card before its tap.
+const INTERACTION_LEAD: f64 = 0.5;
+
+/// The example card of an action (R323 part 5) — the Interactions shelf
+/// paints it, and tapping the shelf card starts a real card from it: a line
+/// to tap, and a second line the action works on, wired by a chain. Play
+/// and pause need a video, so their card asks for one first.
+pub(crate) fn interaction_example(kind: dpl_doc::interaction::ActionKind) -> dpl_doc::Slide {
+    use dpl_doc::interaction::{Action, ActionKind, Event, Step};
+    // The lines follow the show's style: an example changes nothing but
+    // its taps.
+    let line = |id: &str, text: &str| dpl_doc::Block::Text {
+        id: id.into(),
+        preset: None,
+        tone: None,
+        text: text.into(),
+        font: None,
+        size: None,
+        ink: None,
+        enter: None,
+        unlinked_from: None,
+    };
+    let (tap, note, run): (&str, &str, Vec<Step>) = match kind {
+        ActionKind::Open => (
+            "Tap this line",
+            "The detail, opened as a pop-up",
+            vec![Step::of(Action::Open {
+                target: "subtitle".into(),
+            })],
+        ),
+        ActionKind::Show => (
+            "Tap this line",
+            "A line that waits for the tap",
+            vec![Step::of(Action::Show {
+                target: "subtitle".into(),
+            })],
+        ),
+        ActionKind::Hide => (
+            "Tap this line",
+            "A line the tap takes away",
+            vec![Step::of(Action::Hide {
+                target: "subtitle".into(),
+            })],
+        ),
+        ActionKind::Pulse => (
+            "Tap this line",
+            "The line you tap pulses",
+            vec![Step::of(Action::Pulse {
+                target: "title".into(),
+            })],
+        ),
+        ActionKind::Close => (
+            "Tap this line",
+            "Opens as a pop-up, then closes itself",
+            vec![
+                Step::of(Action::Open {
+                    target: "subtitle".into(),
+                }),
+                Step {
+                    action: Action::Close,
+                    effect: None,
+                    wait_ms: 1500,
+                },
+            ],
+        ),
+        ActionKind::Next => (
+            "Tap this line",
+            "It pulses, then the show goes on",
+            vec![
+                Step::of(Action::Pulse {
+                    target: "title".into(),
+                }),
+                Step {
+                    action: Action::Next,
+                    effect: None,
+                    wait_ms: 600,
+                },
+            ],
+        ),
+        ActionKind::Back => (
+            "Tap this line",
+            "The show goes back one tap",
+            vec![Step::of(Action::Back)],
+        ),
+        ActionKind::Play | ActionKind::Pause => (
+            "Put a video on this card",
+            "Then, in On tap, make a tap play or pause it",
+            Vec::new(),
+        ),
+    };
+    let mut slide = dpl_doc::Slide::new("title@1");
+    slide.blocks = vec![line("title", tap), line("subtitle", note)];
+    slide.set_chain(Event::Tap, "title", run);
+    slide
 }
 
 /// One card started in this sitting: what it is called, and where on disk it
@@ -1285,6 +1396,8 @@ enum Start {
     Layout(String),
     /// A seed's id: copied as the operator's own slide.
     Starter(String),
+    /// An action's id: its example card, wired (R323 part 5).
+    Interaction(String),
 }
 
 struct Draft {
@@ -1334,6 +1447,7 @@ impl AuthorSurface {
             + dpl_slides::elements::census::elements().len()
             + dpl_slides::blocks::census::blocks().len()
             + cl::TRAITS.len()
+            + dpl_doc::interaction::ACTIONS.len()
     }
 
     /// Every container the operator has, across every kind, newest first.
@@ -1592,6 +1706,7 @@ impl AuthorSurface {
                 _ if from == "blank" => Start::Blank,
                 Shelf::Layouts => Start::Layout(from),
                 Shelf::Starters => Start::Starter(from),
+                Shelf::Interactions => Start::Interaction(from),
                 _ => Start::Blank,
             };
             self.start_card(start, label, fabric);
@@ -1719,6 +1834,8 @@ impl AuthorSurface {
         label: Option<String>,
         fabric: &Option<dpl_fabric::Fabric>,
     ) {
+        // A card started from an interaction opens where its taps are set.
+        let on_tap = matches!(start, Start::Interaction(_));
         match self.mint_draft(&start) {
             Ok((slide, dir)) => {
                 self.status = match &label {
@@ -1739,6 +1856,9 @@ impl AuthorSurface {
                     dir: dir.clone(),
                 });
                 self.open_editor(&dir, title);
+                if let (true, Some(ed)) = (on_tap, self.editing.as_mut()) {
+                    ed.tab = CardTab::OnTap;
+                }
                 // Emit-with-mutation: the fact is published AFTER the write
                 // succeeds, never before. `CardStarted` carries only the draft
                 // id — show/episode are not facts yet at this point in the
@@ -1773,6 +1893,31 @@ impl AuthorSurface {
         let label = dpl_slides::registry::contract_of(id).map(|c| c.name.clone());
         self.start_card(Start::Layout(id.to_string()), label, &None);
         self.screen = Screen::Content;
+    }
+
+    /// Start a card from one interaction and open its On tap tab — the
+    /// `--author-interaction <id>` proof seam: the same path a tapped
+    /// Interactions card takes.
+    pub(crate) fn interaction_drill(&mut self, id: &str) {
+        let label = dpl_doc::interaction::ACTIONS
+            .iter()
+            .find(|action| action.id == id)
+            .map(|action| action.label.to_owned());
+        self.start_card(Start::Interaction(id.to_owned()), label, &None);
+        self.screen = Screen::Content;
+    }
+
+    /// Show one shelf by its slug — the `--author-shelf <slug>` proof seam.
+    /// Unknown slugs leave the shelf alone and say so.
+    pub(crate) fn shelf_drill(&mut self, slug: &str) -> bool {
+        self.screen = Screen::Content;
+        match Shelf::ALL.iter().find(|shelf| shelf.slug() == slug) {
+            Some(&shelf) => {
+                self.shelf = shelf;
+                true
+            }
+            None => false,
+        }
     }
 
     /// Open the overlay editor on one TAB by its slug — the
@@ -2916,9 +3061,20 @@ impl AuthorSurface {
                     tip: format!("Tap to dress a card in {}", t.label.to_lowercase()),
                 })
                 .collect(),
-            // No registry yet — recipes arrive with the interaction tier, and
-            // an empty shelf is more honest than an invented one.
-            Shelf::Interactions => Vec::new(),
+            // The catalog's actions (R323 part 5), in the order the editor
+            // offers them.
+            Shelf::Interactions => dpl_doc::interaction::ACTIONS
+                .iter()
+                .map(|action| ShelfItem {
+                    id: action.id.to_owned(),
+                    label: action.label.to_owned(),
+                    blurb: action.tip.to_owned(),
+                    tip: format!(
+                        "Tap to start a card that does this — {}; change it in On tap",
+                        action.label.to_lowercase()
+                    ),
+                })
+                .collect(),
         }
     }
 
@@ -2991,7 +3147,57 @@ impl AuthorSurface {
                     egui::StrokeKind::Inside,
                 );
             }
-            Shelf::Interactions => {}
+            Shelf::Interactions => {
+                // Its example card, tapped on a loop through the real
+                // dispatcher and renderer: what you sweep past is what a
+                // tap in the show does.
+                if self.interactions.is_empty() {
+                    self.interactions = dpl_doc::interaction::ACTIONS
+                        .iter()
+                        .map(|action| InteractionCard {
+                            kind: action.kind,
+                            slide: interaction_example(action.kind),
+                            live: dpl_slides::live::Live::default(),
+                            since: None,
+                        })
+                        .collect();
+                }
+                let now = ui.input(|i| i.time);
+                let Some(card) = self
+                    .interactions
+                    .iter_mut()
+                    .find(|card| card.kind.spec().id == item.id)
+                else {
+                    return;
+                };
+                let since = match card.since {
+                    Some(since) if now - since < INTERACTION_LOOP => since,
+                    _ => {
+                        card.live.restart();
+                        card.live.dispatch(
+                            &card.slide,
+                            dpl_doc::interaction::Event::Tap,
+                            "title",
+                            now + INTERACTION_LEAD,
+                        );
+                        card.since = Some(now);
+                        now
+                    }
+                };
+                // A loop's next and back have no show to move; the card
+                // simply runs again.
+                let _ = card.live.tick(&card.slide, now);
+                let _ = dpl_slides::render::render_thumbnail_step(
+                    ui,
+                    rect,
+                    &card.slide,
+                    &dpl_doc::Styling::standalone(),
+                    0,
+                    dpl_slides::motion::Beat { now, t0: since },
+                    &card.live,
+                );
+                ui.ctx().request_repaint();
+            }
         }
     }
 
@@ -3010,10 +3216,6 @@ impl AuthorSurface {
                     "Something only shows up here once you have used the same handful of pieces \
                      together on two or more cards. Until that happens this stays empty, rather \
                      than filling up with things nothing actually uses."
-                }
-                Shelf::Interactions => {
-                    "Nothing to tap yet. When you ask for one — reveal, flip, explode — it gets \
-                     built properly on its own first, and then it lives here for good."
                 }
                 _ => "Nothing has been added to this shelf yet.",
             })
@@ -3049,6 +3251,11 @@ impl AuthorSurface {
                 .find(|(seed, _)| seed == id)
                 .map(|(_, doc)| doc.slide.fork())
                 .ok_or_else(|| format!("no starter {id:?}"))?,
+            Start::Interaction(id) => dpl_doc::interaction::ACTIONS
+                .iter()
+                .find(|action| action.id == id)
+                .map(|action| interaction_example(action.kind))
+                .ok_or_else(|| format!("no interaction {id:?}"))?,
             Start::Blank => {
                 let mut slide = dpl_doc::Slide::new("title@1");
                 let intent = self.intent.trim();
@@ -3248,6 +3455,76 @@ pub(crate) mod background_tests {
             std::fs::remove_dir_all(&dir).ok();
             assert!(issues.is_empty(), "{} → {issues:?}", colour.slug);
         }
+    }
+}
+
+/// R323 part 5: the Interactions shelf's examples and the On tap tab's
+/// chains, driven through the real tab.
+#[cfg(test)]
+mod interaction_tests {
+    use super::background_tests::*;
+    use super::*;
+    use dpl_doc::interaction::{Action, ActionKind, Event, ACTIONS};
+    use egui_kittest::kittest::Queryable as _;
+
+    #[test]
+    fn every_interaction_example_is_a_valid_card() {
+        for action in &ACTIONS {
+            let slide = interaction_example(action.kind);
+            let issues = dpl_doc::validate(&slide);
+            assert!(issues.is_empty(), "{}: {issues:?}", action.id);
+            let wired = !slide.interactions.is_empty();
+            let needs_video = matches!(action.kind, ActionKind::Play | ActionKind::Pause);
+            assert_eq!(
+                wired, !needs_video,
+                "{} is wired unless it needs a video",
+                action.id
+            );
+        }
+    }
+
+    #[test]
+    fn the_on_tap_tab_changes_and_chains_steps() {
+        let dir = card("chain", None);
+        dpl_doc::save(&dir, &interaction_example(ActionKind::Open)).unwrap();
+        // The preview paints the card in its own fonts.
+        let mut harness = egui_kittest::Harness::builder()
+            .with_context_setup(cl::install_fonts)
+            .with_size(egui::vec2(1280.0, 900.0))
+            .build_ui_state(
+                |ui, ed: &mut CardEditor| ed.editor.taps_ui(ui),
+                card_editor(&dir),
+            );
+        // The preview's background never rests, so step, don't settle.
+        harness.run_steps(3);
+        harness
+            .get_by_label_contains("1 · Open as a pop-up")
+            .click();
+        harness.run_steps(3);
+        harness.get_by_label("Pulse").click();
+        harness.run_steps(3);
+        harness.get_by_label("Keep pulsing").click();
+        harness.run_steps(3);
+        harness.get_by_label("0.6 s").click();
+        harness.run_steps(3);
+        harness.get_by_label("+ Then…").click();
+        harness.run_steps(3);
+        let after = dpl_doc::load(&dir).unwrap();
+        let run = after
+            .chain(Event::Tap, "title")
+            .expect("the chain is saved");
+        assert_eq!(
+            run[0].action,
+            Action::Pulse {
+                target: "subtitle".into()
+            },
+            "a new action keeps the step's target when it can reach it"
+        );
+        assert_eq!(run[0].effect.as_deref(), Some("hotspot-pulse"));
+        assert_eq!(run[0].wait_ms, 600);
+        assert_eq!(run.len(), 2, "+ Then… added a second step");
+        assert!(dpl_doc::validate(&after).is_empty());
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
 
