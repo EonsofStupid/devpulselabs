@@ -1,11 +1,11 @@
 # Move and organize: components on one pattern, data in `.userdata`
 
 **R311 (2026-11-24/25), R316 (2026-11-30).** **Status:** M1 (#333), M2
-(#339), M3 (#393), M4 (charts, 2026-12-22), M6 (#334), M7 and M8 (#356,
-§4.4) landed.
+(#339), M3 (#393), M4 (#394), M5a (the engine, 2026-12-22), M6 (#334), M7
+and M8 (#356, §4.4) landed.
 Since #386 (2026-12-16) the first start on a computer with no library brings
 the old folders in by itself; the operator's library came into `library\`
-that day. M5 follows.
+that day. M5b follows.
 
 This is the one work queue for the move. It does not restate design that
 already has an owner: component layout is
@@ -301,7 +301,8 @@ does `.userdata\chat` (an older AI home, already carried into
 | **M2** | Lists (built) | `Body`, `layout.body`, `painter_of`, `Card`; agenda, features, timeline through the seven steps; the six LS4a components (title, media, quote, section, stat, callout) onto `Card`; list items selectable and editable in the editor; `--author-layout <id>` | nine structs and `ui()`s; `Density` |
 | **M3** | Columns (built) | split and compare through the seven steps; a column (an object slot) is one part keyed by its slot, its own tap target and tray in the editor (`editor.column/<slot>`: words, lines, strength, colour); `Body::object`, `Body::axis`, `Body::wrap`; words wrap to their column | `SplitPanel`, `SplitSide`, `AccentSide`, `CompareVs`, `Contender`, their `ui()`s |
 | **M4** | Charts (built) | seven charts through the seven steps (bar compare, line trend, probability bars, stack layers, gauge dial, radial progress, cost-meter face); every slot a body draws is a part (a list's items, else one per slot); the item tray edits every field kind (words, number, numbers, colour; "The slide's colour" takes a colour away); a number slot is a tap target with a slider tray (`editor.value/<slot>`); words a chart draws open a words-only tray; `chart/` stays shared; the show's slide ends above its toolbar | `BarCompare`, `LineTrend`, `ProbabilityBars`, `StackLayers`, `GaugeDial`, `RadialProgress`, `CostMeterFace` and their data structs and `ui()`s |
-| **M5** | Interactive | donut share (a tapped slice pulls out and shows its share: its first state machine, moved from M4), checklist, reveal, choice, quiz, cost-meter, predict, drag-match, stats (a card flips to its detail), code (Copy holds "Copied"); interaction state moves to `state.rs`, a state machine on the interactions engine (`design-system.md` §3, R323 part 5) that declares its events and actions in `component.json`, live on the deck and at rest in thumbnails and the editor | their structs and `ui()`s; the `SlideTemplate` trait and `contract::instantiate` once nothing implements it |
+| **M5a** | Interactive: the engine (built) | `machine.rs` (`Machine`, `tap_as`, `read`), `registry::machine_of`, `Live` holds a component's machine state for the visit and offers it a tap after the pop-up and chains, before the beat (`Live::tap`, `Live::tap_on`); `Body::state`; `component.json` declares `machine: {on: [tap]}`, and the folder test holds `state.rs`, the declaration and `machine_of` together; the gallery card runs its own `Live`; `--tap` repeats; donut share, checklist and reveal through the seven steps plus `state.rs` | `DonutShare`, `Slice`, `Checklist`, `RevealList`, `RevealItem` and their `ui()`s |
+| **M5b** | Interactive: the rest | choice, quiz, cost-meter, predict, drag-match, stats (a card flips to its detail), code (Copy holds "Copied": the engine gains a side effect for the clipboard) onto the engine, each with its `state.rs` | their structs and `ui()`s; the `SlideTemplate` trait and `contract::instantiate` once nothing implements it |
 | **M6** | The AI home in the code (built; `.usr/.ai`, moved to `.userdata/.ai` on 2026-12-06) | `dpl-roots`: `Layout.ai` at `.usr/.ai`, `ai_root()`, the one-time carry; provider accounts, provider profiles and the role and room library write under it | `.aidata`, `aidata_root()`, the three AI paths under `userdata_root()` |
 | **M7** | Chats per project (built) | chats and each project's provider sessions under the AI home's `projects\<id>\`; the project folder keeps only the link | the archive body under `<project>\.devpulse\chat` |
 | **M8** | The library registered once (built, #356), then the operator's move (done at the first start, #386; §4.4) | this computer's `libraries.json`, read after `roots.toml`; the dev run and the drive MCP open the registered library; the bring-in re-points locations; then the dry run, and the first start's copy into this layout | the dev run's `--content-root <checkout>\content`; the drive's `<checkout>\.userdata\seam.json` |

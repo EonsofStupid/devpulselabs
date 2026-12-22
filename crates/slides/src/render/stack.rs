@@ -7,7 +7,7 @@ use super::refs::{family_of, size_of};
 use super::{laid_out, Playhead, RenderMap, Stage};
 use crate::elements::divider::rule;
 use crate::elements::media::{media_block_backdrop, Drive, PictureLook};
-use crate::live::{combine, driven};
+use crate::live::{combine, driven, Live};
 use dpl_coldlight::{self as cl};
 use dpl_doc::component::{Anchor, Container, Mark, Place};
 use egui::{Color32, Rect, Ui};
@@ -444,6 +444,7 @@ pub(super) fn render_inner(
                 slide,
                 now,
                 t0,
+                state: live.map_or(&serde_json::Value::Null, Live::machine),
             }));
         }
     }

@@ -24,6 +24,9 @@ pub struct Body<'a> {
     pub now: f64,
     /// When this slide's clock started — every entrance counts from here.
     pub t0: f64,
+    /// The component's own machine state for this visit (R323 part 5,
+    /// M5a); null at rest. Read it with [`Body::state`].
+    pub state: &'a Value,
 }
 
 /// One component's painter: paints the body and returns one rect per item,
@@ -31,6 +34,12 @@ pub struct Body<'a> {
 pub type Paint = fn(&Body) -> Vec<(String, Rect)>;
 
 impl Body<'_> {
+    /// The component's machine state: the visit's in the show, the live
+    /// preview and the gallery card; its default at rest.
+    pub fn state<M: crate::machine::Machine>(&self) -> M {
+        crate::machine::read(self.state)
+    }
+
     /// The items of list slot `slot`: empty when the slide has none.
     pub fn items(&self, slot: &str) -> &[Value] {
         self.slide.items(slot)

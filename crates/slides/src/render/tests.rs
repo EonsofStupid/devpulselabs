@@ -655,6 +655,7 @@ fn a_body_reads_the_slides_axis_else_the_default() {
             slide,
             now: 0.0,
             t0: 0.0,
+            state: &serde_json::Value::Null,
         }
         .axis(id)
         .to_owned()

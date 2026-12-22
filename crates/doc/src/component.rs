@@ -106,6 +106,19 @@ pub struct ComponentContract {
     /// the slide's lines flow in their own order, as before LS4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<Layout>,
+    /// The component's own state machine (R323 part 5, M5a): the events it
+    /// answers. None: it keeps no state of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<MachineSpec>,
+}
+
+/// What a component's own state machine answers (R323 part 5): its
+/// `state.rs` carries it out, and a census test holds the two together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MachineSpec {
+    /// The events it answers, from the interactions catalog (`tap`).
+    pub on: Vec<crate::interaction::Event>,
 }
 
 /// How a component lays its slots out (LS4a, `docs/plans/components-ls4.md`
