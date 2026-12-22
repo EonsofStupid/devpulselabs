@@ -176,6 +176,7 @@ skipped for now** ("we will focus on fixing what exists first").
 
 | Plan | State |
 |---|---|
+| [Interactive M5a](plans/interactive-m5a.md), R323 part 5 | In flight on `feat/interactive-m5a`. |
 | [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1–M4, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M5 (interactive, with the donut) next. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | BE1, BE2, BE-C landed; BE3 (chats), BE4 (index), BE5–BE7 owed. |
 | [Internal build](plans/internal-build.md), R312, R313 | No code. |

@@ -96,6 +96,7 @@ library docs into `design/library.md` with the library and Postgres work.
 | Doc | Truth for |
 |---|---|
 | [`plans/workbench-editor.md`](plans/workbench-editor.md) | **The** Workbench editor (in flight). |
+| [`plans/interactive-m5a.md`](plans/interactive-m5a.md) | Interactive M5a: a component's own state machine on the interactions engine; donut, checklist, reveal (in flight; R323 part 5). |
 | [`plans/authoring-charter.md`](plans/authoring-charter.md) | The authoring thesis. Folds into the Workbench editor plan. |
 | [`plans/experience-inventory.md`](plans/experience-inventory.md) | The UI-pass gate. |
 | [`plans/control-shelf-button.md`](plans/control-shelf-button.md) | Control shelf (not yet built). |
