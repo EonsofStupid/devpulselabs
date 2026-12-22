@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "checklist",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Checklist",
   "summary": "Tap to tick items off one at a time; each pops, and a meter fills as you go.",
   "class": "interactive",
@@ -57,5 +57,26 @@
       }
     }
   ],
-  "provenance": {}
+  "provenance": {},
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [
+      {
+        "slot": "heading",
+        "size": "h2",
+        "ink": "strong"
+      }
+    ],
+    "body": {
+      "slots": [
+        "items"
+      ]
+    }
+  },
+  "machine": {
+    "on": [
+      "tap"
+    ]
+  }
 }

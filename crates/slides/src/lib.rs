@@ -18,6 +18,8 @@
 //! - **render/** — the ONE path that paints a slide document, everywhere.
 //! - **live** — a slide's interactions on one visit (R323 part 5): the one
 //!   dispatcher the show and the editor's preview share.
+//! - **machine** — a component's own state machine (R323 part 5, M5a): its
+//!   typed state lives in its `state.rs`; `live` holds it for the visit.
 //!
 //! ## Doctrine (ported verbatim from the catalog readme)
 //!
@@ -39,6 +41,7 @@ pub mod contract;
 pub mod elements;
 pub mod frame;
 pub mod live;
+pub mod machine;
 pub mod motion;
 pub mod registry;
 pub mod render;

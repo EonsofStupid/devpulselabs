@@ -40,7 +40,6 @@ pub(crate) fn paint_template(
     values: &serde_json::Value,
     clock: &mut crate::motion::Clock,
 ) {
-    static STANDALONE: std::sync::OnceLock<dpl_doc::Styling> = std::sync::OnceLock::new();
     let rect = ui.max_rect();
     let mut slide = slide_of(contract, values);
     // On the bare well, like every gallery card not yet moved: the component,
@@ -48,13 +47,49 @@ pub(crate) fn paint_template(
     slide.background.get_or_insert(dpl_doc::Background::None);
     let now = ui.input(|i| i.time);
     let t0 = clock.tick(now);
-    render(
+    render(ui, rect, &slide, standalone(), now, t0);
+    ui.allocate_rect(rect, egui::Sense::hover());
+}
+
+/// The styling every gallery card paints with: the component, not a theme.
+fn standalone() -> &'static dpl_doc::Styling {
+    static STANDALONE: std::sync::OnceLock<dpl_doc::Styling> = std::sync::OnceLock::new();
+    STANDALONE.get_or_init(dpl_doc::Styling::standalone)
+}
+
+/// A gallery card whose component has a state machine of its own (R323
+/// part 5, M5a): painted as the show paints it, at beat 0 on its own
+/// visit, so a tap on the card reaches the machine through the one tap
+/// rule (`Live::tap`).
+pub(crate) fn paint_live(
+    ui: &mut Ui,
+    contract: &dpl_doc::component::ComponentContract,
+    values: &serde_json::Value,
+    clock: &mut crate::motion::Clock,
+    live: &mut crate::live::Live,
+) {
+    let rect = ui.max_rect();
+    let mut slide = slide_of(contract, values);
+    slide.background.get_or_insert(dpl_doc::Background::None);
+    let now = ui.input(|i| i.time);
+    let t0 = clock.tick(now);
+    let map = super::render_step(
         ui,
         rect,
         &slide,
-        STANDALONE.get_or_init(dpl_doc::Styling::standalone),
-        now,
-        t0,
+        standalone(),
+        0,
+        crate::motion::Beat { now, t0 },
+        live,
     );
-    ui.allocate_rect(rect, egui::Sense::hover());
+    let response = ui.allocate_rect(rect, egui::Sense::click());
+    if let Some(at) = response
+        .interact_pointer_pos()
+        .filter(|_| response.clicked())
+    {
+        live.tap(&map, &slide, 0, at, now);
+    }
+    if live.moving(now) {
+        ui.ctx().request_repaint();
+    }
 }

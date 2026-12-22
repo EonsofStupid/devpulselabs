@@ -59,6 +59,10 @@ pub struct Card {
     values: serde_json::Value,
     #[serde(skip)]
     clock: Clock,
+    /// Its own visit, for a component with a machine (M5a): a tap on the
+    /// card reaches it, as it did when the card was a struct.
+    #[serde(skip)]
+    live: crate::live::Live,
 }
 
 impl Card {
@@ -69,6 +73,7 @@ impl Card {
             values: example_values(contract, 0)
                 .unwrap_or_else(|| panic!("{} has an example (the contract rules)", contract.id)),
             clock: Clock::default(),
+            live: crate::live::Live::default(),
         }
     }
 }
@@ -79,11 +84,27 @@ impl SlideTemplate for Card {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
-        crate::render::template::paint_template(ui, self.contract, &self.values, &mut self.clock);
+        if machine_of(&self.contract.id).is_some() {
+            crate::render::template::paint_live(
+                ui,
+                self.contract,
+                &self.values,
+                &mut self.clock,
+                &mut self.live,
+            );
+        } else {
+            crate::render::template::paint_template(
+                ui,
+                self.contract,
+                &self.values,
+                &mut self.clock,
+            );
+        }
     }
 
     fn restart(&mut self) {
         self.clock.restart();
+        self.live.restart();
     }
 }
 
@@ -94,15 +115,30 @@ pub fn painter_of(id: &str) -> Option<Paint> {
         "agenda" => Some(components::agenda::paint::paint),
         "bar-compare" => Some(components::bar_compare::paint::paint),
         "compare" => Some(components::compare::paint::paint),
+        "checklist" => Some(components::checklist::paint::paint),
         "cost-meter-face" => Some(components::cost_meter_face::paint::paint),
+        "donut-share" => Some(components::donut_share::paint::paint),
         "features" => Some(components::features::paint::paint),
         "gauge-dial" => Some(components::gauge_dial::paint::paint),
         "line-trend" => Some(components::line_trend::paint::paint),
         "probability-bars" => Some(components::probability_bars::paint::paint),
         "radial-progress" => Some(components::radial_progress::paint::paint),
+        "reveal" => Some(components::reveal::paint::paint),
         "split" => Some(components::split::paint::paint),
         "stack-layers" => Some(components::stack_layers::paint::paint),
         "timeline" => Some(components::timeline::paint::paint),
+        _ => None,
+    }
+}
+
+/// The tap of every component with a state machine of its own (R323 part
+/// 5, M5a). One line per component; its `component.json` declares it.
+pub fn machine_of(id: &str) -> Option<crate::machine::Tap> {
+    use crate::machine::tap_as;
+    match id {
+        "checklist" => Some(tap_as::<components::checklist::state::State>),
+        "donut-share" => Some(tap_as::<components::donut_share::state::State>),
+        "reveal" => Some(tap_as::<components::reveal::state::State>),
         _ => None,
     }
 }
@@ -122,8 +158,8 @@ pub fn demos() -> Vec<Box<dyn SlideTemplate>> {
         Box::new(Card::of(components::compare::contract())),
         Box::new(Card::of(components::features::contract())),
         Box::new(Card::of(components::timeline::contract())),
-        Box::new(components::checklist::Checklist::demo()),
-        Box::new(components::reveal::RevealList::demo()),
+        Box::new(Card::of(components::checklist::contract())),
+        Box::new(Card::of(components::reveal::contract())),
         Box::new(components::choice::ChoicePoll::demo()),
         Box::new(components::quiz::QuizPanel::demo()),
         Box::new(components::stats::StatsGrid::demo()),
@@ -131,7 +167,7 @@ pub fn demos() -> Vec<Box<dyn SlideTemplate>> {
         Box::new(components::cost_meter::CostMeter::demo()),
         Box::new(components::predict::PredictRank::demo()),
         Box::new(components::drag_match::DragMatch::demo()),
-        Box::new(components::donut_share::DonutShare::demo()),
+        Box::new(Card::of(components::donut_share::contract())),
         Box::new(Card::of(components::gauge_dial::contract())),
         Box::new(Card::of(components::radial_progress::contract())),
         Box::new(Card::of(components::bar_compare::contract())),
@@ -160,6 +196,44 @@ pub fn contract_of(id: &str) -> Option<&'static ComponentContract> {
 
 #[cfg(test)]
 mod tests {
+    /// R323 part 5 (M5a): a gallery card keeps its taps — a click on the
+    /// checklist's card ticks its first item through the one tap rule.
+    #[test]
+    fn a_click_on_a_gallery_card_reaches_its_machine() {
+        let mut card = Card::of(components::checklist::contract());
+        let ctx = egui::Context::default();
+        dpl_coldlight::install_fonts(&ctx);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 540.0));
+        let at = screen.center();
+        let mut frame = |events: Vec<egui::Event>, t: f64| {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| card.ui(ui));
+            })
+            .textures_delta
+            .clear();
+        };
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(vec![egui::Event::PointerMoved(at)], 1.0);
+        frame(vec![button(true)], 1.05);
+        frame(vec![button(false)], 1.1);
+        frame(Vec::new(), 1.2);
+        let ticked = card.live.machine()["checked_at"]
+            .as_array()
+            .map_or(0, Vec::len);
+        assert_eq!(ticked, 1, "the click ticked the first item");
+    }
+
     use super::*;
     use dpl_doc::component::{self as contract, declared_ids, example_values};
     use serde_json::Value;
@@ -283,6 +357,22 @@ mod tests {
                 path.join("paint.rs").is_file(),
                 painter_of(&id).is_some(),
                 "components/{name}/paint.rs exists exactly when the component has a painter"
+            );
+            // R323 part 5 (M5a): a state machine is declared in the contract
+            // and carried out by `state.rs`, never one without the other.
+            let declared = contract::parse(&text)
+                .expect("component.json parses")
+                .machine
+                .is_some();
+            assert_eq!(
+                path.join("state.rs").is_file(),
+                machine_of(&id).is_some(),
+                "components/{name}/state.rs exists exactly when the component has a machine"
+            );
+            assert_eq!(
+                declared,
+                machine_of(&id).is_some(),
+                "components/{name}: its component.json declares a machine exactly when code carries one out"
             );
             for file in std::fs::read_dir(&path).expect("read the component folder") {
                 let file = file.expect("dir entry").file_name();

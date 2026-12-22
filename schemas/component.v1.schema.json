@@ -241,6 +241,15 @@
           }
         }
       }
+    },
+    "machine": {
+      "description": "The component's own state machine (R323 part 5, M5a): the events it answers; its state.rs carries them out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on"],
+      "properties": {
+        "on": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["tap", "ended"] } }
+      }
     }
   }
 }

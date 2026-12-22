@@ -387,8 +387,7 @@ impl DeckHost {
         match &self.slides[self.pos.index].doc {
             Ok(slide) => {
                 for id in std::mem::take(&mut self.taps) {
-                    self.live
-                        .dispatch(slide, dpl_doc::interaction::Event::Tap, &id, now);
+                    self.live.tap_on(slide, &id, now);
                 }
                 navs = self.live.tick(slide, now);
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(stage));

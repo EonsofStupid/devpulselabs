@@ -361,12 +361,15 @@ fn main() -> eframe::Result {
         .cloned();
     // `--tap <block-id>` — with `--present`, tap one block of the first
     // card through the show's real dispatch, so what its chain does (a
-    // pop-up, a video playing) can be photographed (R323 part 5).
-    let tap: Option<String> = args
+    // pop-up, a video playing) can be photographed (R323 part 5). Repeat it
+    // to tap again, in order: a block with no chain gives the tap to the
+    // component's own machine (M5a: `--tap items --tap items` ticks two).
+    let tap: Vec<String> = args
         .iter()
-        .position(|a| a == "--tap")
-        .and_then(|i| args.get(i + 1))
-        .cloned();
+        .enumerate()
+        .filter(|(_, a)| *a == "--tap")
+        .filter_map(|(i, _)| args.get(i + 1).cloned())
+        .collect();
     // `--presenter-drill <n>` — with `--present`, open the teleprompter
     // in PANEL mode (main-viewport screenshots) after walking the deck
     // n beats through its real key path (D4 proofs).
@@ -1150,8 +1153,9 @@ struct Boot {
     present: Option<String>,
     run_lesson: Option<String>,
     presenter_drill: Option<usize>,
-    /// Harness only: a block of the show's first card to tap (R323 part 5).
-    tap: Option<String>,
+    /// Harness only: blocks of the show's first card to tap, in order (R323
+    /// part 5).
+    tap: Vec<String>,
     /// Harness only: stand-in displays for Run (R314).
     displays: Option<String>,
     session_drill: Option<u32>,
@@ -1397,8 +1401,10 @@ impl App {
         if let (Some(n), true) = (presenter_drill, present.is_some() || run_lesson.is_some()) {
             present_hub.presenter_drill(n);
         }
-        if let (Some(id), true) = (&tap, present.is_some() || run_lesson.is_some()) {
-            present_hub.tap_drill(id);
+        if present.is_some() || run_lesson.is_some() {
+            for id in &tap {
+                present_hub.tap_drill(id);
+            }
         }
         // Ring-0 estate (Fjall+Moka): durable shell route + WiredFRONT
         // lastComp for the agent seam. Open failure never kills the app.

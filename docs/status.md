@@ -14,36 +14,38 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 
 ## Now (2026-12-22)
 
-**Charts M4 lands with this PR** (`feat/charts-m4`). Seven charts paint on
-every real slide (the show, the editor, thumbnails, the Author shelf): bar
-compare, line trend, probability bars, stack layers, gauge dial, radial
-progress, cost-meter face. Before this, a chart slide showed only its words.
-Shots: `docs/proof/m4-charts/`.
-- **The painters** (`components/<chart>/paint.rs`): the struct code moved
-  onto `Body`, the gallery look kept. `ChartStage`'s text calls return the
-  rect they painted; `Body::tone`, `Body::words` and `Body::number` read the
-  slide. Probability bars' rows shrink together on a small stage instead of
-  dropping off; a chart too small to read draws nothing.
-- **Every part is a tap target:** a bar, a line, a mark, a prediction, a
-  stack, a dial's value, a chart's own words. The item tray edits every
-  field kind (words, a number, numbers, a colour, and "The slide's colour"
-  to take a colour away); a dial's value has a slider tray; a chart's words
-  open a words-only tray. `dpl-doc` gains `Slide::number`, `set_number` and
-  `set_item_field`; an item stored as bare words is its one field.
-- **The show's slide ends above its toolbar** while it shows (known broken
-  25); hiding the chrome (H) gives it the whole screen.
-- **The donut** moves in M5: tapping a slice is its own state.
+**Interactive M5a lands with this PR** (`feat/interactive-m5a`): a
+component's own state machine, on the interactions engine (R323 part 5).
+The donut, the checklist and the reveal paint on every real slide and
+answer taps in the show, the editor's live preview and the gallery card.
+Before this they painted only their words. Shots:
+`docs/proof/m5a-interactive/`.
+- **The engine** (`dpl_slides::machine`): a component's typed state lives
+  in its `state.rs` (`Machine::tap`); `registry::machine_of` lists them;
+  `Live` holds the state for the visit and offers it a tap after the
+  pop-up and the chains, before the beat; `Body::state` gives it to the
+  painter (its default at rest: thumbnails, the wall).
+- **The declaration:** `component.json` says `machine: {on: [tap]}`; the
+  folder test fails a declaration with no code, or code with no
+  declaration, or a `state.rs` with neither.
+- **The three:** a tap on a donut slice pulls it out and shows its share;
+  a checklist ticks its next item, a reveal opens its next row, until
+  done, then the beat has the tap (presenter law).
+- **The gallery card** runs its own `Live`, so a click still reaches the
+  machine (a test clicks one).
+- **`--tap` repeats** (`--tap items --tap items` ticks two); a block with
+  no chain gives the tap to the machine (`Live::tap_on`).
+- **M5b next:** choice, quiz, cost meter, predict, drag-match, stats and
+  code; then `SlideTemplate` and `contract::instantiate` are deleted.
 - **Not re-run:** the LK and LS EguiPilotAI scenarios (known broken 2 and
   23).
 
 **Landed before this** (details in each PR):
-- **#393 Columns M3:** split and compare paint their columns on real
-  slides; a column is a tap target with its own tray; words wrap to their
-  column. `main`'s run read after the merge.
-- **#392 Interactions I1:** events, actions and chains on a slide, one
-  dispatcher, the pop-up that plays a video, the On tap editor;
-  R322–R325 recorded on the approval card with it. `main`: all three lanes
-  green.
+- **#394 Charts M4:** seven charts paint on real slides; every part is a
+  tap target with a tray for every field kind; the show's slide ends above
+  its toolbar; drift blessed to 239.
+- **#393 Columns M3** and **#392 Interactions I1** (R322–R325 recorded
+  with it); `main`'s runs for both are green on all three lanes.
 - **#390 egui 0.38;** **#389 Files once;** **#385–#388:** chat layout,
   the library's new home, docs conform to the code.
 
@@ -109,8 +111,8 @@ skipped for now** ("we will focus on fixing what exists first").
 11. **Codex is not smooth:** the depot's Codex lacks `codex-resources/` and
     `codex-path/`; unmapped notifications become UNKNOWN cards; native
     resume is written but off.
-12. **The donut and the interactive cards paint only their words on a real
-    slide** until M5.
+12. **Choice, quiz, cost meter, predict, drag-match, stats and code paint
+    only their words on a real slide** until M5b.
 13. **No engine shows its startup** (R276); Postgres is not under
     `dpl_proc::supervised`.
 14. **Analytics can write but not query** (no DataFusion).
@@ -176,8 +178,7 @@ skipped for now** ("we will focus on fixing what exists first").
 
 | Plan | State |
 |---|---|
-| [Interactive M5a](plans/interactive-m5a.md), R323 part 5 | In flight on `feat/interactive-m5a`. |
-| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1–M4, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M5 (interactive, with the donut) next. |
+| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1–M4, M5a, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M5b (the rest of the interactive components) next. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | BE1, BE2, BE-C landed; BE3 (chats), BE4 (index), BE5–BE7 owed. |
 | [Internal build](plans/internal-build.md), R312, R313 | No code. |
 | [`.ai/` home](plans/ai-folder.md) | A1, A1b, A2, A3 landed; A4 (dev stats) and A5 owed. |
@@ -191,9 +192,9 @@ skipped for now** ("we will focus on fixing what exists first").
 ## Next, in order
 
 1. **The component library** (ruled after files; "just build it all",
-   2026-12-21): I1 interactions (#392), M3 columns (#393) and M4 charts
-   (built) → M5 the
-   interactive components as state machines on the engine; the ColdLight
+   2026-12-21): I1 interactions (#392), M3 columns (#393), M4 charts
+   (#394) and M5a the state-machine engine (built) → M5b the rest of the
+   interactive components on the engine; the ColdLight
    control kit with a catalog wall of every control; blocks and seeds; a
    "use this" path; components rendered to pictures and video. Chains mix
    interactions with motion and effects (R323 part 5).

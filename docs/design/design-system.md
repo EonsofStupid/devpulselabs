@@ -599,7 +599,9 @@ crates/slides/src/
       paint.rs        only when its layout has a body (lists, columns,
                       charts):
                       `pub fn paint(body: &Body) -> Vec<(String, Rect)>`
-      state.rs        only when it is interactive
+      state.rs        only when it keeps state of its own: its state
+                      machine (`crate::machine::Machine`), declared in
+                      `component.json` as `machine` (R323 part 5, M5a)
   chart/              what the chart components share
   render/             the one renderer: mod (entry points), stack, body,
                       background, popup, refs, template, doc_slide, tests

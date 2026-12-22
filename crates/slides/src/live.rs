@@ -66,9 +66,17 @@ pub struct Live {
     /// Videos whose end has been sent, so it is sent once.
     ended: BTreeSet<String>,
     queue: Vec<Due>,
+    /// The component's own state machine for this visit (M5a): null until
+    /// its first tap.
+    machine: serde_json::Value,
 }
 
 impl Live {
+    /// The component's own machine state on this visit (null at rest).
+    pub fn machine(&self) -> &serde_json::Value {
+        &self.machine
+    }
+
     /// Back to the slide's starting state: nothing changed, nothing open,
     /// nothing queued. Dropping the players stops their ffmpeg.
     pub fn restart(&mut self) {
@@ -244,10 +252,32 @@ impl Live {
             }
             return true;
         }
-        match self.tapped(map, slide, step, at, now) {
-            Some(id) => self.dispatch(slide, Event::Tap, id, now),
-            None => false,
+        if let Some(id) = self.tapped(map, slide, step, at, now) {
+            return self.dispatch(slide, Event::Tap, id, now);
         }
+        // The component's own machine (M5a) next, given the part under the
+        // tap; what it leaves goes to the beat.
+        let Some(tap) = crate::registry::machine_of(slide.component_id()) else {
+            return false;
+        };
+        let part = map
+            .blocks
+            .iter()
+            .filter(|(_, rect)| rect.contains(at))
+            .min_by(|a, b| a.1.area().total_cmp(&b.1.area()))
+            .map(|(id, _)| id.as_str());
+        tap(&mut self.machine, slide, part, now)
+    }
+
+    /// A tap on part `id`, without a place (the `--tap` proof hook, a
+    /// pilot): its chain, else the component's own machine with `id` as the
+    /// part (M5a). False when neither takes it.
+    pub fn tap_on(&mut self, slide: &Slide, id: &str, now: f64) -> bool {
+        if self.dispatch(slide, Event::Tap, id, now) {
+            return true;
+        }
+        crate::registry::machine_of(slide.component_id())
+            .is_some_and(|tap| tap(&mut self.machine, slide, Some(id), now))
     }
 
     /// The block a tap at `at` runs a chain on, at beat `step`: the most
@@ -385,6 +415,38 @@ pub fn combine(a: Motion, b: Motion) -> Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R323 part 5 (M5a): with no pop-up and no chain under it, a tap goes
+    /// to the component's own machine; once the machine is done (every
+    /// item ticked), the tap is left for the beat. A new visit starts at
+    /// rest.
+    #[test]
+    fn a_tap_reaches_the_components_machine_before_the_beat() {
+        let mut slide = Slide::new("checklist@1");
+        slide.blocks = vec![Block::Data {
+            id: "items".into(),
+            value: serde_json::json!(["one", "two"]),
+        }];
+        let map = RenderMap {
+            background: egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0)),
+            blocks: Vec::new(),
+            popup: None,
+        };
+        let at = egui::pos2(50.0, 50.0);
+        let mut live = Live::default();
+        assert!(live.machine().is_null(), "at rest");
+        assert!(live.tap(&map, &slide, 0, at, 1.0));
+        assert!(live.tap(&map, &slide, 0, at, 2.0));
+        assert!(!live.tap(&map, &slide, 0, at, 3.0), "done: the beat has it");
+        assert_eq!(live.machine()["checked_at"], serde_json::json!([1.0, 2.0]));
+        live.restart();
+        assert!(live.machine().is_null(), "a new visit starts at rest");
+        let plain = Slide::new("title@1");
+        assert!(
+            !live.tap(&map, &plain, 0, at, 4.0),
+            "no machine: the beat has it"
+        );
+    }
 
     fn text(id: &str) -> Block {
         Block::Text {
