@@ -97,7 +97,12 @@
     },
     "reward-pulse": {
       "dur": 0.6,
-      "ease": "spring-soft"
+      "ease": "spring-soft",
+      "track": [
+        { "offset": 0.0, "ease": "spring-soft", "alpha": 1.0, "scale": 1.0 },
+        { "offset": 0.35, "ease": "standard", "alpha": 1.0, "scale": 1.12 },
+        { "offset": 1.0, "alpha": 1.0, "scale": 1.0 }
+      ]
     },
     "reward-bloom": {
       "dur": 0.9,
@@ -110,7 +115,12 @@
     "hotspot-pulse": {
       "dur": 1.6,
       "ease": "standard",
-      "loop": true
+      "loop": true,
+      "track": [
+        { "offset": 0.0, "ease": "standard", "alpha": 1.0, "scale": 1.0 },
+        { "offset": 0.5, "ease": "standard", "alpha": 1.0, "scale": 1.06 },
+        { "offset": 1.0, "alpha": 1.0, "scale": 1.0 }
+      ]
     },
     "enter-fade": {
       "dur": 0.5,

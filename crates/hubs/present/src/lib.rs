@@ -529,6 +529,14 @@ impl PresentHub {
         self.run(Showing::Episode(dir), 0, false);
     }
 
+    /// Harness (R323 part 5): tap block `id` of the open show's card on
+    /// its first frame, through the same dispatch a real tap takes.
+    pub fn tap_drill(&mut self, id: &str) {
+        if let Some(deck) = self.deck.as_mut() {
+            deck.tap_block(id);
+        }
+    }
+
     /// Harness (D4 proofs): open the presenter in PANEL mode and walk
     /// the deck `n` beats through its real key path.
     pub fn presenter_drill(&mut self, n: usize) {

@@ -147,6 +147,14 @@ pub struct DeckHost {
     /// Where the drag in progress on the stage began — a swipe is judged
     /// from here when it ends.
     swipe_from: Option<egui::Pos2>,
+    /// What the card's interactions have done on this visit (R323 part 5):
+    /// restarted whenever the card changes.
+    live: dpl_slides::live::Live,
+    /// Where the card's blocks and pop-up landed last frame — what a tap
+    /// is routed against.
+    map: render::RenderMap,
+    /// Blocks to tap on the next frame, by id (the `--tap` proof hook).
+    taps: Vec<String>,
 }
 
 impl DeckHost {
@@ -208,6 +216,9 @@ impl DeckHost {
             fabric: None,
             presenter_asked: false,
             swipe_from: None,
+            live: dpl_slides::live::Live::default(),
+            map: render::RenderMap::default(),
+            taps: Vec::new(),
         })
     }
 
@@ -241,9 +252,11 @@ impl DeckHost {
 
     fn go(&mut self, pos: nav::Position) {
         if pos != self.pos {
-            // Ink is per-SLIDE: a new slide clears it, a step keeps it.
+            // Ink and the card's interactions are per-SLIDE: a new slide
+            // clears them, a step keeps them.
             if pos.index != self.pos.index {
                 self.ink.clear();
+                self.live.restart();
             }
             self.pos = pos;
             self.clock.restart();
@@ -268,6 +281,22 @@ impl DeckHost {
         let index = nav::clamp_index(index, self.steps.len());
         let step = step.min(self.steps[index].saturating_sub(1));
         self.go(nav::Position { index, step });
+    }
+
+    /// Tap block `id` on the next frame, through the same dispatch a real
+    /// tap takes (the `--tap` proof hook).
+    pub fn tap_block(&mut self, id: &str) {
+        self.taps.push(id.to_owned());
+    }
+
+    /// A tap on the stage at `at` (R323 part 5): the card's interactions
+    /// take it first ([`dpl_slides::live::Live::tap`]); false leaves it to
+    /// the beat rule.
+    fn tap(&mut self, at: egui::Pos2, now: f64) -> bool {
+        let Ok(slide) = &self.slides[self.pos.index].doc else {
+            return false;
+        };
+        self.live.tap(&self.map, slide, self.pos.step, at, now)
     }
 
     fn beat_next(&mut self) {
@@ -331,22 +360,32 @@ impl DeckHost {
             self.press(k);
         }
 
-        // The slide, full bleed, through the one document path.
+        // The slide, full bleed, through the one document path — after its
+        // interactions run whatever is due (R323 part 5).
         let now = ui.input(|i| i.time);
         let t0 = self.clock.tick(now);
+        let mut navs = Vec::new();
         match &self.slides[self.pos.index].doc {
             Ok(slide) => {
+                for id in std::mem::take(&mut self.taps) {
+                    self.live
+                        .dispatch(slide, dpl_doc::interaction::Event::Tap, &id, now);
+                }
+                navs = self.live.tick(slide, now);
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
                 child.set_clip_rect(rect);
-                let _ = render::render_step(
+                self.map = render::render_step(
                     &mut child,
                     rect,
                     slide,
                     &self.styling,
                     self.pos.step,
-                    now,
-                    t0,
+                    dpl_slides::motion::Beat { now, t0 },
+                    &self.live,
                 );
+                if self.live.moving(now) {
+                    ui.ctx().request_repaint();
+                }
             }
             Err(e) => {
                 ui.painter().rect_filled(rect, 0, cl::surface::WELL);
@@ -357,6 +396,14 @@ impl DeckHost {
                     FontId::monospace(13.0),
                     cl::ink::SUBTLE,
                 );
+            }
+        }
+
+        // A chain's next and back steps move the show like a tap does.
+        for nav in navs {
+            match nav {
+                dpl_slides::live::Nav::Next => self.beat_next(),
+                dpl_slides::live::Nav::Back => self.beat_prev(),
             }
         }
 
@@ -416,9 +463,13 @@ impl DeckHost {
                     self.beat_prev();
                 } else if resp.clicked() {
                     if let Some(at) = resp.interact_pointer_pos() {
-                        match tap_intent(at.x, rect) {
-                            Move::Next => self.beat_next(),
-                            Move::Back => self.beat_prev(),
+                        if self.tap(at, now) {
+                            ui.ctx().request_repaint();
+                        } else {
+                            match tap_intent(at.x, rect) {
+                                Move::Next => self.beat_next(),
+                                Move::Back => self.beat_prev(),
+                            }
                         }
                     }
                 }
@@ -908,6 +959,91 @@ mod tests {
         };
         dpl_doc::save_episode(&dir, &ep).unwrap();
         dir
+    }
+
+    /// R323 part 5: the card's interactions take a tap first — the open
+    /// pop-up, then a block with a chain — and only a tap neither takes
+    /// goes on to the next beat.
+    #[test]
+    fn a_tap_goes_to_the_popup_then_the_block_then_the_beat() {
+        use dpl_doc::interaction::{Action, Event, Step};
+        let dir = scratch_episode("taps");
+        let mut first = dpl_doc::load(&dir.join("a")).unwrap();
+        first.set_chain(
+            Event::Tap,
+            "title",
+            vec![Step::of(Action::Open {
+                target: "sub".into(),
+            })],
+        );
+        dpl_doc::save(&dir.join("a"), &first).unwrap();
+        let mut host = DeckHost::open(
+            &Showing::Episode(dir),
+            Path::new("/nowhere"),
+            dpl_doc::Looks::builtin_only(),
+            0,
+        )
+        .unwrap();
+        let ctx = egui::Context::default();
+        cl::apply_theme(&ctx);
+        let stage = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let frame = |host: &mut DeckHost, t: f64| {
+            let input = egui::RawInput {
+                time: Some(t),
+                screen_rect: Some(stage),
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        let _ = host.ui(ui);
+                    });
+            })
+            .textures_delta
+            .clear();
+        };
+        frame(&mut host, 1.0);
+        let title = host
+            .map
+            .blocks
+            .iter()
+            .find(|(id, _)| id == "title")
+            .map(|(_, r)| *r)
+            .expect("the title is on the stage");
+        assert!(
+            !host.map.blocks.iter().any(|(id, _)| id == "sub"),
+            "the pop-up's line takes no room on the stage"
+        );
+
+        assert!(
+            host.tap(title.center(), 1.0),
+            "the line's chain takes the tap"
+        );
+        frame(&mut host, 1.1);
+        let popup = host.map.popup.clone().expect("the pop-up opened");
+        assert_eq!(popup.block, "sub");
+        assert_eq!(
+            host.position().index,
+            0,
+            "a chain's tap never moves the show"
+        );
+
+        assert!(
+            host.tap(popup.card.center(), 1.2),
+            "the open pop-up takes the tap"
+        );
+        frame(&mut host, 1.3);
+        assert!(host.map.popup.is_some(), "a tap on its card leaves it open");
+        assert!(host.tap(stage.right_bottom() - egui::vec2(4.0, 4.0), 1.4));
+        frame(&mut host, 1.5);
+        assert!(host.map.popup.is_none(), "a tap outside the card closes it");
+
+        let empty = stage.right_bottom() - egui::vec2(40.0, 40.0);
+        assert!(
+            !host.tap(empty, 1.6),
+            "a tap on nothing is left to the beat rule"
+        );
     }
 
     #[test]

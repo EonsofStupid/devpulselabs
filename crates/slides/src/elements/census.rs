@@ -30,7 +30,7 @@ impl std::fmt::Display for ElementId {
 
 /// The SHELF an element sits on in the Library — its category, not its style
 /// (design-system §1). Populated shelves paint; empty shelves stay honestly
-/// empty (`Container`/`Control` arrive by promotion / with recipes, later
+/// empty (`Container`/`Control` arrive by promotion / with interactions, later
 /// build-order steps).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ElementCategory {

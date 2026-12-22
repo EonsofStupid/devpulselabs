@@ -196,6 +196,18 @@ impl WorkbenchHub {
         self.author.layout_drill(id);
     }
 
+    /// Start a card from the interaction `id` and open its On tap tab —
+    /// the `--author-interaction <id>` proof seam (R323 part 5).
+    pub fn open_author_interaction(&mut self, id: &str) {
+        self.author.interaction_drill(id);
+    }
+
+    /// Show the Author surface on one shelf by slug — the
+    /// `--author-shelf <slug>` proof seam. False for an unknown slug.
+    pub fn open_author_shelf(&mut self, slug: &str) -> bool {
+        self.author.shelf_drill(slug)
+    }
+
     /// Open the card editor on one tab by slug — the `--card-tab <slug>`
     /// proof seam, so a tab other than Words is provable on the real exe.
     pub fn open_card_tab(&mut self, slug: &str) {

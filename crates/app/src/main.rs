@@ -220,6 +220,21 @@ fn main() -> eframe::Result {
         .position(|a| a == "--author-layout")
         .and_then(|i| args.get(i + 1))
         .cloned();
+    // `--author-interaction <id>` — start a card from one interaction (an
+    // action id: open, show, pulse…) and open its On tap tab, the same path
+    // a tapped Interactions card takes (R323 part 5).
+    let author_interaction: Option<String> = args
+        .iter()
+        .position(|a| a == "--author-interaction")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    // `--author-shelf <slug>` — show the Author surface on one shelf
+    // (seeds/templates/blocks/elements/traits/interactions).
+    let author_shelf: Option<String> = args
+        .iter()
+        .position(|a| a == "--author-shelf")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
     // `--card-tab <slug>` — open the card editor on one tab (words/background/
     // movement/quote/picture/on-tap/help). Words is the default, so this is
     // how any other tab gets photographed.
@@ -342,6 +357,14 @@ fn main() -> eframe::Result {
     let displays: Option<String> = args
         .iter()
         .position(|a| a == "--displays")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    // `--tap <block-id>` — with `--present`, tap one block of the first
+    // card through the show's real dispatch, so what its chain does (a
+    // pop-up, a video playing) can be photographed (R323 part 5).
+    let tap: Option<String> = args
+        .iter()
+        .position(|a| a == "--tap")
         .and_then(|i| args.get(i + 1))
         .cloned();
     // `--presenter-drill <n>` — with `--present`, open the teleprompter
@@ -708,6 +731,8 @@ fn main() -> eframe::Result {
                 lib_section,
                 author_editor,
                 author_layout,
+                author_interaction,
+                author_shelf,
                 author_container,
                 author_draft,
                 card_tab,
@@ -728,6 +753,7 @@ fn main() -> eframe::Result {
                 present,
                 run_lesson,
                 presenter_drill,
+                tap,
                 displays,
                 session_drill,
                 open_session,
@@ -1102,6 +1128,8 @@ struct Boot {
     lib_section: Option<String>,
     author_editor: bool,
     author_layout: Option<String>,
+    author_interaction: Option<String>,
+    author_shelf: Option<String>,
     author_container: Option<String>,
     author_draft: usize,
     card_tab: Option<String>,
@@ -1122,6 +1150,8 @@ struct Boot {
     present: Option<String>,
     run_lesson: Option<String>,
     presenter_drill: Option<usize>,
+    /// Harness only: a block of the show's first card to tap (R323 part 5).
+    tap: Option<String>,
     /// Harness only: stand-in displays for Run (R314).
     displays: Option<String>,
     session_drill: Option<u32>,
@@ -1229,6 +1259,8 @@ impl App {
             lib_section,
             author_editor,
             author_layout,
+            author_interaction,
+            author_shelf,
             author_container,
             author_draft,
             card_tab,
@@ -1249,6 +1281,7 @@ impl App {
             present,
             run_lesson,
             presenter_drill,
+            tap,
             displays,
             session_drill,
             open_session,
@@ -1295,6 +1328,14 @@ impl App {
         }
         if let Some(id) = &author_layout {
             workbench.open_author_layout(id);
+        }
+        if let Some(id) = &author_interaction {
+            workbench.open_author_interaction(id);
+        }
+        if let Some(slug) = &author_shelf {
+            if !workbench.open_author_shelf(slug) {
+                tracing::warn!(slug = %slug, "unknown --author-shelf; the shelf stays as it was");
+            }
         }
         // After the editor seam: the tab only exists once the overlay is open,
         // and this opens one itself when nothing else did.
@@ -1355,6 +1396,9 @@ impl App {
         // The teleprompter drill (D4 proofs) rides an open show.
         if let (Some(n), true) = (presenter_drill, present.is_some() || run_lesson.is_some()) {
             present_hub.presenter_drill(n);
+        }
+        if let (Some(id), true) = (&tap, present.is_some() || run_lesson.is_some()) {
+            present_hub.tap_drill(id);
         }
         // Ring-0 estate (Fjall+Moka): durable shell route + WiredFRONT
         // lastComp for the agent seam. Open failure never kills the app.

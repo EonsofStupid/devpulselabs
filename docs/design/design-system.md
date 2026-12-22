@@ -30,7 +30,7 @@ against BOTH this doc and doctrine.md.
 
 > **A slide is a tree of NODES. A node is placed in a SLOT, wears a
 > COORDINATE (explicit) or an INTENT (semantic), and moves on a TRACK. Any
-> interaction is a RECIPE. All of it paints through one 2D pipeline governed
+> interaction is an EVENT RUNNING A CHAIN OF ACTIONS. All of it paints through one 2D pipeline governed
 > by a FIDELITY budget.**
 
 *(Revised 2026-08-09: "template → layout of elements" became "slide → tree of
@@ -38,7 +38,7 @@ nodes" once §4 specified the cascade; "treatment" retired to "coordinate" per
 §0.6 when the matrix superseded traits. The layering is unchanged.)*
 
 Nothing is hand-painted that could be composed. A new slide design should be
-*authored data* (elements + treatments + recipes) over *new paint code* — the
+*authored data* (elements + treatments + interactions) over *new paint code* — the
 same law the slide document layer (`dpl_doc::Slide`) already follows for text.
 
 This is the mature-design-system stack, mapped to a native egui app:
@@ -49,7 +49,7 @@ tokens        (generated pool: hues, fluid, motion, radius)      — design toke
        └─ NODE TREE     (compositions / organisms)               — the retained tree (React owns; egui does NOT — §0.5)
    dressed by COORDINATES (explicit) via INTENTS (semantic)      — variants + alias tokens (CVA, Material core→semantic)
    moved by TRACKS        (keyframes, per-channel)               — WAAPI / CSS @keyframes
-   behaving via RECIPES   (interaction patterns)                 — interaction patterns (Panda)
+   behaving via INTERACTIONS (event → chain of actions)         — triggers and actions (Storyline, Figma); Command pattern
    painted under a FIDELITY budget (i5 baseline → scales up)     — progressive enhancement / graphics tiers
 ```
 
@@ -205,8 +205,10 @@ container-relative scale from any `Rect`) · `Coordinate` / `Ancestor` /
 `Structure` / `Material` / `Atmosphere` (ours, defined in
 `coldlight-matrix.md` §2 from Ranganathan's PMEST) · `ResolvedStyle`
 (unambiguous; deliberately not `Style`, which is egui's) · `Ease`, `Motion`,
-`Stop`, `Track`, `Effect` (WAAPI — `keyframe-engine.md`) · `Recipe` (Panda /
-Vanilla Extract — §3) · `element`, `template` (atomic design — §1, §4).
+`Stop`, `Track`, `Effect` (WAAPI — `keyframe-engine.md`) · `Event`, `Action`,
+`Interaction` (triggers and actions — §3) · `recipe` only in Panda's and
+Vanilla Extract's sense, a set of look variants · `element`, `template`
+(atomic design — §1, §4).
 
 ---
 
@@ -313,46 +315,61 @@ held by a test); its teal-black planes are the authored `abyss` ladder.
 
 ---
 
-## 3. Recipes — interaction as data
+## 3. Interactions — behaviour as data
 
-If an element or template **reacts**, that behavior is a **recipe**: a named,
-reusable interaction pattern — never hand-coded per template again
-(`reveal_list`, `checklist`, `drag_match` currently each reinvent tap logic).
-"Recipe" is deliberate: it's the term of art (Panda/Vanilla Extract) *and* it
-reads right for "a repeatable procedure for a behavior."
+R323 part 5 (ruled 2026-12-21, industry names). If a block reacts, the
+reaction is DATA on the slide, never hand-coded per template:
 
-**A recipe = trigger → transition → rest**, all pure functions of a clock and
-a small state — honoring the presenter law (every state is a rest state;
-nothing auto-advances; motion is a clock function that settles once).
+- An **event** is what happened: `tap`, or a video's `ended`. It comes from a
+  **source** block.
+- The source's **chain** runs: ordered **steps**. A step is an **action** (a
+  typed command: `next`, `back`, `close`, `play`, `pause`, `show`, `hide`,
+  `open`, `pulse`), an optional **effect** from the motion pool, and a
+  **wait** after the step before it. An **interaction** is the wiring:
+  `{ "when": "tap", "source": "title", "run": [ … ] }`.
+- **The catalog** is `dpl_doc::interaction::{ACTIONS, EVENTS}`: which blocks
+  send which events and take which actions, with the words and effects the
+  editor offers. The validator, the editor's On tap tab and the Workbench
+  Interactions shelf all read it.
+- **The runtime** is `dpl_slides::live::Live`, one dispatcher for the show
+  and the editor's preview. `dispatch` queues a chain; `tick` runs what is due
+  and hands next/back to the host; `tap` is the one tap rule (the open pop-up
+  first, then the smallest shown block with a chain, else the host's beat).
+  The renderer reads it: hidden blocks, a step's motion, driven videos, and
+  the pop-up (`render/popup.rs`).
+- **Starting state is derived, never stored:** a block some `show` targets
+  waits hidden; a block some `open` targets lives only in the pop-up.
 
-**Recipe kinds (starter set):**
-- `advance` — a tap reveals/steps the next item (reveal_list).
-- `toggle` — a tap flips one item on/off (checklist).
-- `flip` — a tap swaps front↔back of a face (before/after).
-- `match` — drag-and-drop pairing with lock/shake feedback (drag_match).
-- `poll` / `quiz` — commit-once selection with a scored rest (choice_poll, quiz).
-- `peek` — hover/press to momentarily reveal, releases back to rest.
+Industry names: triggers and actions (Storyline, PowerPoint, Figma's
+interactions); each action is a Command (one typed value serves the editor,
+the show, a drill, and later an AI's tool call). "Recipe" keeps its industry
+meaning, a set of look variants (Panda CSS, Vanilla Extract, CVA), so R128's
+Looks + Interactions holds.
 
-**Contract.**
+**Component state machines (M5).** A component's OWN reaction — reveal the
+next item, toggle, flip, match, poll or quiz, peek — is a small pure state
+machine in its `state.rs` (`reveal`, `checklist`, `drag_match` each reinvent
+their tap logic today). Each declares the events it sends and the actions it
+takes in its `component.json`, and runs on the same dispatcher:
+
 ```
-trait Recipe {
-    fn state(&self) -> &RecipeState;              // the small serializable model
-    fn on(&mut self, ev: Trigger, now: f64);      // press/hover/appear/value
-    fn progress(&self, now: f64) -> f32;           // eased, clamped, resting
-    fn restart(&mut self);                         // replay from zero
+trait StateMachine {
+    fn state(&self) -> &State;                    // the small serializable model
+    fn on(&mut self, action: Action, now: f64);   // the catalog's commands
+    fn progress(&self, now: f64) -> f32;          // eased, clamped, resting
+    fn restart(&mut self);                        // replay from zero
 }
 ```
-- **Declarative attach.** A template names its recipe by id + params
-  (`{"recipe":"advance","items":4}`), the way a slide names a `template`.
-- **Motion via the pool.** A recipe's feedback rides a generated `Effect`
-  (`REVEAL_POP`, `REWARD_PULSE`, `DRAG_SHAKE`) — never a bespoke tween.
-- **Testable.** The state machine is pure and unit-tested (advance clamps,
-  restart clears) independent of paint — the pattern the current interactive
-  templates already prove per-template, lifted to one place.
 
-This also wires straight into the coach/agent seam (C-series): a recipe's
-triggers are exactly the `press`/`hover`/`appeared`/`value-changed` edges the
-touchpoint router already speaks.
+- **Motion via the pool.** Feedback rides a generated `Effect`
+  (`reveal-pop`, `reward-pulse`, `drag-shake`), never a bespoke tween.
+- **Testable.** Every transition is pure and unit-tested apart from paint.
+- **The presenter law holds:** every state is a rest state; nothing
+  advances unless a tap or a chain asks.
+
+This wires straight into the coach/agent seam (C-series): the events are
+the `press`/`appeared`/`value-changed` edges the touchpoint router already
+speaks, and the actions are what an agent may ask for.
 
 ---
 
@@ -557,7 +574,7 @@ Every requirement, against what exists today:
 
 A **template** is then what §0's one idea always said: a `Node` tree with
 holes. `category ∈ {static, animation, interactive, split, infographics}` stays
-the slide's KIND, orthogonal to dressing; `interactive` ⇔ carries a recipe
+the slide's KIND, orthogonal to dressing; `interactive` ⇔ carries interactions or a state machine
 (§3). The renderer is the ONE path — resolve → measure → paint, under the
 fidelity budget (§5). No template hand-paints.
 
@@ -584,7 +601,8 @@ crates/slides/src/
       state.rs        only when it is interactive
   chart/              what the chart components share
   render/             the one renderer: mod (entry points), stack, body,
-                      background, refs, template, doc_slide, tests
+                      background, popup, refs, template, doc_slide, tests
+  live.rs             a slide's interactions on one visit: the dispatcher (§3)
   elements/  blocks/  registry.rs  contract.rs  frame.rs  motion.rs
 ```
 
@@ -630,7 +648,7 @@ crates/slides/src/
 | **2 — Max** | high-end | the above at higher density + longer motion, ambient loops that never rest-block. |
 
 **Mechanics.**
-- **Every treatment and recipe declares a `cost_tier` and a cheap-path
+- **Every treatment and effect declares a `cost_tier` and a cheap-path
   fallback.** An enhanced back-glow stack degrades to the single Tier-0 glow;
   an animated wash degrades to a static tint. Degrade is authored, not
   emergent.
@@ -654,12 +672,13 @@ crates/slides/src/
    layer 1). The composer's imported pack files (mogrt/aep/… in
    `content/elements/`) rename to **pack assets** in copy gradually — no code
    churn now, flagged so the Library never shelves two "elements."
-2. **Where semantic bindings and recipes live as data — SETTLED.**
+2. **Where semantic bindings and interactions live as data — SETTLED.**
    Semantic bindings are generated token data: **`tokens/roles.json`** over
-   the matrix (§2b). Recipes are a `recipes` registry in `dpl-slides`
-   (code-authored state machines, params as data), still owed (§7.4).
+   the matrix (§2b). Interactions are data on the slide
+   (`dpl_doc::interaction`), run by `dpl_slides::live`; a component's own
+   state machine is code in its `state.rs` (M5, §7.4).
 3. **Migration appetite — SETTLED: BIG-BANG.** Once the system stands
-   (elements → treatments → recipes → fidelity + the composed renderer), the
+   (elements → treatments → interactions → fidelity + the composed renderer), the
    catalog is re-authored onto it in ONE concentrated consistency pass (§7.6),
    not opportunistically. The reward is a uniformly composable catalog; the
    cost is one large, well-gated migration PR.
@@ -680,8 +699,8 @@ evidence, not intent.
 | 2 | **Element library** — categories, census, render gate, `cost_tier` | 🟡 **partial** — `slides/src/elements/census.rs` has `ElementSpec`, `CostTier`, `ElementDemo`, and **7 registered elements, all `Baseline`**. No probe honours the tier (that is step 5). | read 2026-08-09 |
 | **3′** | **Naming merge + module split** — §0.6's table, in one pass: `Tone→Accent`, kill traits/`Dress`/`compose`, `Treated→Styled`, delete the bespoke frames, generate `space`/`RADIUS`/`surface`/`ink` from one authored source, split `lib.rs` into modules. | ⬜ **NEW, and it goes first** — every later step writes call sites, and writing them twice is the drift this revision exists to stop. | §0.6 |
 | **3″** | **Complete the matrix binding** — every default and every surface in `roles.json` becomes a coordinate. | ⬜ **NEW** — today the matrix paints exactly one role (`wiredfront.chrome`). | §2b |
-| **3‴** | **Migrate the 19 effects to tracks** — each becomes a 2-stop `Track`, proven identical at `t ∈ {0,.25,.5,.75,1}`. | ⬜ **NEW** — 1 of 19 done (`enter-bloom`). | `keyframe-engine.md` §5 |
-| 4 | **Recipe layer** — the `Recipe` trait + registry; lift `advance`/`toggle`/`flip`/`match`/`poll` out of the interactive templates | ⬜ not started — `trait Recipe` / `RecipeState` are 0 files | grep 2026-08-09 |
+| **3‴** | **Migrate the 19 effects to tracks** — each becomes a 2-stop `Track`, proven identical at `t ∈ {0,.25,.5,.75,1}`. | 🟡 3 of 19 done (`enter-bloom`; `reward-pulse` and `hotspot-pulse` with I1, which sample them). | `keyframe-engine.md` §5 |
+| 4 | **Interaction layer** — events, actions and chains as slide data, the catalog, one dispatcher, the pop-up (I1); then the component state machines (M5) | 🟡 I1 landed; M5 owed | `doc/src/interaction.rs`, `slides/src/live.rs` |
 | 5 | **Fidelity probe** — `Caps→Tier` at boot, `--fidelity`, `cost_tier` + fallbacks honoured | ⬜ not started — `Fidelity` is 0 files; `cost_tier` is authored but unread | grep 2026-08-09 |
 | **6a** | **The schema** — `SCHEMA_V` 2→3: `Node` tree, `Slot`, cascade level 3, `Ctx`. Gated on the v2→v3 pixel-identity proof (§4.2). | ⬜ **the real §4** | §4 |
 | **6b** | **The renderer + BIG-BANG migration** — `render_inner` becomes the resolve→measure→paint walk over the node tree; then the one concentrated pass re-authoring the hand-painted catalog, deleting every bespoke `ui()` (§6.3). | ⬜ | §4.6 |

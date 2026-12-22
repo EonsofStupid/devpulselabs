@@ -16,6 +16,8 @@
 //! - **chart/** — what the chart components share: a 960×540 logical space
 //!   fitted into any stage rect, and the series tone cycle.
 //! - **render/** — the ONE path that paints a slide document, everywhere.
+//! - **live** — a slide's interactions on one visit (R323 part 5): the one
+//!   dispatcher the show and the editor's preview share.
 //!
 //! ## Doctrine (ported verbatim from the catalog readme)
 //!
@@ -36,6 +38,7 @@ pub mod components;
 pub mod contract;
 pub mod elements;
 pub mod frame;
+pub mod live;
 pub mod motion;
 pub mod registry;
 pub mod render;
