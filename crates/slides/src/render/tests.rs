@@ -358,23 +358,24 @@ fn every_body_paints_one_target_per_item() {
             .body
             .iter()
             .map(|id| match slide.block(id) {
+                // A list's parts are its items; a column (an object slot,
+                // M3) is one part, keyed by its slot.
+                Some(dpl_doc::Block::Data { value, .. }) if value.is_object() => 1,
                 Some(dpl_doc::Block::Data { value, .. }) => value.as_array().map_or(0, Vec::len),
                 _ => 0,
             })
             .sum();
         assert!(expected > 0, "{}: its example has items", contract.id);
         for (stage, map) in [mapped(&slide), mapped_thumbnail(&slide)] {
+            let part = |id: &str| body::item_of(id).is_some() || slide.object(id).is_some();
             let words_end = map
                 .blocks
                 .iter()
-                .filter(|(id, _)| body::item_of(id).is_none())
+                .filter(|(id, _)| !part(id))
                 .map(|(_, r)| r.max.y)
                 .fold(stage.min.y, f32::max);
-            let items: Vec<&(String, Rect)> = map
-                .blocks
-                .iter()
-                .filter(|(id, _)| body::item_of(id).is_some())
-                .collect();
+            let items: Vec<&(String, Rect)> =
+                map.blocks.iter().filter(|(id, _)| part(id)).collect();
             assert_eq!(items.len(), expected, "{} on {stage:?}", contract.id);
             for (id, rect) in items {
                 assert!(
@@ -390,7 +391,7 @@ fn every_body_paints_one_target_per_item() {
             }
         }
     }
-    assert!(bodies >= 3, "the lists have bodies");
+    assert!(bodies >= 5, "the lists and the columns have bodies");
 }
 
 /// R311 M2: a body never asks for a font size of zero or less, however
@@ -625,4 +626,107 @@ fn a_popup_paints_over_the_stage_and_its_block_never_on_it() {
         after.background.contains_rect(popup.close),
         "and on the stage"
     );
+}
+
+/// R311 M3: a painter reads a variant axis as the slide chose it, else as
+/// its contract's default; an axis the component lacks reads "".
+#[test]
+fn a_body_reads_the_slides_axis_else_the_default() {
+    let contract = crate::registry::contract_of("split").expect("split is registered");
+    let mut slide = dpl_doc::slide_from_example(contract, 0).expect("an example");
+    slide.variant.clear();
+    let ctx = egui::Context::default();
+    let rect = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let painter = egui::Painter::new(ctx, egui::LayerId::background(), rect);
+    let axis = |slide: &dpl_doc::Slide, id: &str| {
+        body::Body {
+            painter: &painter,
+            rect,
+            fluid: cl::Fluid::of(rect),
+            accent: Color32::WHITE,
+            slide,
+            now: 0.0,
+            t0: 0.0,
+        }
+        .axis(id)
+        .to_owned()
+    };
+    assert_eq!(axis(&slide, "accent"), "right", "the contract's default");
+    slide.variant.insert("accent".into(), "both".into());
+    assert_eq!(axis(&slide, "accent"), "both", "the slide's own choice");
+    assert_eq!(axis(&slide, "no-such-axis"), "");
+}
+
+/// R311 M3: every word a column paints stays inside its column — at full
+/// size, at the editor's preview size and as a miniature — because lines
+/// wrap to the column and the whole column shrinks together.
+#[test]
+fn every_columns_words_stay_inside_their_column() {
+    fn texts(shape: &egui::Shape, out: &mut Vec<Rect>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.visual_bounding_rect()),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| texts(s, out)),
+            _ => {}
+        }
+    }
+    for id in ["split", "compare"] {
+        let contract = crate::registry::contract_of(id).expect("registered");
+        let mut slide = dpl_doc::slide_from_example(contract, 0).expect("an example");
+        // A long line must wrap, not run out of its column.
+        slide.set_object_field(
+            "right",
+            if id == "split" { "body" } else { "points" },
+            serde_json::json!([
+                "A line long enough that it can never fit across one column of this slide"
+            ]),
+        );
+        for size in [
+            egui::vec2(1280.0, 720.0),
+            egui::vec2(640.0, 360.0),
+            egui::vec2(320.0, 180.0),
+        ] {
+            let stage = Rect::from_min_size(egui::Pos2::ZERO, size);
+            let ctx = egui::Context::default();
+            cl::apply_theme(&ctx);
+            let mut map = None;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    map = Some(render_traced(
+                        ui,
+                        stage,
+                        &slide,
+                        &dpl_doc::Styling::standalone(),
+                        30.0,
+                        0.0,
+                    ));
+                });
+            });
+            out.textures_delta.clear();
+            let map = map.expect("rendered");
+            let columns: Vec<Rect> = ["left", "right"]
+                .iter()
+                .filter_map(|slot| map.blocks.iter().find(|(b, _)| b == slot).map(|(_, r)| *r))
+                .collect();
+            assert_eq!(columns.len(), 2, "{id} at {size:?}: both columns paint");
+            let mut words = Vec::new();
+            for clipped in &out.shapes {
+                texts(&clipped.shape, &mut words);
+            }
+            let mut inside = 0;
+            for text in words {
+                let Some(column) = columns.iter().find(|c| c.contains(text.center())) else {
+                    continue;
+                };
+                inside += 1;
+                assert!(
+                    column.expand(1.0).contains_rect(text),
+                    "{id} at {size:?}: {text:?} spills out of its column {column:?}"
+                );
+            }
+            assert!(
+                inside >= 4,
+                "{id} at {size:?}: the columns' words were painted"
+            );
+        }
+    }
 }

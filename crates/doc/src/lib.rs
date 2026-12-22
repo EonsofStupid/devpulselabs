@@ -257,6 +257,31 @@ impl Slide {
         }
     }
 
+    /// The value of object slot `slot` (a column: `left`, `right`, R311
+    /// M3); `None` when the slot is absent or holds no object.
+    pub fn object(&self, slot: &str) -> Option<&Value> {
+        match self.block(slot) {
+            Some(Block::Data { value, .. }) if value.is_object() => Some(value),
+            _ => None,
+        }
+    }
+
+    /// Set field `field` of object slot `slot` to `value`; false when the
+    /// slide has no such object.
+    pub fn set_object_field(&mut self, slot: &str, field: &str, value: Value) -> bool {
+        let object = self.blocks.iter_mut().find_map(|block| match block {
+            Block::Data { id, value } if id == slot => value.as_object_mut(),
+            _ => None,
+        });
+        match object {
+            Some(object) => {
+                object.insert(field.to_owned(), value);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// The deck's step count for this slide: `reveals + 1` (step 0 =
     /// setup). Never zero.
     pub fn step_count(&self) -> usize {
@@ -3629,6 +3654,45 @@ mod tests {
         assert!(!slide.set_item_words("items", 5, "title", "Nope"));
         assert!(!slide.set_item_words("heading", 0, "title", "Nope"));
         assert!(slide.items("heading").is_empty());
+    }
+
+    /// R311 M3: a column is an object slot; one field changes in place, the
+    /// rest stays, and a slot that holds no object is refused.
+    #[test]
+    fn a_columns_field_changes_in_place() {
+        let mut slide = Slide::new("split@1");
+        slide.blocks = vec![
+            Block::text("heading", "Then and now"),
+            Block::Data {
+                id: "left".into(),
+                value: serde_json::json!({"label": "2023 said", "body": ["One", "Two"]}),
+            },
+            Block::Data {
+                id: "items".into(),
+                value: serde_json::json!([{"title": "A list"}]),
+            },
+        ];
+        let label = |slide: &Slide| {
+            slide
+                .object("left")
+                .and_then(|v| v["label"].as_str().map(str::to_owned))
+        };
+        assert_eq!(label(&slide).as_deref(), Some("2023 said"));
+        assert!(slide.set_object_field("left", "label", "Back then".into()));
+        assert_eq!(label(&slide).as_deref(), Some("Back then"));
+        assert_eq!(
+            slide.object("left").map(|v| v["body"].clone()),
+            Some(serde_json::json!(["One", "Two"]))
+        );
+        assert!(slide.set_object_field("left", "body", serde_json::json!(["Three"])));
+        assert_eq!(
+            slide.object("left").map(|v| v["body"].clone()),
+            Some(serde_json::json!(["Three"]))
+        );
+        assert!(slide.object("items").is_none(), "a list is not a column");
+        assert!(slide.object("heading").is_none());
+        assert!(!slide.set_object_field("items", "label", "Nope".into()));
+        assert!(!slide.set_object_field("right", "label", "Nope".into()));
     }
 
     /// A slot's default sits between the slide's looks and the theme: a

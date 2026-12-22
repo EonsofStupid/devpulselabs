@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "split",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Split panel",
   "summary": "Then→now A/B: left = the hype, right = the truth (accent ring). Staggered fade-in.",
   "class": "split",
@@ -156,5 +156,23 @@
   ],
   "provenance": {
     "note": "Each side's accent flag became the `accent` axis; the columns' words stay in `left` and `right`."
+  },
+  "layout": {
+    "kind": "stack",
+    "align": "center",
+    "anchor": "top",
+    "slots": [
+      {
+        "slot": "heading",
+        "size": "h2",
+        "ink": "strong"
+      }
+    ],
+    "body": {
+      "slots": [
+        "left",
+        "right"
+      ]
+    }
   }
 }

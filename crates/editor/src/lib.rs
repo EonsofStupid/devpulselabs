@@ -1054,6 +1054,12 @@ impl Editor {
                 }
                 continue;
             }
+            if self.slide.object(block_id).is_some() {
+                if self.column_target(ui, block_id, *rect) {
+                    picked = Some(Selection::Block(block_id.clone()));
+                }
+                continue;
+            }
             let Some(words) = self.slide.block(block_id).and_then(dpl_doc::Block::words) else {
                 continue;
             };
@@ -1659,6 +1665,9 @@ impl Editor {
             Selection::Block(id) if self.is_picture(&id) => self.picture_tray(&mut child, &id),
             Selection::Block(id) if render::body::item_of(&id).is_some() => {
                 self.item_tray(&mut child, &id)
+            }
+            Selection::Block(id) if self.slide.object(&id).is_some() => {
+                self.column_tray(&mut child, &id)
             }
             Selection::Block(id) => self.text_tray(&mut child, &id),
         }
@@ -2567,6 +2576,201 @@ impl Editor {
             }
             if input.lost_focus() {
                 self.burst = None;
+            }
+        }
+    }
+
+    /// The fields the contract gives object slot `slot` (a column, R311
+    /// M3), and the slot's own label ("Left column").
+    fn column_spec(&self, slot: &str) -> (String, Vec<dpl_doc::component::Field>) {
+        dpl_slides::registry::contract_of(self.slide.component_id())
+            .and_then(|contract| contract.slots.iter().find(|s| s.id == slot))
+            .map_or_else(
+                || ("Column".to_owned(), Vec::new()),
+                |spec| (spec.label.clone(), spec.item.clone()),
+            )
+    }
+
+    /// A column the component paints (R311 M3) as its own tap target,
+    /// named by its first words: a person taps the column; a pilot finds
+    /// `editor.column/<slot>`. True when tapped.
+    fn column_target(&self, ui: &mut Ui, slot: &str, rect: Rect) -> bool {
+        let (label, fields) = self.column_spec(slot);
+        let name = self
+            .slide
+            .object(slot)
+            .and_then(|value| {
+                fields
+                    .iter()
+                    .filter(|field| field.kind == dpl_doc::component::FieldKind::Text)
+                    .find_map(|field| value.get(&field.id)?.as_str())
+            })
+            .filter(|words| !words.is_empty())
+            .map_or(label, str::to_owned);
+        let target = ui.interact(
+            rect,
+            ui.scope_id().with(("dpl_editor_column", slot)),
+            Sense::click(),
+        );
+        target.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+        ui.pilot_track(
+            &target,
+            NodeMetadata::new(
+                PilotId::new("editor.column").child(&PilotKey::new(slot)),
+                egui_pilot_ai::protocol::Role::Button,
+                &name,
+            ),
+        );
+        cl::tip(target, "Tap to change this column").clicked()
+    }
+
+    /// A tapped column (R311 M3): one row per field its contract gives it —
+    /// words on one line, lines in a box (one per row), a strength as a
+    /// slider, a colour as swatches — saving as you type.
+    fn column_tray(&mut self, ui: &mut Ui, slot: &str) {
+        egui::ScrollArea::vertical()
+            .id_salt("column_tray")
+            .auto_shrink([false, false])
+            .show(ui, |ui| self.column_rows(ui, slot));
+    }
+
+    fn column_rows(&mut self, ui: &mut Ui, slot: &str) {
+        use dpl_doc::component::FieldKind;
+        use serde_json::Value;
+        let (label, fields) = self.column_spec(slot);
+        let Some(value) = self.slide.object(slot).cloned() else {
+            return;
+        };
+        ui.label(tray_title(&label));
+        for field in fields {
+            ui.add_space(cl::space::S2);
+            // The row's name is its input's label, for a screen reader.
+            let name = ui.label(small(&field.label)).id;
+            let pilot = PilotId::new("editor.column-field").child(&PilotKey::new(&field.id));
+            let key = format!("column-{slot}-{}", field.id);
+            let current = value.get(&field.id);
+            let edited: Option<Value> = match field.kind {
+                FieldKind::Text => {
+                    let mut words = current
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned();
+                    let input = ui
+                        .add(egui::TextEdit::singleline(&mut words).desired_width(f32::INFINITY))
+                        .labelled_by(name);
+                    ui.pilot_track(
+                        &input,
+                        NodeMetadata::new(
+                            pilot,
+                            egui_pilot_ai::protocol::Role::TextInput,
+                            &field.label,
+                        ),
+                    );
+                    let input = cl::tip(input, &field.tooltip);
+                    if input.lost_focus() {
+                        self.burst = None;
+                    }
+                    input.changed().then(|| Value::String(words))
+                }
+                FieldKind::List => {
+                    let mut text = current
+                        .and_then(Value::as_array)
+                        .map(|lines| {
+                            lines
+                                .iter()
+                                .filter_map(Value::as_str)
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        })
+                        .unwrap_or_default();
+                    let input = ui
+                        .add(
+                            egui::TextEdit::multiline(&mut text)
+                                .desired_rows(4)
+                                .desired_width(f32::INFINITY),
+                        )
+                        .labelled_by(name);
+                    ui.pilot_track(
+                        &input,
+                        NodeMetadata::new(
+                            pilot,
+                            egui_pilot_ai::protocol::Role::TextInput,
+                            &field.label,
+                        ),
+                    );
+                    let input = cl::tip(input, &format!("{} — one per line", field.tooltip));
+                    if input.lost_focus() {
+                        self.burst = None;
+                    }
+                    input.changed().then(|| {
+                        Value::Array(
+                            text.lines()
+                                .map(|line| Value::String(line.to_owned()))
+                                .collect(),
+                        )
+                    })
+                }
+                FieldKind::Number => {
+                    let mut number: f64 = current.and_then(Value::as_f64).unwrap_or(0.0);
+                    let slider = ui
+                        .add(
+                            egui::Slider::new(&mut number, 0.0..=1.0)
+                                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+                        )
+                        .labelled_by(name);
+                    ui.pilot_track(
+                        &slider,
+                        NodeMetadata::new(
+                            pilot,
+                            egui_pilot_ai::protocol::Role::Slider,
+                            &field.label,
+                        ),
+                    );
+                    let slider = cl::tip(slider, &field.tooltip);
+                    if slider.drag_stopped() {
+                        self.burst = None;
+                    }
+                    slider
+                        .changed()
+                        .then(|| serde_json::Number::from_f64((number * 100.0).round() / 100.0))
+                        .flatten()
+                        .map(Value::Number)
+                }
+                FieldKind::Tone => {
+                    let on = current
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned();
+                    let mut picked = None;
+                    ui.horizontal_wrapped(|ui| {
+                        for tone in cl::Tone::ALL {
+                            let hue = tone.hue_id();
+                            if swatch_chip(
+                                ui,
+                                &format!("{key}-{hue}"),
+                                &pretty(hue),
+                                tone.color(),
+                                on == hue,
+                                &field.tooltip,
+                            ) {
+                                picked = Some(Value::String(hue.to_owned()));
+                            }
+                        }
+                    });
+                    if picked.is_some() {
+                        // A tap is one change of its own, never part of a burst.
+                        self.burst = None;
+                    }
+                    picked
+                }
+                FieldKind::Bool | FieldKind::Numbers => None,
+            };
+            if let Some(edited) = edited {
+                let slot = slot.to_owned();
+                let id = field.id.clone();
+                self.mutate_burst(&key, |s| {
+                    s.set_object_field(&slot, &id, edited);
+                });
             }
         }
     }

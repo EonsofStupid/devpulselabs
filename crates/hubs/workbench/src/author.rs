@@ -4289,3 +4289,86 @@ mod dashboard_tests {
         assert_eq!(coarse_when(None), "unknown");
     }
 }
+
+#[cfg(test)]
+mod column_tests {
+    use super::background_tests::*;
+    use super::*;
+    use egui_kittest::kittest::Queryable as _;
+
+    fn split_card(name: &str) -> std::path::PathBuf {
+        let dir = card(name, None);
+        let contract = dpl_slides::registry::contract_of("split").expect("split is registered");
+        let slide = dpl_doc::slide_from_example(contract, 0).expect("its example");
+        dpl_doc::save(&dir, &slide).unwrap();
+        dir
+    }
+
+    /// R311 M3: a column on the stage is its own tap target, named by its
+    /// label; its tray changes the column's words and lines on disk, and
+    /// Undo gives them back.
+    #[test]
+    fn a_tapped_column_edits_its_words_and_lines() {
+        let dir = split_card("column");
+        let before = dpl_doc::load(&dir).unwrap();
+        let mut harness = egui_kittest::Harness::builder()
+            .with_context_setup(cl::install_fonts)
+            .with_size(egui::vec2(1280.0, 900.0))
+            .build_ui_state(
+                |ui, ed: &mut CardEditor| ed.editor.ui(ui),
+                card_editor(&dir),
+            );
+        harness.run_steps(3);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, "2026 says")
+            .click();
+        harness.run_steps(3);
+        let label = harness.get_by_role_and_label(egui::accesskit::Role::TextInput, "Label");
+        label.focus();
+        harness.run_steps(2);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::TextInput, "Label")
+            .type_text(" (today)");
+        harness.run_steps(2);
+        let lines = harness.get_by_role_and_label(egui::accesskit::Role::TextInput, "Lines");
+        lines.focus();
+        harness.run_steps(2);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::TextInput, "Lines")
+            .type_text(" — measured");
+        harness.run_steps(2);
+
+        let after = dpl_doc::load(&dir).unwrap();
+        let right = after.object("right").expect("the right column");
+        let words = right["label"].as_str().unwrap_or_default();
+        assert!(
+            words.contains("(today)") && words.contains("2026 says"),
+            "{words}"
+        );
+        let body: Vec<&str> = right["body"]
+            .as_array()
+            .expect("lines")
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect();
+        assert_eq!(body.len(), 3, "still three lines: {body:?}");
+        assert!(
+            body.iter().any(|line| line.contains("— measured")),
+            "{body:?}"
+        );
+        assert_eq!(
+            after.object("left"),
+            before.object("left"),
+            "the other column is untouched"
+        );
+        assert!(dpl_doc::validate(&after).is_empty());
+
+        harness.state_mut().editor.undo();
+        harness.state_mut().editor.undo();
+        assert_eq!(
+            dpl_doc::load(&dir).unwrap().object("right"),
+            before.object("right")
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}

@@ -2415,6 +2415,7 @@ dependencies = [
  "dpl-slides",
  "egui",
  "egui-pilot-ai",
+ "serde_json",
 ]
 
 [[package]]

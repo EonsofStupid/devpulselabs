@@ -14,59 +14,43 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 
 ## Now (2026-12-22)
 
-**Interactions I1 lands with this PR** (`feat/component-library`). Its
-plan is deleted on landing; the model it built is `design-system.md` §3,
-and its evidence is the PR and `docs/proof/i1-interactions/`.
-**R322–R325 are recorded** (approved as written on the approval card,
-2026-12-22): R322 a requirement is authored and every
-assumption asked; R323 the component library (tiers, the `src/ui/`
-boundary, routes from folders, interactions with chains); R324 the content
-graph; R325 the workflow graph (below, Next 11).
-- **The data** (`dpl_doc::interaction`): when a block is tapped or its video
-  ends, the slide runs a chain of steps — an action (next, back, close,
-  play, pause, show, hide, open as a pop-up, pulse), an optional motion-pool
-  effect, and a wait. Strict JSON (`deny_unknown_fields`); `validate` checks
-  sources, targets, events and effects against the catalog;
-  `schemas/slide.v3.schema.json` gains `interactions`. `Slide.recipe` is
-  deleted.
-- **The catalog** (`ACTIONS`, `EVENTS`): which blocks send which events and
-  take which actions, with the words and effects the editor offers.
-- **One dispatcher** (`dpl_slides::live::Live`) for the show and the
-  editor's preview; `Live::tap` is the one tap rule (the open pop-up first,
-  then the smallest shown block with a chain, else the beat). The renderer
-  paints hidden and pop-up-only blocks, a step's motion, driven videos, and
-  the pop-up (`render/popup.rs`), which plays a video through ffmpeg.
-- **The show:** tap a line, it pulses, and 0.3 s later its video opens as a
-  pop-up and plays; tap outside or ✕ closes it; when it ends, the chain can
-  close it and go on. Shot on the release exe with a real clip.
-- **The editor** (Workbench › Edit › On tap): "When it's tapped" — each
-  line's chain as chips; a step opens to Does / To / Moving / After rows;
-  "+ Then…" chains another; the preview is live (tap it to try).
-- **The Author Interactions shelf** lists all 9 actions, each replaying its
-  tap through the real dispatcher; tapping one starts a wired card on its
-  On tap tab.
-- **Motion pool:** `reward-pulse` and `hotspot-pulse` got size tracks (every
-  existing caller reads only their timing, `.at()`).
-- **Docs:** `design-system.md` §3 is "Interactions — behaviour as data"
-  (recipe keeps its look meaning); the M5 row of `organize-code-and-data.md`
-  puts the components' state machines on this engine; `AGENTS.md` lists the
-  new proof flags `--tap`, `--author-interaction`, `--author-shelf`.
-- **The gate:** `cargo green`, 1,772 tests passed, 0 failed, 6 ignored;
-  drift 240 → 240; release build and smoke. (The first run was stopped by
-  Claude Code when the computer ran low on memory; the reruns used
-  `CARGO_BUILD_JOBS=8`.)
-- **Dropped from the plan:** the `picture-popup` seed (no picture or video
-  ships with the app; the shelf starts a wired card from every action).
+**Columns M3 lands with this PR** (`feat/columns-m3`). Split and compare
+paint their columns on every real slide (the show, the editor, thumbnails,
+the Author shelf); before this, a split or compare slide showed only its
+heading. Shots: `docs/proof/m3-columns/`.
+- **The painters** (`components/{split,compare}/paint.rs`): the struct
+  code moved onto `Body`, with the gallery look kept. Lines wrap to their
+  column (`Body::wrap`); split's tag drops under its label when they can't
+  share a row; the gutter scales with the stage; on a small stage a column
+  shrinks together. A test proves every word stays inside its column at
+  1280×720, 640×360 and 320×180.
+- **The data** (`dpl-doc`): `Slide::object` and `Slide::set_object_field`
+  read and change one column. Nothing is migrated: `left` and `right` keep
+  their shape. `Body::axis` reads a variant axis (the slide's choice, else
+  the contract's default).
+- **The editor:** a column is its own tap target (`editor.column/<slot>`,
+  named by its label); its tray edits words, lines (one per row), the
+  strength (a slider) and the colour (swatches), one Undo per burst. A
+  kittest drives it: tap "2026 says", type in Label and Lines, the file
+  changes, two Undos give it back.
+- **Deleted:** `SplitPanel`, `SplitSide`, `AccentSide`, `CompareVs`,
+  `Contender` and their `ui()`s; both contracts are 1.1.0 with a layout.
+- **Not re-run:** the LK and LS EguiPilotAI scenarios (known broken 2 and
+  23).
 
 **Landed before this** (details in each PR):
+- **#392 Interactions I1:** events, actions and chains on a slide, one
+  dispatcher (`dpl_slides::live`), the pop-up that plays a video, the On
+  tap editor, the Interactions shelf; `design-system.md` §3. R322–R325
+  recorded on the approval card with it (R322 a requirement is authored;
+  R323 the component library; R324 the content graph; R325 the workflow
+  graph). `main`'s run: all three lanes green.
 - **#390 egui 0.38:** the whole egui family at once, with its design pass;
   text rows ~2–3 px taller; EguiPilotAI scenarios not re-run since the merge.
 - **#389 Files once:** `dpl-files` — open, save and browse built once, used
   by the app, editor, Workbench, WiredFRONT and chat.
-- **#386–#387:** the library in its new home; the app opens without asking;
-  the backend names its own port when its range is taken.
-- **#385 CS1:** the chat window's layout. **#388:** the docs conform to the
-  code.
+- **#385–#388:** the chat window's layout (CS1); the library in its new
+  home; the docs conform to the code.
 
 **Ruled by the operator, 2026-12-16** (on the approval card):
 - **Order:** the docs first, then the component library.
@@ -130,8 +114,8 @@ skipped for now** ("we will focus on fixing what exists first").
 11. **Codex is not smooth:** the depot's Codex lacks `codex-resources/` and
     `codex-path/`; unmapped notifications become UNKNOWN cards; native
     resume is written but off.
-12. **Columns, charts and the interactive cards paint only their words on a
-    real slide** until M3–M5.
+12. **Charts and the interactive cards paint only their words on a real
+    slide** until M4 and M5.
 13. **No engine shows its startup** (R276); Postgres is not under
     `dpl_proc::supervised`.
 14. **Analytics can write but not query** (no DataFusion).
@@ -167,6 +151,10 @@ skipped for now** ("we will focus on fixing what exists first").
     thumbnails that overlap and cut their captions (seen on Starters and
     Interactions, 2026-12-21). The "wall of UI" the operator called far too
     basic (R324): the Library and Author get organized by the content graph.
+25. **The show's toolbar always covers the bottom of the stage**
+    (`crates/deck/src/lib.rs`, `toolbar`): a body that fills its room
+    (agenda, features, timeline, the columns) runs under it (seen
+    2026-12-22).
 
 ## Waiting on the operator
 
@@ -195,7 +183,7 @@ skipped for now** ("we will focus on fixing what exists first").
 
 | Plan | State |
 |---|---|
-| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M3–M5 (components) next. |
+| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M3, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M4 (charts) and M5 (interactive) next. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | BE1, BE2, BE-C landed; BE3 (chats), BE4 (index), BE5–BE7 owed. |
 | [Internal build](plans/internal-build.md), R312, R313 | No code. |
 | [`.ai/` home](plans/ai-folder.md) | A1, A1b, A2, A3 landed; A4 (dev stats) and A5 owed. |
@@ -209,7 +197,7 @@ skipped for now** ("we will focus on fixing what exists first").
 ## Next, in order
 
 1. **The component library** (ruled after files; "just build it all",
-   2026-12-21): I1 interactions (built) → M3 columns → M4 charts → M5 the
+   2026-12-21): I1 interactions (#392) and M3 columns (built) → M4 charts → M5 the
    interactive components as state machines on the engine; the ColdLight
    control kit with a catalog wall of every control; blocks and seeds; a
    "use this" path; components rendered to pictures and video. Chains mix
