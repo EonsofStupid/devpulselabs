@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "line-trend",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Line trend",
   "summary": "1–2 series over time: monotone curve draw-in, gradient area wash, end-of-line labels.",
   "class": "static",
@@ -124,5 +124,17 @@
   ],
   "provenance": {
     "note": "The demo is the authored \"capability per dollar\" chart, carried."
+  },
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [],
+    "body": {
+      "slots": [
+        "unit",
+        "labels",
+        "series"
+      ]
+    }
   }
 }

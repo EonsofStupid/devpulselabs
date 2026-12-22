@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "bar-compare",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Bar compare",
   "summary": "Labeled value bars with rise-in stagger; per-bar tone override; the receipt chart.",
   "class": "static",
@@ -76,5 +76,16 @@
   ],
   "provenance": {
     "note": "The demo is the authored EOS-001 CH02 receipt."
+  },
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [],
+    "body": {
+      "slots": [
+        "unit",
+        "bars"
+      ]
+    }
   }
 }

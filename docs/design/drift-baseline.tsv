@@ -42,7 +42,7 @@ shell	family-bypass	4
 shell	legacy-frame	4
 shell	raw-color	1
 shell	stock-control	5
-slides	alpha-op	10
+slides	alpha-op	9
 slides	family-bypass	2
 viziwiz	alpha-op	1
 viziwiz	family-bypass	6

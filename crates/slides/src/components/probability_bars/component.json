@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "probability-bars",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Probability bars",
   "summary": "Ranked next-word predictions: wash tracks, halo on the top pick, magenta joke tail.",
   "class": "static",
@@ -70,5 +70,16 @@
       }
     }
   ],
-  "provenance": { "note": "The demo is the authored beat-A demo, carried (moon and tax return included)." }
+  "provenance": { "note": "The demo is the authored beat-A demo, carried (moon and tax return included)." },
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [],
+    "body": {
+      "slots": [
+        "prompt",
+        "predictions"
+      ]
+    }
+  }
 }

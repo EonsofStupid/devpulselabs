@@ -358,16 +358,21 @@ fn every_body_paints_one_target_per_item() {
             .body
             .iter()
             .map(|id| match slide.block(id) {
-                // A list's parts are its items; a column (an object slot,
-                // M3) is one part, keyed by its slot.
-                Some(dpl_doc::Block::Data { value, .. }) if value.is_object() => 1,
-                Some(dpl_doc::Block::Data { value, .. }) => value.as_array().map_or(0, Vec::len),
-                _ => 0,
+                // A list's parts are its items; any other slot it draws (a
+                // column, M3; a dial's number or a chart's words, M4) is one
+                // part, keyed by its slot; empty words draw nothing.
+                Some(dpl_doc::Block::Data { value, .. }) => value.as_array().map_or(1, Vec::len),
+                Some(block) => block
+                    .words()
+                    .map_or(0, |words| usize::from(!words.text.is_empty())),
+                None => 0,
             })
             .sum();
         assert!(expected > 0, "{}: its example has items", contract.id);
         for (stage, map) in [mapped(&slide), mapped_thumbnail(&slide)] {
-            let part = |id: &str| body::item_of(id).is_some() || slide.object(id).is_some();
+            let in_body = |slot: &str| laid.body.iter().any(|id| id == slot);
+            let part =
+                |id: &str| in_body(id) || body::item_of(id).is_some_and(|(slot, _)| in_body(slot));
             let words_end = map
                 .blocks
                 .iter()
@@ -391,7 +396,10 @@ fn every_body_paints_one_target_per_item() {
             }
         }
     }
-    assert!(bodies >= 5, "the lists and the columns have bodies");
+    assert!(
+        bodies >= 12,
+        "the lists, the columns and the charts have bodies"
+    );
 }
 
 /// R311 M2: a body never asks for a font size of zero or less, however

@@ -14,43 +14,38 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 
 ## Now (2026-12-22)
 
-**Columns M3 lands with this PR** (`feat/columns-m3`). Split and compare
-paint their columns on every real slide (the show, the editor, thumbnails,
-the Author shelf); before this, a split or compare slide showed only its
-heading. Shots: `docs/proof/m3-columns/`.
-- **The painters** (`components/{split,compare}/paint.rs`): the struct
-  code moved onto `Body`, with the gallery look kept. Lines wrap to their
-  column (`Body::wrap`); split's tag drops under its label when they can't
-  share a row; the gutter scales with the stage; on a small stage a column
-  shrinks together. A test proves every word stays inside its column at
-  1280×720, 640×360 and 320×180.
-- **The data** (`dpl-doc`): `Slide::object` and `Slide::set_object_field`
-  read and change one column. Nothing is migrated: `left` and `right` keep
-  their shape. `Body::axis` reads a variant axis (the slide's choice, else
-  the contract's default).
-- **The editor:** a column is its own tap target (`editor.column/<slot>`,
-  named by its label); its tray edits words, lines (one per row), the
-  strength (a slider) and the colour (swatches), one Undo per burst. A
-  kittest drives it: tap "2026 says", type in Label and Lines, the file
-  changes, two Undos give it back.
-- **Deleted:** `SplitPanel`, `SplitSide`, `AccentSide`, `CompareVs`,
-  `Contender` and their `ui()`s; both contracts are 1.1.0 with a layout.
+**Charts M4 lands with this PR** (`feat/charts-m4`). Seven charts paint on
+every real slide (the show, the editor, thumbnails, the Author shelf): bar
+compare, line trend, probability bars, stack layers, gauge dial, radial
+progress, cost-meter face. Before this, a chart slide showed only its words.
+Shots: `docs/proof/m4-charts/`.
+- **The painters** (`components/<chart>/paint.rs`): the struct code moved
+  onto `Body`, the gallery look kept. `ChartStage`'s text calls return the
+  rect they painted; `Body::tone`, `Body::words` and `Body::number` read the
+  slide. Probability bars' rows shrink together on a small stage instead of
+  dropping off; a chart too small to read draws nothing.
+- **Every part is a tap target:** a bar, a line, a mark, a prediction, a
+  stack, a dial's value, a chart's own words. The item tray edits every
+  field kind (words, a number, numbers, a colour, and "The slide's colour"
+  to take a colour away); a dial's value has a slider tray; a chart's words
+  open a words-only tray. `dpl-doc` gains `Slide::number`, `set_number` and
+  `set_item_field`; an item stored as bare words is its one field.
+- **The show's slide ends above its toolbar** while it shows (known broken
+  25); hiding the chrome (H) gives it the whole screen.
+- **The donut** moves in M5: tapping a slice is its own state.
 - **Not re-run:** the LK and LS EguiPilotAI scenarios (known broken 2 and
   23).
 
 **Landed before this** (details in each PR):
+- **#393 Columns M3:** split and compare paint their columns on real
+  slides; a column is a tap target with its own tray; words wrap to their
+  column. `main`'s run read after the merge.
 - **#392 Interactions I1:** events, actions and chains on a slide, one
-  dispatcher (`dpl_slides::live`), the pop-up that plays a video, the On
-  tap editor, the Interactions shelf; `design-system.md` §3. R322–R325
-  recorded on the approval card with it (R322 a requirement is authored;
-  R323 the component library; R324 the content graph; R325 the workflow
-  graph). `main`'s run: all three lanes green.
-- **#390 egui 0.38:** the whole egui family at once, with its design pass;
-  text rows ~2–3 px taller; EguiPilotAI scenarios not re-run since the merge.
-- **#389 Files once:** `dpl-files` — open, save and browse built once, used
-  by the app, editor, Workbench, WiredFRONT and chat.
-- **#385–#388:** the chat window's layout (CS1); the library in its new
-  home; the docs conform to the code.
+  dispatcher, the pop-up that plays a video, the On tap editor;
+  R322–R325 recorded on the approval card with it. `main`: all three lanes
+  green.
+- **#390 egui 0.38;** **#389 Files once;** **#385–#388:** chat layout,
+  the library's new home, docs conform to the code.
 
 **Ruled by the operator, 2026-12-16** (on the approval card):
 - **Order:** the docs first, then the component library.
@@ -114,8 +109,8 @@ skipped for now** ("we will focus on fixing what exists first").
 11. **Codex is not smooth:** the depot's Codex lacks `codex-resources/` and
     `codex-path/`; unmapped notifications become UNKNOWN cards; native
     resume is written but off.
-12. **Charts and the interactive cards paint only their words on a real
-    slide** until M4 and M5.
+12. **The donut and the interactive cards paint only their words on a real
+    slide** until M5.
 13. **No engine shows its startup** (R276); Postgres is not under
     `dpl_proc::supervised`.
 14. **Analytics can write but not query** (no DataFusion).
@@ -132,9 +127,9 @@ skipped for now** ("we will focus on fixing what exists first").
     fresh library, 41 flow scenarios pass, 21 fail and 20 are skipped; a
     hand review found five defects behind passing tests.
 19. **The app has no audio anywhere.**
-20. **Design-system drift: 240 named bypasses** of ColdLight (stock fonts
+20. **Design-system drift: 239 named bypasses** of ColdLight (stock fonts
     92, controls outside the trait system 78, hand-typed colours 28, old
-    frames 24, hand alphas 18). The ratchet fails `cargo green` on any
+    frames 24, hand alphas 17; M4 blessed it down from 240). The ratchet fails `cargo green` on any
     increase.
 21. **`plans/product-vision.md` has awaited the operator since
     2026-07-30.**
@@ -151,10 +146,8 @@ skipped for now** ("we will focus on fixing what exists first").
     thumbnails that overlap and cut their captions (seen on Starters and
     Interactions, 2026-12-21). The "wall of UI" the operator called far too
     basic (R324): the Library and Author get organized by the content graph.
-25. **The show's toolbar always covers the bottom of the stage**
-    (`crates/deck/src/lib.rs`, `toolbar`): a body that fills its room
-    (agenda, features, timeline, the columns) runs under it (seen
-    2026-12-22).
+25. *Fixed by M4:* the show's slide ends above its toolbar while it shows.
+    The number stays, because landed plans cite this list by number.
 
 ## Waiting on the operator
 
@@ -183,7 +176,7 @@ skipped for now** ("we will focus on fixing what exists first").
 
 | Plan | State |
 |---|---|
-| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1, M2, M3, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M4 (charts) and M5 (interactive) next. |
+| [Move and organize](plans/organize-code-and-data.md), R311, R316 | M1–M4, M6, M7, M8 landed; the first start brought the library in (#386, 2026-12-16); M5 (interactive, with the donut) next. |
 | [Backbone (Postgres)](plans/backend-postgres.md), R312 | BE1, BE2, BE-C landed; BE3 (chats), BE4 (index), BE5–BE7 owed. |
 | [Internal build](plans/internal-build.md), R312, R313 | No code. |
 | [`.ai/` home](plans/ai-folder.md) | A1, A1b, A2, A3 landed; A4 (dev stats) and A5 owed. |
@@ -197,7 +190,8 @@ skipped for now** ("we will focus on fixing what exists first").
 ## Next, in order
 
 1. **The component library** (ruled after files; "just build it all",
-   2026-12-21): I1 interactions (#392) and M3 columns (built) → M4 charts → M5 the
+   2026-12-21): I1 interactions (#392), M3 columns (#393) and M4 charts
+   (built) → M5 the
    interactive components as state machines on the engine; the ColdLight
    control kit with a catalog wall of every control; blocks and seeds; a
    "use this" path; components rendered to pictures and video. Chains mix

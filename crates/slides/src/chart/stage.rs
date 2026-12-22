@@ -49,7 +49,8 @@ impl ChartStage {
     }
 
     /// Mono uppercase-tracked label at a logical position/size — the axis and
-    /// datum voice every chart shares.
+    /// datum voice every chart shares. Returns where it landed, so a painter
+    /// can make it a tap target (R311 M4).
     pub fn mono_label(
         &self,
         painter: &egui::Painter,
@@ -58,17 +59,18 @@ impl ChartStage {
         text: &str,
         logical_size: f32,
         color: Color32,
-    ) {
+    ) -> Rect {
         painter.text(
             self.pt(pos.0, pos.1),
             anchor,
             tracked(text),
             cl::type_id(cl::TypeRole::Mono, self.len(logical_size)),
             color,
-        );
+        )
     }
 
-    /// Display-voice text (values, readouts) at a logical position/size.
+    /// Display-voice text (values, readouts) at a logical position/size;
+    /// returns where it landed.
     pub fn display_text(
         &self,
         painter: &egui::Painter,
@@ -77,14 +79,14 @@ impl ChartStage {
         text: &str,
         logical_size: f32,
         color: Color32,
-    ) {
+    ) -> Rect {
         painter.text(
             self.pt(pos.0, pos.1),
             anchor,
             text,
             cl::type_id(cl::TypeRole::Ui, self.len(logical_size)),
             color,
-        );
+        )
     }
 
     /// The hairline axis color.
