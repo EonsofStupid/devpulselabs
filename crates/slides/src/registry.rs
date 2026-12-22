@@ -92,9 +92,16 @@ impl SlideTemplate for Card {
 pub fn painter_of(id: &str) -> Option<Paint> {
     match id {
         "agenda" => Some(components::agenda::paint::paint),
+        "bar-compare" => Some(components::bar_compare::paint::paint),
         "compare" => Some(components::compare::paint::paint),
+        "cost-meter-face" => Some(components::cost_meter_face::paint::paint),
         "features" => Some(components::features::paint::paint),
+        "gauge-dial" => Some(components::gauge_dial::paint::paint),
+        "line-trend" => Some(components::line_trend::paint::paint),
+        "probability-bars" => Some(components::probability_bars::paint::paint),
+        "radial-progress" => Some(components::radial_progress::paint::paint),
         "split" => Some(components::split::paint::paint),
+        "stack-layers" => Some(components::stack_layers::paint::paint),
         "timeline" => Some(components::timeline::paint::paint),
         _ => None,
     }
@@ -125,13 +132,13 @@ pub fn demos() -> Vec<Box<dyn SlideTemplate>> {
         Box::new(components::predict::PredictRank::demo()),
         Box::new(components::drag_match::DragMatch::demo()),
         Box::new(components::donut_share::DonutShare::demo()),
-        Box::new(components::gauge_dial::GaugeDial::demo()),
-        Box::new(components::radial_progress::RadialProgress::demo()),
-        Box::new(components::bar_compare::BarCompare::demo()),
-        Box::new(components::line_trend::LineTrend::demo()),
-        Box::new(components::probability_bars::ProbabilityBars::demo()),
-        Box::new(components::stack_layers::StackLayers::demo()),
-        Box::new(components::cost_meter_face::CostMeterFace::demo()),
+        Box::new(Card::of(components::gauge_dial::contract())),
+        Box::new(Card::of(components::radial_progress::contract())),
+        Box::new(Card::of(components::bar_compare::contract())),
+        Box::new(Card::of(components::line_trend::contract())),
+        Box::new(Card::of(components::probability_bars::contract())),
+        Box::new(Card::of(components::stack_layers::contract())),
+        Box::new(Card::of(components::cost_meter_face::contract())),
     ]
 }
 

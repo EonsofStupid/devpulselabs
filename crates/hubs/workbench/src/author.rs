@@ -4372,3 +4372,98 @@ mod column_tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+#[cfg(test)]
+mod chart_tests {
+    use super::background_tests::*;
+    use super::*;
+    use egui_kittest::kittest::Queryable as _;
+
+    fn chart_card(name: &str, id: &str) -> std::path::PathBuf {
+        let dir = card(name, None);
+        let contract = dpl_slides::registry::contract_of(id).expect("registered");
+        let slide = dpl_doc::slide_from_example(contract, 0).expect("its example");
+        dpl_doc::save(&dir, &slide).unwrap();
+        dir
+    }
+
+    fn harness(dir: &std::path::Path) -> egui_kittest::Harness<'static, CardEditor> {
+        let mut harness = egui_kittest::Harness::builder()
+            .with_context_setup(cl::install_fonts)
+            .with_size(egui::vec2(1280.0, 900.0))
+            .build_ui_state(|ui, ed: &mut CardEditor| ed.editor.ui(ui), card_editor(dir));
+        harness.run_steps(3);
+        harness
+    }
+
+    /// R311 M4: a bar on the stage is its own tap target, named by its
+    /// label; its tray gives it a colour and takes it away again, and
+    /// changes the words over it.
+    #[test]
+    fn a_tapped_bar_changes_its_colour_and_words() {
+        let dir = chart_card("bar", "bar-compare");
+        let mut harness = harness(&dir);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Frontier API")
+            .click();
+        harness.run_steps(3);
+        harness.get_by_label_contains("Violet").click();
+        harness.run_steps(3);
+        let first = |dir: &std::path::Path| dpl_doc::load(dir).unwrap().items("bars")[0].clone();
+        assert_eq!(first(&dir)["tone"], serde_json::json!("violet"));
+        harness.get_by_label_contains("The slide's colour").click();
+        harness.run_steps(3);
+        assert!(
+            first(&dir).get("tone").is_none(),
+            "the slide's colour takes it away"
+        );
+        let display =
+            harness.get_by_role_and_label(egui::accesskit::Role::TextInput, "Shown value");
+        display.focus();
+        harness.run_steps(2);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::TextInput, "Shown value")
+            .type_text(" a month");
+        harness.run_steps(2);
+        let bar = first(&dir);
+        assert!(
+            bar["display"]
+                .as_str()
+                .is_some_and(|d| d.contains("a month")),
+            "{bar}"
+        );
+        assert_eq!(
+            bar["value"],
+            serde_json::json!(15.0),
+            "the value is untouched"
+        );
+        assert!(dpl_doc::validate(&dpl_doc::load(&dir).unwrap()).is_empty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// R311 M4: a gauge's dial is its value's tap target; its tray's slider
+    /// moves the number on disk.
+    #[test]
+    fn a_tapped_dial_changes_its_value() {
+        let dir = chart_card("dial", "gauge-dial");
+        let mut harness = harness(&dir);
+        harness
+            .get_by_role_and_label(egui::accesskit::Role::Button, "How far round")
+            .click();
+        harness.run_steps(3);
+        let slider = harness.get_by_role(egui::accesskit::Role::Slider);
+        slider.focus();
+        harness.run_steps(2);
+        harness.key_press(egui::Key::ArrowRight);
+        harness.run_steps(3);
+        let after = dpl_doc::load(&dir)
+            .unwrap()
+            .number("frac")
+            .expect("a number");
+        assert!(
+            after > 0.73 && after <= 1.0,
+            "the slider moved it up: {after}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}

@@ -96,7 +96,6 @@ library docs into `design/library.md` with the library and Postgres work.
 | Doc | Truth for |
 |---|---|
 | [`plans/workbench-editor.md`](plans/workbench-editor.md) | **The** Workbench editor (in flight). |
-| [`plans/charts.md`](plans/charts.md) | Charts M4: seven charts paint on real slides, every part a tap target (in flight; R311, R323). |
 | [`plans/authoring-charter.md`](plans/authoring-charter.md) | The authoring thesis. Folds into the Workbench editor plan. |
 | [`plans/experience-inventory.md`](plans/experience-inventory.md) | The UI-pass gate. |
 | [`plans/control-shelf-button.md`](plans/control-shelf-button.md) | Control shelf (not yet built). |

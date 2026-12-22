@@ -360,8 +360,27 @@ impl DeckHost {
             self.press(k);
         }
 
-        // The slide, full bleed, through the one document path — after its
-        // interactions run whatever is due (R323 part 5).
+        // The slide, through the one document path — after its interactions
+        // run whatever is due (R323 part 5). It ends above the toolbar while
+        // the toolbar shows, so nothing a slide draws at its foot (a chart's
+        // marks, a column's edge) sits under it; with the chrome hidden it
+        // takes the whole screen.
+        let stage = if self.chrome_hidden {
+            rect
+        } else {
+            Rect::from_min_max(
+                rect.min,
+                egui::pos2(rect.max.x, rect.max.y - toolbar_height(rect)),
+            )
+        };
+        if stage.max.y < rect.max.y {
+            // The toolbar's strip is solid: no backdrop shows through it.
+            ui.painter().rect_filled(
+                Rect::from_min_max(egui::pos2(rect.min.x, stage.max.y), rect.max),
+                0,
+                cl::surface::WELL,
+            );
+        }
         let now = ui.input(|i| i.time);
         let t0 = self.clock.tick(now);
         let mut navs = Vec::new();
@@ -372,11 +391,11 @@ impl DeckHost {
                         .dispatch(slide, dpl_doc::interaction::Event::Tap, &id, now);
                 }
                 navs = self.live.tick(slide, now);
-                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-                child.set_clip_rect(rect);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(stage));
+                child.set_clip_rect(stage);
                 self.map = render::render_step(
                     &mut child,
-                    rect,
+                    stage,
                     slide,
                     &self.styling,
                     self.pos.step,
@@ -632,7 +651,7 @@ impl DeckHost {
     /// The bottom toolbar. Returns true when Home (exit) was tapped.
     fn toolbar(&mut self, ui: &mut Ui, rect: Rect) -> bool {
         let fl = cl::Fluid::of(rect);
-        let h = fl.tap_min() + cl::space::S3 * 2.0;
+        let h = toolbar_height(rect);
         let bar = Rect::from_min_max(egui::pos2(rect.min.x, rect.max.y - h), rect.max);
         let painter = ui.painter().clone();
         painter.rect_filled(bar, 0, Color32::from_black_alpha(150));
@@ -849,6 +868,12 @@ fn chevron(ui: &Ui, zone: Rect, glyph: &str, enabled: bool, right: bool) {
     );
 }
 
+/// The toolbar's height on a screen of `rect`: a tap target and its
+/// margins. The slide ends above it while it shows.
+fn toolbar_height(rect: Rect) -> f32 {
+    cl::Fluid::of(rect).tap_min() + cl::space::S3 * 2.0
+}
+
 /// A quiet icon button on the deck chrome. `face` is a registry icon id
 /// (tokens/icons.json → painted Lucide mesh) or, for the deck's word
 /// buttons ("Ink", "Cue"), plain text — the registry lookup decides,
@@ -964,6 +989,53 @@ mod tests {
     /// R323 part 5: the card's interactions take a tap first — the open
     /// pop-up, then a block with a chain — and only a tap neither takes
     /// goes on to the next beat.
+    /// The slide ends above the toolbar while it shows, so nothing at a
+    /// slide's foot (a chart's marks) sits under it; hiding the chrome (H)
+    /// gives it the whole screen.
+    #[test]
+    fn the_slide_ends_above_the_toolbar_while_it_shows() {
+        let dir = scratch_episode("toolbar");
+        let mut host = DeckHost::open(
+            &Showing::Episode(dir),
+            Path::new("/nowhere"),
+            dpl_doc::Looks::builtin_only(),
+            0,
+        )
+        .unwrap();
+        let ctx = egui::Context::default();
+        cl::apply_theme(&ctx);
+        let screen = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let frame = |host: &mut DeckHost| {
+            let input = egui::RawInput {
+                time: Some(1.0),
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        let _ = host.ui(ui);
+                    });
+            })
+            .textures_delta
+            .clear();
+        };
+        frame(&mut host);
+        let bar_top = screen.max.y - toolbar_height(screen);
+        assert!(
+            (host.map.background.max.y - bar_top).abs() < 0.5,
+            "the slide ends at the toolbar: {:?}",
+            host.map.background
+        );
+        host.press(egui::Key::H);
+        frame(&mut host);
+        assert!(
+            (host.map.background.max.y - screen.max.y).abs() < 0.5,
+            "with the chrome hidden, the slide takes the screen"
+        );
+    }
+
     #[test]
     fn a_tap_goes_to_the_popup_then_the_block_then_the_beat() {
         use dpl_doc::interaction::{Action, Event, Step};

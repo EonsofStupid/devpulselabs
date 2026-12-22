@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "radial-progress",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Radial progress",
   "summary": "A progress ring that sweeps to a percent over a hairline track, big center number.",
   "class": "animation",
@@ -43,5 +43,16 @@
       }
     }
   ],
-  "provenance": {}
+  "provenance": {},
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [],
+    "body": {
+      "slots": [
+        "frac",
+        "label"
+      ]
+    }
+  }
 }

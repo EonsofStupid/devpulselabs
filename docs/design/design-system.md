@@ -617,8 +617,9 @@ crates/slides/src/
   paints the column at the top, which takes at most a third of the room,
   and hands the rest to the painter as a `Body`: rect, fluid scale, the
   card's colour, the slide, the clock. The painter returns one rect per
-  item (`<slot>/<n>`), or per column (an object slot, keyed by its slot:
-  `left`, `right`; R311 M3), so the editor can select it; an item whose
+  item (`<slot>/<n>`), else one per other slot it draws, keyed by the slot
+  (a column, R311 M3; a dial's number or a chart's own words, M4), so the
+  editor can select it; an item whose
   contents outgrow its rect shrinks them by one factor (`Body::fit`), and
   its lines wrap to its width (`Body::wrap`), so no word leaves its box.
 - **Variants live with the slide, never in the library** (R285, R287,

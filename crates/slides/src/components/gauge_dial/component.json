@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "gauge-dial",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Gauge dial",
   "summary": "A 180° dial: a needle sweeps to the value over a toned arc, big center readout.",
   "class": "animation",
@@ -52,5 +52,17 @@
       }
     }
   ],
-  "provenance": {}
+  "provenance": {},
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [],
+    "body": {
+      "slots": [
+        "frac",
+        "value",
+        "label"
+      ]
+    }
+  }
 }

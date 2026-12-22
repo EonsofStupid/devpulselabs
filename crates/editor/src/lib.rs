@@ -14,7 +14,7 @@ use dpl_coldlight::{self as cl};
 use dpl_doc::interaction::{self, Action, ActionKind, Event, Reach, ACTIONS};
 use dpl_slides::render;
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
-use egui_pilot_ai::{NodeMetadata, PilotId, PilotKey, UiPilotExt};
+use egui_pilot_ai::{NodeMetadata, PilotId, PilotKey, PilotPath, UiPilotExt};
 use std::path::{Path, PathBuf};
 
 /// What the operator has tapped.
@@ -1060,6 +1060,12 @@ impl Editor {
                 }
                 continue;
             }
+            if self.slide.number(block_id).is_some() {
+                if self.value_target(ui, block_id, *rect) {
+                    picked = Some(Selection::Block(block_id.clone()));
+                }
+                continue;
+            }
             let Some(words) = self.slide.block(block_id).and_then(dpl_doc::Block::words) else {
                 continue;
             };
@@ -1669,6 +1675,10 @@ impl Editor {
             Selection::Block(id) if self.slide.object(&id).is_some() => {
                 self.column_tray(&mut child, &id)
             }
+            Selection::Block(id) if self.slide.number(&id).is_some() => {
+                self.value_tray(&mut child, &id)
+            }
+            Selection::Block(id) if self.drawn_by_body(&id) => self.words_tray(&mut child, &id),
             Selection::Block(id) => self.text_tray(&mut child, &id),
         }
     }
@@ -2516,22 +2526,17 @@ impl Editor {
         cl::tip(target, "Tap to change this item").clicked()
     }
 
-    /// The text fields the contract gives the items of list slot `slot`.
+    /// The fields the contract gives the items of list slot `slot`.
     fn item_fields(&self, slot: &str) -> Vec<dpl_doc::component::Field> {
         dpl_slides::registry::contract_of(self.slide.component_id())
             .and_then(|contract| contract.slots.iter().find(|s| s.id == slot))
-            .map(|spec| {
-                spec.item
-                    .iter()
-                    .filter(|field| field.kind == dpl_doc::component::FieldKind::Text)
-                    .cloned()
-                    .collect()
-            })
+            .map(|spec| spec.item.clone())
             .unwrap_or_default()
     }
 
-    /// A tapped list item (R311 M2): one row per text field its contract
-    /// gives the list's items, saving as you type, like a line's words.
+    /// A tapped list item (R311 M2, M4): one row per field its contract
+    /// gives the list's items — words, a number, numbers, a colour — saving
+    /// as you type.
     fn item_tray(&mut self, ui: &mut Ui, id: &str) {
         egui::ScrollArea::vertical()
             .id_salt("item_tray")
@@ -2544,39 +2549,184 @@ impl Editor {
             return;
         };
         let count = self.slide.items(slot).len();
+        let Some(item) = self.slide.items(slot).get(n).cloned() else {
+            return;
+        };
         let label = dpl_slides::registry::contract_of(self.slide.component_id())
             .and_then(|contract| contract.slots.iter().find(|s| s.id == slot))
             .map_or_else(|| "Item".to_owned(), |spec| spec.label.clone());
         ui.label(tray_title(&format!("{label} · {} of {count}", n + 1)));
         for field in self.item_fields(slot) {
-            ui.add_space(cl::space::S2);
-            ui.label(small(&field.label));
-            let mut edited = self
-                .slide
-                .item_words(slot, n, &field.id)
-                .unwrap_or_default()
-                .to_owned();
-            let input =
-                ui.add(egui::TextEdit::singleline(&mut edited).desired_width(f32::INFINITY));
-            ui.pilot_track(
-                &input,
-                NodeMetadata::new(
-                    PilotId::new("editor.item-field").child(&PilotKey::new(&field.id)),
-                    egui_pilot_ai::protocol::Role::TextInput,
-                    &field.label,
-                ),
-            );
-            let input = cl::tip(input, &field.tooltip);
-            if input.changed() {
-                let key = format!("item-{id}-{}", field.id);
+            // An item stored as bare words is its one text field.
+            let current = if item.is_string() {
+                Some(&item)
+            } else {
+                item.get(&field.id)
+            };
+            let pilot = PilotId::new("editor.item-field").child(&PilotKey::new(&field.id));
+            let key = format!("item-{id}-{}", field.id);
+            if let Some(value) = self.field_row(ui, &field, current, pilot, &key, NumberUi::Free) {
                 let slot = slot.to_owned();
                 self.mutate_burst(&key, |s| {
-                    s.set_item_words(&slot, n, &field.id, &edited);
+                    s.set_item_field(&slot, n, &field.id, value);
                 });
             }
-            if input.lost_focus() {
-                self.burst = None;
+        }
+    }
+
+    /// One row of a part's tray (R311 M3, M4): the field's name, then its
+    /// control by kind — words on one line, lines in a box (one per row), a
+    /// number, numbers in one box ("1, 3, 9"), a colour as swatches. The new
+    /// value when it changed; a colour row's "The slide's colour" gives
+    /// null, which takes the field away.
+    fn field_row(
+        &mut self,
+        ui: &mut Ui,
+        field: &dpl_doc::component::Field,
+        current: Option<&serde_json::Value>,
+        pilot: PilotPath,
+        key: &str,
+        number: NumberUi,
+    ) -> Option<serde_json::Value> {
+        use dpl_doc::component::FieldKind;
+        use serde_json::Value;
+        ui.add_space(cl::space::S2);
+        // The row's name is its input's label, for a screen reader.
+        let name = ui.label(small(&field.label)).id;
+        let role = egui_pilot_ai::protocol::Role::TextInput;
+        match field.kind {
+            FieldKind::Text => {
+                let mut words = current
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                let input = ui
+                    .add(egui::TextEdit::singleline(&mut words).desired_width(f32::INFINITY))
+                    .labelled_by(name);
+                ui.pilot_track(&input, NodeMetadata::new(pilot, role, &field.label));
+                let input = cl::tip(input, &field.tooltip);
+                if input.lost_focus() {
+                    self.burst = None;
+                }
+                input.changed().then(|| Value::String(words))
             }
+            FieldKind::List | FieldKind::Numbers => {
+                let numbers = field.kind == FieldKind::Numbers;
+                let mut text = current
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        let shown: Vec<String> = items
+                            .iter()
+                            .map(|item| match item {
+                                Value::String(words) => words.clone(),
+                                other => other.to_string(),
+                            })
+                            .collect();
+                        shown.join(if numbers { ", " } else { "\n" })
+                    })
+                    .unwrap_or_default();
+                let edit = if numbers {
+                    egui::TextEdit::singleline(&mut text)
+                } else {
+                    egui::TextEdit::multiline(&mut text).desired_rows(4)
+                };
+                let input = ui.add(edit.desired_width(f32::INFINITY)).labelled_by(name);
+                ui.pilot_track(&input, NodeMetadata::new(pilot, role, &field.label));
+                let hint = if numbers {
+                    "numbers, split by commas"
+                } else {
+                    "one per line"
+                };
+                let input = cl::tip(input, &format!("{} — {hint}", field.tooltip));
+                if input.lost_focus() {
+                    self.burst = None;
+                }
+                if !input.changed() {
+                    return None;
+                }
+                if numbers {
+                    // Saved only once every entry reads as a number.
+                    let parsed: Option<Vec<Value>> = text
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|part| !part.is_empty())
+                        .map(|part| {
+                            part.parse::<f64>()
+                                .ok()
+                                .and_then(serde_json::Number::from_f64)
+                                .map(Value::Number)
+                        })
+                        .collect();
+                    parsed.map(Value::Array)
+                } else {
+                    Some(Value::Array(
+                        text.lines()
+                            .map(|line| Value::String(line.to_owned()))
+                            .collect(),
+                    ))
+                }
+            }
+            FieldKind::Number => {
+                let mut value: f64 = current.and_then(Value::as_f64).unwrap_or(0.0);
+                let control = match number {
+                    NumberUi::Fraction => ui.add(
+                        egui::Slider::new(&mut value, 0.0..=1.0)
+                            .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+                    ),
+                    NumberUi::Free => ui.add(egui::DragValue::new(&mut value).speed(0.1)),
+                }
+                .labelled_by(name);
+                ui.pilot_track(
+                    &control,
+                    NodeMetadata::new(pilot, egui_pilot_ai::protocol::Role::Slider, &field.label),
+                );
+                let control = cl::tip(control, &field.tooltip);
+                if control.drag_stopped() || control.lost_focus() {
+                    self.burst = None;
+                }
+                control
+                    .changed()
+                    .then(|| serde_json::Number::from_f64((value * 100.0).round() / 100.0))
+                    .flatten()
+                    .map(Value::Number)
+            }
+            FieldKind::Tone => {
+                let on = current
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                let mut picked = None;
+                ui.horizontal_wrapped(|ui| {
+                    if chip(
+                        ui,
+                        &format!("{key}-none"),
+                        "The slide's colour",
+                        on.is_empty(),
+                        "Take the slide's own colour",
+                    ) {
+                        picked = Some(Value::Null);
+                    }
+                    for tone in cl::Tone::ALL {
+                        let hue = tone.hue_id();
+                        if swatch_chip(
+                            ui,
+                            &format!("{key}-{hue}"),
+                            &pretty(hue),
+                            tone.color(),
+                            on == hue,
+                            &field.tooltip,
+                        ) {
+                            picked = Some(Value::String(hue.to_owned()));
+                        }
+                    }
+                });
+                if picked.is_some() {
+                    // A tap is one change of its own, never part of a burst.
+                    self.burst = None;
+                }
+                picked
+            }
+            FieldKind::Bool => None,
         }
     }
 
@@ -2635,143 +2785,127 @@ impl Editor {
     }
 
     fn column_rows(&mut self, ui: &mut Ui, slot: &str) {
-        use dpl_doc::component::FieldKind;
-        use serde_json::Value;
         let (label, fields) = self.column_spec(slot);
         let Some(value) = self.slide.object(slot).cloned() else {
             return;
         };
         ui.label(tray_title(&label));
         for field in fields {
-            ui.add_space(cl::space::S2);
-            // The row's name is its input's label, for a screen reader.
-            let name = ui.label(small(&field.label)).id;
             let pilot = PilotId::new("editor.column-field").child(&PilotKey::new(&field.id));
             let key = format!("column-{slot}-{}", field.id);
             let current = value.get(&field.id);
-            let edited: Option<Value> = match field.kind {
-                FieldKind::Text => {
-                    let mut words = current
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_owned();
-                    let input = ui
-                        .add(egui::TextEdit::singleline(&mut words).desired_width(f32::INFINITY))
-                        .labelled_by(name);
-                    ui.pilot_track(
-                        &input,
-                        NodeMetadata::new(
-                            pilot,
-                            egui_pilot_ai::protocol::Role::TextInput,
-                            &field.label,
-                        ),
-                    );
-                    let input = cl::tip(input, &field.tooltip);
-                    if input.lost_focus() {
-                        self.burst = None;
-                    }
-                    input.changed().then(|| Value::String(words))
-                }
-                FieldKind::List => {
-                    let mut text = current
-                        .and_then(Value::as_array)
-                        .map(|lines| {
-                            lines
-                                .iter()
-                                .filter_map(Value::as_str)
-                                .collect::<Vec<_>>()
-                                .join("\n")
-                        })
-                        .unwrap_or_default();
-                    let input = ui
-                        .add(
-                            egui::TextEdit::multiline(&mut text)
-                                .desired_rows(4)
-                                .desired_width(f32::INFINITY),
-                        )
-                        .labelled_by(name);
-                    ui.pilot_track(
-                        &input,
-                        NodeMetadata::new(
-                            pilot,
-                            egui_pilot_ai::protocol::Role::TextInput,
-                            &field.label,
-                        ),
-                    );
-                    let input = cl::tip(input, &format!("{} — one per line", field.tooltip));
-                    if input.lost_focus() {
-                        self.burst = None;
-                    }
-                    input.changed().then(|| {
-                        Value::Array(
-                            text.lines()
-                                .map(|line| Value::String(line.to_owned()))
-                                .collect(),
-                        )
-                    })
-                }
-                FieldKind::Number => {
-                    let mut number: f64 = current.and_then(Value::as_f64).unwrap_or(0.0);
-                    let slider = ui
-                        .add(
-                            egui::Slider::new(&mut number, 0.0..=1.0)
-                                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
-                        )
-                        .labelled_by(name);
-                    ui.pilot_track(
-                        &slider,
-                        NodeMetadata::new(
-                            pilot,
-                            egui_pilot_ai::protocol::Role::Slider,
-                            &field.label,
-                        ),
-                    );
-                    let slider = cl::tip(slider, &field.tooltip);
-                    if slider.drag_stopped() {
-                        self.burst = None;
-                    }
-                    slider
-                        .changed()
-                        .then(|| serde_json::Number::from_f64((number * 100.0).round() / 100.0))
-                        .flatten()
-                        .map(Value::Number)
-                }
-                FieldKind::Tone => {
-                    let on = current
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_owned();
-                    let mut picked = None;
-                    ui.horizontal_wrapped(|ui| {
-                        for tone in cl::Tone::ALL {
-                            let hue = tone.hue_id();
-                            if swatch_chip(
-                                ui,
-                                &format!("{key}-{hue}"),
-                                &pretty(hue),
-                                tone.color(),
-                                on == hue,
-                                &field.tooltip,
-                            ) {
-                                picked = Some(Value::String(hue.to_owned()));
-                            }
-                        }
-                    });
-                    if picked.is_some() {
-                        // A tap is one change of its own, never part of a burst.
-                        self.burst = None;
-                    }
-                    picked
-                }
-                FieldKind::Bool | FieldKind::Numbers => None,
-            };
-            if let Some(edited) = edited {
+            if let Some(edited) =
+                self.field_row(ui, &field, current, pilot, &key, NumberUi::Fraction)
+            {
                 let slot = slot.to_owned();
-                let id = field.id.clone();
                 self.mutate_burst(&key, |s| {
-                    s.set_object_field(&slot, &id, edited);
+                    s.set_object_field(&slot, &field.id, edited);
                 });
             }
+        }
+    }
+
+    /// A number a component draws (a dial's value, R311 M4) as its own tap
+    /// target: a pilot finds `editor.value/<slot>`. True when tapped.
+    fn value_target(&self, ui: &mut Ui, slot: &str, rect: Rect) -> bool {
+        let name = self.slot_label(slot);
+        let target = ui.interact(
+            rect,
+            ui.scope_id().with(("dpl_editor_value", slot)),
+            Sense::click(),
+        );
+        target.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+        ui.pilot_track(
+            &target,
+            NodeMetadata::new(
+                PilotId::new("editor.value").child(&PilotKey::new(slot)),
+                egui_pilot_ai::protocol::Role::Button,
+                &name,
+            ),
+        );
+        cl::tip(target, "Tap to change this value").clicked()
+    }
+
+    /// The label the contract gives slot `slot` ("How full"), else its id.
+    fn slot_label(&self, slot: &str) -> String {
+        dpl_slides::registry::contract_of(self.slide.component_id())
+            .and_then(|contract| contract.slots.iter().find(|s| s.id == slot))
+            .map_or_else(|| slot.to_owned(), |spec| spec.label.clone())
+    }
+
+    /// A tapped number (R311 M4): a slider from 0 to 100%.
+    fn value_tray(&mut self, ui: &mut Ui, slot: &str) {
+        let Some(mut value) = self.slide.number(slot) else {
+            return;
+        };
+        let label = self.slot_label(slot);
+        ui.label(tray_title(&label));
+        ui.add_space(cl::space::S2);
+        let slider = ui.add(
+            egui::Slider::new(&mut value, 0.0..=1.0)
+                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+        );
+        ui.pilot_track(
+            &slider,
+            NodeMetadata::new(
+                PilotId::new("editor.value-field").child(&PilotKey::new(slot)),
+                egui_pilot_ai::protocol::Role::Slider,
+                &label,
+            ),
+        );
+        let slider = cl::tip(slider, "Drag to set how far it goes");
+        if slider.drag_stopped() {
+            self.burst = None;
+        }
+        if slider.changed() {
+            let slot = slot.to_owned();
+            let value = (value * 100.0).round() / 100.0;
+            self.mutate_burst(&format!("value-{slot}"), |s| {
+                s.set_number(&slot, value);
+            });
+        }
+    }
+
+    /// Whether the slide's component draws slot `id` itself (its body,
+    /// R311 M2): a chart's words keep the chart's own size and ink.
+    fn drawn_by_body(&self, id: &str) -> bool {
+        dpl_slides::registry::contract_of(self.slide.component_id())
+            .and_then(|contract| contract.laid_out(&self.slide.variant))
+            .is_some_and(|laid| laid.in_body(id))
+    }
+
+    /// Words a component draws in its own voice (a chart's unit or readout,
+    /// R311 M4): only the words change, so the tray offers only them.
+    fn words_tray(&mut self, ui: &mut Ui, id: &str) {
+        let Some(words) = self.slide.block(id).and_then(dpl_doc::Block::words) else {
+            return;
+        };
+        let mut edited = words.text.to_owned();
+        let label = self.slot_label(id);
+        ui.label(tray_title(&label));
+        ui.add_space(cl::space::S2);
+        let input = ui.add(egui::TextEdit::singleline(&mut edited).desired_width(f32::INFINITY));
+        ui.pilot_track(
+            &input,
+            NodeMetadata::new(
+                PilotId::new("editor.words").child(&PilotKey::new(id)),
+                egui_pilot_ai::protocol::Role::TextInput,
+                &label,
+            ),
+        );
+        let input = cl::tip(input, "The chart sets its size and colour");
+        if input.lost_focus() {
+            self.burst = None;
+        }
+        if input.changed() {
+            let id = id.to_owned();
+            self.mutate_burst(&format!("words-{id}"), |s| {
+                for block in &mut s.blocks {
+                    if let Some(words) = block.words_mut().filter(|words| words.id == id) {
+                        *words.text = edited.clone();
+                    }
+                }
+            });
         }
     }
 
@@ -3756,6 +3890,14 @@ fn card_edge_tone(painter: &egui::Painter, rect: Rect, hot: bool, on: bool) {
 }
 
 /// A chip with a colour dot before its name — the Colour row.
+/// How a tray row edits a number: a column's strength is a share from 0 to
+/// 100%; an item's value is any number (a bar, a percent).
+#[derive(Clone, Copy)]
+enum NumberUi {
+    Fraction,
+    Free,
+}
+
 fn swatch_chip(ui: &mut Ui, key: &str, label: &str, colour: Color32, on: bool, tip: &str) -> bool {
     let resp = chip_response(ui, key, &format!("   {label}"), on, tip);
     ui.painter()

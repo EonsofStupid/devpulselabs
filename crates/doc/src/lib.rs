@@ -236,21 +236,72 @@ impl Slide {
         }
     }
 
-    /// The words of field `field` of item `n` of list slot `slot`.
+    /// The words of field `field` of item `n` of list slot `slot`. An item
+    /// stored as bare words (a list whose items have one text field, like a
+    /// chart's marks, R311 M4) is that field.
     pub fn item_words(&self, slot: &str, n: usize, field: &str) -> Option<&str> {
-        self.items(slot).get(n)?.get(field)?.as_str()
+        let item = self.items(slot).get(n)?;
+        match item {
+            Value::String(words) => Some(words),
+            _ => item.get(field)?.as_str(),
+        }
     }
 
     /// Set field `field` of item `n` of list slot `slot` to `words`; false
     /// when the slide has no such item.
     pub fn set_item_words(&mut self, slot: &str, n: usize, field: &str, words: &str) -> bool {
+        self.set_item_field(slot, n, field, Value::String(words.to_owned()))
+    }
+
+    /// Set field `field` of item `n` of list slot `slot` to `value`, any
+    /// kind (R311 M4: a bar's value, a line's numbers, a colour); an item
+    /// stored as bare words takes new words in place. False when the slide
+    /// has no such item.
+    pub fn set_item_field(&mut self, slot: &str, n: usize, field: &str, value: Value) -> bool {
         let item = self.blocks.iter_mut().find_map(|block| match block {
-            Block::Data { id, value } if id == slot => value.get_mut(n)?.as_object_mut(),
+            Block::Data { id, value } if id == slot => value.get_mut(n),
             _ => None,
         });
         match item {
-            Some(item) => {
-                item.insert(field.to_owned(), Value::String(words.to_owned()));
+            // Null takes the field away: it falls back to its default.
+            Some(Value::Object(item)) if value.is_null() => {
+                item.remove(field);
+                true
+            }
+            Some(Value::Object(item)) => {
+                item.insert(field.to_owned(), value);
+                true
+            }
+            Some(bare @ Value::String(_)) if value.is_string() => {
+                *bare = value;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The number data slot `slot` holds (a dial's fraction, R311 M4);
+    /// `None` when it holds something else.
+    pub fn number(&self, slot: &str) -> Option<f64> {
+        match self.block(slot) {
+            Some(Block::Data { value, .. }) => value.as_f64(),
+            _ => None,
+        }
+    }
+
+    /// Set number slot `slot` to `number`; false when the slot holds no
+    /// number.
+    pub fn set_number(&mut self, slot: &str, number: f64) -> bool {
+        let Some(number) = serde_json::Number::from_f64(number) else {
+            return false;
+        };
+        let held = self.blocks.iter_mut().find_map(|block| match block {
+            Block::Data { id, value } if id == slot && value.is_number() => Some(value),
+            _ => None,
+        });
+        match held {
+            Some(value) => {
+                *value = Value::Number(number);
                 true
             }
             None => false,
@@ -274,6 +325,11 @@ impl Slide {
             _ => None,
         });
         match object {
+            // Null takes the field away: it falls back to its default.
+            Some(object) if value.is_null() => {
+                object.remove(field);
+                true
+            }
             Some(object) => {
                 object.insert(field.to_owned(), value);
                 true
@@ -3690,9 +3746,52 @@ mod tests {
             Some(serde_json::json!(["Three"]))
         );
         assert!(slide.object("items").is_none(), "a list is not a column");
+        assert_eq!(slide.number("left"), None, "a column is not a number");
         assert!(slide.object("heading").is_none());
         assert!(!slide.set_object_field("items", "label", "Nope".into()));
         assert!(!slide.set_object_field("right", "label", "Nope".into()));
+    }
+
+    /// R311 M4: a chart's parts change in place — a bar's value, a mark
+    /// stored as bare words, a dial's number — and a wrong kind is refused.
+    #[test]
+    fn a_charts_parts_change_in_place() {
+        let mut slide = Slide::new("line_trend@1");
+        slide.blocks = vec![
+            Block::Data {
+                id: "labels".into(),
+                value: serde_json::json!(["2024", "2025"]),
+            },
+            Block::Data {
+                id: "bars".into(),
+                value: serde_json::json!([{"label": "A", "value": 3.0}]),
+            },
+            Block::Data {
+                id: "frac".into(),
+                value: serde_json::json!(0.5),
+            },
+        ];
+        assert_eq!(slide.item_words("labels", 1, "label"), Some("2025"));
+        assert!(slide.set_item_words("labels", 1, "label", "2026"));
+        assert_eq!(
+            slide.items("labels"),
+            &[serde_json::json!("2024"), serde_json::json!("2026")]
+        );
+        assert!(!slide.set_item_field("labels", 0, "label", serde_json::json!(4)));
+        assert!(slide.set_item_field("bars", 0, "value", serde_json::json!(7.5)));
+        assert!(slide.set_item_field("bars", 0, "tone", serde_json::json!("lime")));
+        assert!(slide.set_item_field("bars", 0, "tone", serde_json::Value::Null));
+        assert!(
+            slide.items("bars")[0].get("tone").is_none(),
+            "null takes it away"
+        );
+        assert_eq!(slide.items("bars")[0]["value"], serde_json::json!(7.5));
+        assert_eq!(slide.items("bars")[0]["label"], serde_json::json!("A"));
+        assert_eq!(slide.number("frac"), Some(0.5));
+        assert!(slide.set_number("frac", 0.25));
+        assert_eq!(slide.number("frac"), Some(0.25));
+        assert!(!slide.set_number("bars", 1.0), "a list is not a number");
+        assert!(!slide.set_number("gone", 1.0));
     }
 
     /// A slot's default sits between the slide's looks and the theme: a

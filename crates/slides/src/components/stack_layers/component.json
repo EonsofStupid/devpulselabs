@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "stack-layers",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Stack layers",
   "summary": "Two columns of layer plates (their stack vs yours); the owned layer wears the tone.",
   "class": "static",
@@ -137,5 +137,16 @@
   ],
   "provenance": {
     "note": "The demo is the authored CH02 concept beat, carried."
+  },
+  "layout": {
+    "kind": "stack",
+    "anchor": "top",
+    "slots": [],
+    "body": {
+      "slots": [
+        "left",
+        "right"
+      ]
+    }
   }
 }
