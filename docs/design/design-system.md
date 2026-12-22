@@ -596,7 +596,8 @@ crates/slides/src/
       mod.rs          its doc comment, `pub mod paint;` when it has one, and
                       `component_contract!` (until R311 M5: the struct of a
                       component not yet moved)
-      paint.rs        only when its layout has a body (lists, charts):
+      paint.rs        only when its layout has a body (lists, columns,
+                      charts):
                       `pub fn paint(body: &Body) -> Vec<(String, Rect)>`
       state.rs        only when it is interactive
   chart/              what the chart components share
@@ -612,12 +613,14 @@ crates/slides/src/
   defines a thing (`dpl_slides::registry::contract_of`).
 - **The renderer paints; a body is the component's own part** (R311 M2).
   The contract's `layout` names the column's slots and, under `body`, the
-  slots its `paint.rs` draws (a list's rows, a chart's marks). The renderer
+  slots its `paint.rs` draws (a list's rows, a column, a chart's marks). The renderer
   paints the column at the top, which takes at most a third of the room,
   and hands the rest to the painter as a `Body`: rect, fluid scale, the
   card's colour, the slide, the clock. The painter returns one rect per
-  item (`<slot>/<n>`), so the editor can select it; an item whose contents
-  outgrow its rect shrinks them by one factor (`Body::fit`).
+  item (`<slot>/<n>`), or per column (an object slot, keyed by its slot:
+  `left`, `right`; R311 M3), so the editor can select it; an item whose
+  contents outgrow its rect shrinks them by one factor (`Body::fit`), and
+  its lines wrap to its width (`Body::wrap`), so no word leaves its box.
 - **Variants live with the slide, never in the library** (R285, R287,
   R316): a slide keeps its own `variant`, and a lesson its choice for one
   use. A component holds no slide's data.

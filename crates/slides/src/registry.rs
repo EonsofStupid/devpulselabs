@@ -92,7 +92,9 @@ impl SlideTemplate for Card {
 pub fn painter_of(id: &str) -> Option<Paint> {
     match id {
         "agenda" => Some(components::agenda::paint::paint),
+        "compare" => Some(components::compare::paint::paint),
         "features" => Some(components::features::paint::paint),
+        "split" => Some(components::split::paint::paint),
         "timeline" => Some(components::timeline::paint::paint),
         _ => None,
     }
@@ -109,8 +111,8 @@ pub fn demos() -> Vec<Box<dyn SlideTemplate>> {
         Box::new(Card::of(components::agenda::contract())),
         Box::new(Card::of(components::stat::contract())),
         Box::new(Card::of(components::callout::contract())),
-        Box::new(components::split::SplitPanel::demo()),
-        Box::new(components::compare::CompareVs::demo()),
+        Box::new(Card::of(components::split::contract())),
+        Box::new(Card::of(components::compare::contract())),
         Box::new(Card::of(components::features::contract())),
         Box::new(Card::of(components::timeline::contract())),
         Box::new(components::checklist::Checklist::demo()),

@@ -1,7 +1,7 @@
 {
   "schema": "dpl.component/1",
   "id": "compare",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Compare vs",
   "summary": "Head-to-head A/B: two panels with toned strength meters and points, a VS in the gutter.",
   "class": "split",
@@ -134,5 +134,23 @@
       }
     }
   ],
-  "provenance": {}
+  "provenance": {},
+  "layout": {
+    "kind": "stack",
+    "align": "center",
+    "anchor": "top",
+    "slots": [
+      {
+        "slot": "heading",
+        "size": "h2",
+        "ink": "strong"
+      }
+    ],
+    "body": {
+      "slots": [
+        "left",
+        "right"
+      ]
+    }
+  }
 }

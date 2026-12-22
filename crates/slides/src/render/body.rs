@@ -36,6 +36,24 @@ impl Body<'_> {
         self.slide.items(slot)
     }
 
+    /// Object slot `slot` (a column, R311 M3); `None` when the slide has
+    /// none. A painter keys its rect by the slot itself: a column is its
+    /// block.
+    pub fn object(&self, slot: &str) -> Option<&Value> {
+        self.slide.object(slot)
+    }
+
+    /// The option the slide chose on variant axis `id`, else the
+    /// contract's default; "" when the component has no such axis.
+    pub fn axis(&self, id: &str) -> &str {
+        if let Some(option) = self.slide.variant.get(id) {
+            return option;
+        }
+        crate::registry::contract_of(self.slide.component_id())
+            .and_then(|contract| contract.variant_axes.iter().find(|axis| axis.id == id))
+            .map_or("", |axis| axis.default.as_str())
+    }
+
     /// The one factor an item's contents shrink by so `needed` fits in
     /// `room` (1.0 when it already fits): on a small stage the type stops
     /// shrinking at its floor, so a painter scales its item down instead of
@@ -46,6 +64,24 @@ impl Body<'_> {
         } else {
             1.0
         }
+    }
+
+    /// `text` laid out in `role` at `size`, wrapping within `width`, so a
+    /// long line stays inside its column (R311 M3).
+    pub fn wrap(
+        &self,
+        text: &str,
+        role: dpl_coldlight::TypeRole,
+        size: f32,
+        color: Color32,
+        width: f32,
+    ) -> std::sync::Arc<egui::Galley> {
+        self.painter.layout(
+            text.to_owned(),
+            dpl_coldlight::type_id(role, size),
+            color,
+            width.max(1.0),
+        )
     }
 
     /// Ask for another frame while an entrance is still moving.
@@ -59,6 +95,16 @@ impl Body<'_> {
 /// The words of field `field` of one list item; "" when absent.
 pub fn words<'v>(item: &'v Value, field: &str) -> &'v str {
     item.get(field).and_then(Value::as_str).unwrap_or("")
+}
+
+/// The lines of list-of-text field `field` of one item or column; empty
+/// when absent.
+pub fn lines<'v>(item: &'v Value, field: &str) -> Vec<&'v str> {
+    item.get(field)
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, |lines| {
+            lines.iter().filter_map(Value::as_str).collect()
+        })
 }
 
 /// The id the editor selects item `n` of slot `slot` by.
