@@ -106,6 +106,15 @@ developer-only crate that the gate keeps out of the release build.
   edit, the AI folds everything into one version and calls `fold_final`;
   the operator approves it or edits again. Closing the window ends the
   round as closed, and the AI is told.
+- **Pictures** (R326): `fold_ask` takes `pictures`, absolute paths to PNG,
+  JPEG or WebP files (a design reference, a proof shot). The card shows
+  them on the left: scroll or pinch to zoom, drag to move, **Fit** to see
+  all of it, thumbnails for the others. A click pins a numbered note on the
+  spot; the answer carries `notes`, each with its picture, number, place
+  (fractions across and down, 0 to 1) and words. A pinned note is a change,
+  so **Approve as is** waits for **Send** or **Approve with my changes**.
+  `dpl-dev-fold view <image>…` opens the viewer alone and prints the notes
+  as JSON when it closes.
 - **Claude Code's own permission prompts** come to the card too: the
   `PermissionRequest` hook runs `dpl-dev-fold permission`, which shows what
   Claude wants to do, read-only, with **Allow** and **Deny**. Closing that

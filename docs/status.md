@@ -14,33 +14,35 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 
 ## Now (2026-12-22)
 
-**Interactive M5a lands with this PR** (`feat/interactive-m5a`): a
-component's own state machine, on the interactions engine (R323 part 5).
-The donut, the checklist and the reveal paint on every real slide and
-answer taps in the show, the editor's live preview and the gallery card.
-Before this they painted only their words. Shots:
-`docs/proof/m5a-interactive/`.
-- **The engine** (`dpl_slides::machine`): a component's typed state lives
-  in its `state.rs` (`Machine::tap`); `registry::machine_of` lists them;
-  `Live` holds the state for the visit and offers it a tap after the
-  pop-up and the chains, before the beat; `Body::state` gives it to the
-  painter (its default at rest: thumbnails, the wall).
-- **The declaration:** `component.json` says `machine: {on: [tap]}`; the
-  folder test fails a declaration with no code, or code with no
-  declaration, or a `state.rs` with neither.
-- **The three:** a tap on a donut slice pulls it out and shows its share;
-  a checklist ticks its next item, a reveal opens its next row, until
-  done, then the beat has the tap (presenter law).
-- **The gallery card** runs its own `Live`, so a click still reaches the
-  machine (a test clicks one).
-- **`--tap` repeats** (`--tap items --tap items` ticks two); a block with
-  no chain gives the tap to the machine (`Live::tap_on`).
-- **M5b next:** choice, quiz, cost meter, predict, drag-match, stats and
-  code; then `SlideTemplate` and `contract::instantiate` are deleted.
-- **Not re-run:** the LK and LS EguiPilotAI scenarios (known broken 2 and
-  23).
+**Pictures in the approval card land with this PR** (`feat/card-pictures`,
+R326): a coding AI shows the operator a design reference or a proof shot in
+the card it already asks through, and the operator pins numbered notes on
+the spots to change. Shots: `docs/proof/card-pictures/`.
+- **The round** (`dpl-grant`): `fold_ask` takes `pictures` (PNG, JPEG,
+  WebP; at most 8); the answer and a rejection carry `notes`, each on a
+  picture the round showed, its place as fractions across and down.
+  Rounds written before read the same.
+- **The viewer** (`dpl_coldlight::patterns::pictures`): fit, zoom about the
+  pointer, drag to move, **Fit**, thumbnails, a click pins a note and a
+  drag never does (a headless test clicks and drags). It is the shared
+  "small first, full size on click" pattern the operator asked for on
+  2026-12-22; ViziWiz's captures adopt it later.
+- **The card** (`dpl-dev-fold`): pictures on the left, the card on the
+  right; a pinned note counts as a change, so **Approve as is** waits; the
+  buttons wrap to two rows when the card is narrow. `dpl-dev-fold view
+  <image>…` shows pictures alone and prints the notes when closed.
+- **M5b next** (on `feat/interactive-m5b`, which carries Dependabot's four
+  updates, #391 closed as absorbed): choice, quiz, cost meter, predict,
+  drag-match, stats and code onto the engine, then `SlideTemplate` and
+  `contract::instantiate` are deleted. **Operator answers, 2026-12-22:**
+  drag-match takes a drag and a tap-then-tap, with drag as an engine event
+  any component can use; long code shrinks to fit and opens full size in
+  the pop-up on a click.
 
 **Landed before this** (details in each PR):
+- **#395 Interactive M5a:** a component's own state machine on the
+  interactions engine; the donut, the checklist and the reveal answer taps
+  in the show, the editor's preview and the gallery card.
 - **#394 Charts M4:** seven charts paint on real slides; every part is a
   tap target with a tray for every field kind; the show's slide ends above
   its toolbar; drift blessed to 239.
@@ -150,6 +152,14 @@ skipped for now** ("we will focus on fixing what exists first").
     basic (R324): the Library and Author get organized by the content graph.
 25. *Fixed by M4:* the show's slide ends above its toolbar while it shows.
     The number stays, because landed plans cite this list by number.
+26. **The pre-push hook's forward of GitHub's `main` to the forge's `main`
+    does not land**, and says nothing: the forge's `main` sat at #364 from
+    2026-12-13 until it was pushed by hand on 2026-12-22 (to #395). A
+    direct `git push forge` of the same refspec works. Cause not found.
+27. **Once, a card window died inside egui-wgpu** ("Failed to create
+    staging buffer for index data", 2026-12-22) during a proof shot while
+    memory was low; three reruns of the same shot were clean. The app uses
+    the same renderer.
 
 ## Waiting on the operator
 

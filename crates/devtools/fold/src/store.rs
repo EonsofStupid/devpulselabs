@@ -141,6 +141,7 @@ mod tests {
         let scratch = scratch::Scratch::new();
         let round = FoldRound::ask(
             FoldAsk {
+                pictures: Vec::new(),
                 id: "question-1-1".to_owned(),
                 kind: FoldKind::Question,
                 host: "claude".to_owned(),

@@ -389,6 +389,7 @@ impl Drive {
                 example: shown,
                 scopes: vec![Scope::Once, Scope::Session, Scope::Always],
                 questions: Vec::new(),
+                pictures: Vec::new(),
             },
             now_ms(),
         );

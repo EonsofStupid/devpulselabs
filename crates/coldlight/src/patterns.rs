@@ -12,6 +12,7 @@
 //! a hard offset shadow and concentric rings, per the doctrine.
 
 pub mod grant;
+pub mod pictures;
 
 use crate::{compose, ink, motion, space, surface, ResolvedStyle, Tone, TraitState};
 use egui::{

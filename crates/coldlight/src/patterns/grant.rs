@@ -13,7 +13,7 @@
 //! operator did; the caller turns that into a step and keeps the round.
 
 use crate::{ink, surface, tip, Fluid, Tone, TraitState};
-use dpl_grant::fold::{ChoicePick, ChoiceQuestion, FoldKind, FoldRound, FoldStage};
+use dpl_grant::fold::{ChoicePick, ChoiceQuestion, FoldKind, FoldRound, FoldStage, PictureNote};
 use dpl_grant::Scope;
 use egui::{Align, Layout, RichText, TextEdit, UiBuilder};
 
@@ -36,13 +36,16 @@ pub enum FoldAction {
 }
 
 /// The operator's unsent answer: the card's own state between frames.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FoldDraft {
     pub choice: Option<usize>,
     pub text: String,
     pub note: String,
     /// A choices round's picks, one per question.
     pub picks: Vec<ChoicePick>,
+    /// The notes pinned on the round's pictures (R326), painted by
+    /// `patterns::pictures`.
+    pub notes: Vec<PictureNote>,
     /// The option whose preview shows: (question, option).
     focus: Option<(usize, usize)>,
     /// The folded version is being edited again.
@@ -58,6 +61,7 @@ impl FoldDraft {
             text: round.current_text().to_owned(),
             note: String::new(),
             picks: vec![ChoicePick::default(); round.questions().len()],
+            notes: Vec::new(),
             focus: None,
             editing: false,
             seen: round.steps().len(),
@@ -77,9 +81,13 @@ impl FoldDraft {
         !self.picks.is_empty() && self.picks.iter().all(ChoicePick::is_answered)
     }
 
-    /// Whether there is anything to send beyond the text as shown.
+    /// Whether there is anything to send beyond the text as shown: a
+    /// pinned note counts.
     pub fn changed(&self, round: &FoldRound) -> bool {
-        self.text != round.current_text() || self.choice.is_some() || !self.note.trim().is_empty()
+        self.text != round.current_text()
+            || self.choice.is_some()
+            || !self.note.trim().is_empty()
+            || !self.notes.is_empty()
     }
 }
 
@@ -152,10 +160,23 @@ pub fn fold_card(
     // gets what is left, clipped and scrolling, so a long question or a
     // tall example never pushes the buttons out of the window.
     let full = ui.available_rect_before_wrap();
-    let footer = fluid.tap_min() + fluid.sp_3();
+    // A card beside pictures (R326) is narrower than four buttons: their
+    // row wraps to two, and the footer keeps room for both.
+    let rows = if full.width() < fluid.tap_min() * BUTTON_ROW_TAPS {
+        2.0
+    } else {
+        1.0
+    };
+    let footer = (fluid.tap_min() + fluid.sp_3()) * rows;
     let split = (full.max.y - footer).max(full.min.y + fluid.tap_min());
     let body = egui::Rect::from_min_max(full.min, egui::pos2(full.max.x, split - fluid.sp_3()));
-    let foot = egui::Rect::from_min_max(egui::pos2(full.min.x, split), full.max);
+    // The first row's band: a wrapped second row lands under it, in the
+    // footer room kept for it.
+    let row = fluid.tap_min() + fluid.sp_3();
+    let foot = egui::Rect::from_min_max(
+        egui::pos2(full.min.x, split),
+        egui::pos2(full.max.x, (split + row).min(full.max.y)),
+    );
     ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
         ui.set_clip_rect(body.intersect(ui.clip_rect()));
         if round.kind == FoldKind::Choices {
@@ -507,6 +528,10 @@ fn choice_row(
     response
 }
 
+/// How wide, in finger widths, the widest row of buttons is: four buttons
+/// of two and a half each, and the gaps.
+const BUTTON_ROW_TAPS: f32 = 11.5;
+
 /// A button as tall as a finger needs.
 fn tap(ui: &mut egui::Ui, enabled: bool, text: impl Into<RichText>) -> egui::Response {
     let fluid = Fluid::of(ui.ctx().content_rect());
@@ -594,7 +619,7 @@ fn buttons(
     who: &str,
 ) -> Option<FoldAction> {
     let mut action = None;
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    ui.with_layout(Layout::right_to_left(Align::Center).with_main_wrap(true), |ui| {
         match (round.kind, round.stage()) {
             (FoldKind::Choices, FoldStage::Asked) => {
                 let send = tap(
@@ -678,12 +703,19 @@ fn buttons(
                 {
                     action = Some(FoldAction::ApproveEdited);
                 }
+                // A pinned note is a change: it goes with Send or with your
+                // changes, never lost to an approval of the example as is.
                 let as_is = tap(
                     ui,
-                    true,
+                    draft.notes.is_empty(),
                     RichText::new("Approve as is").color(Tone::Lime.color()),
                 );
-                if tip(as_is, "Say yes to the example exactly as shown").clicked() {
+                let hint = if draft.notes.is_empty() {
+                    "Say yes to the example exactly as shown"
+                } else {
+                    "Your notes on the pictures are changes: send them, or approve with your changes"
+                };
+                if tip(as_is, hint).clicked() {
                     action = Some(FoldAction::Approve(None));
                 }
                 let no = tap(
@@ -758,6 +790,7 @@ mod tests {
     fn round() -> FoldRound {
         FoldRound::ask(
             FoldAsk {
+                pictures: Vec::new(),
                 id: "fold-1".to_owned(),
                 kind: FoldKind::Question,
                 host: "claude".to_owned(),
@@ -787,6 +820,7 @@ mod tests {
             .apply(
                 2,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: Some(0),
                     text: draft.text.clone(),
                     note: String::new(),
@@ -833,6 +867,7 @@ mod tests {
             .apply(
                 2,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: None,
                     text: "v1!".to_owned(),
                     note: String::new(),
@@ -882,6 +917,7 @@ mod tests {
         };
         FoldRound::ask(
             FoldAsk {
+                pictures: Vec::new(),
                 id: "choices-1".to_owned(),
                 kind: FoldKind::Choices,
                 host: "claude".to_owned(),
@@ -978,6 +1014,7 @@ mod tests {
     fn a_permission_with_a_long_request_keeps_allow_and_deny_inside() {
         let round = FoldRound::ask(
             FoldAsk {
+                pictures: Vec::new(),
                 id: "permission-1".to_owned(),
                 kind: FoldKind::Permission,
                 host: "claude".to_owned(),

@@ -2393,6 +2393,7 @@ dependencies = [
  "dpl-shell",
  "eframe",
  "egui",
+ "image",
  "serde_json",
 ]
 

@@ -265,7 +265,10 @@ The tool depot is staged beside it from
   through `fold_ask` and `fold_final` (MCP server `fold`), and Claude Code's
   permission prompts open the same card. One round's card by hand:
   `cargo run -p dpl-dev-fold -- card <round.json> [--window <w>x<h>]
-  [--screenshot <png>]` (`.ai/README.md`, "The approval card").
+  [--screenshot <png>]` (`.ai/README.md`, "The approval card"). A round
+  can show pictures with pinned notes (R326): show the operator a design
+  reference or proof shot through `fold_ask` `pictures`, not a path to
+  open by hand; `dpl-dev-fold view <image>…` shows pictures alone.
 
 ## CI (public repository — GitHub-hosted runners)
 

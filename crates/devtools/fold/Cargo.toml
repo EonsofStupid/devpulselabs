@@ -13,6 +13,8 @@ path = "src/main.rs"
 [dependencies]
 eframe.workspace = true
 egui.workspace = true
+# Reads the round's pictures (R326): PNG, JPEG and WebP, as the workspace builds it.
+image.workspace = true
 dpl-coldlight.workspace = true
 dpl-doc.workspace = true
 dpl-grant.workspace = true

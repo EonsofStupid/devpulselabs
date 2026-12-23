@@ -395,6 +395,7 @@ mod tests {
     fn round(kind: FoldKind, approve: bool) -> (PathBuf, FoldRound) {
         let mut round = FoldRound::ask(
             FoldAsk {
+                pictures: Vec::new(),
                 id: "requirement-1-1".to_owned(),
                 kind,
                 host: "claude".to_owned(),
