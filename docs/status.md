@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-22
+updated: 2026-12-25
 active_lane: component-library
 dirty: false
 ---
@@ -31,7 +31,14 @@ the spots to change. Shots: `docs/proof/card-pictures/`.
   right; a pinned note counts as a change, so **Approve as is** waits; the
   buttons wrap to two rows when the card is narrow. `dpl-dev-fold view
   <image>…` shows pictures alone and prints the notes when closed.
-- **M5b next** (on `feat/interactive-m5b`, which carries Dependabot's four
+- **Chat next (operator, 2026-12-25: "Chat first"):** Codex and Grok are
+  brought up to date (A3, `docs/plans/provider-updates.md` on its branch).
+  A real turn showed the depot's Codex 0.163.0 refused the model the
+  operator's settings choose, while their installed 0.177.4 answered.
+  Then Claude's live chat (A4). The depot's new copies come from each
+  vendor's official release ("Official downloads"), at the newest stable
+  versions ("Newest stable": Codex 0.180.0, Grok 1.0.116).
+- **M5b after chat** (on `feat/interactive-m5b`, which carries Dependabot's four
   updates, #391 closed as absorbed): choice, quiz, cost meter, predict,
   drag-match, stats and code onto the engine, then `SlideTemplate` and
   `contract::instantiate` are deleted. **Operator answers, 2026-12-22:**
@@ -201,6 +208,9 @@ skipped for now** ("we will focus on fixing what exists first").
 
 ## Next, in order
 
+0. **Chat works again** ("Chat first", 2026-12-25, ahead of M5b): A3 brings
+   Codex and Grok up to date and says "Update available" before a turn
+   fails; then A4, Claude's live chat.
 1. **The component library** (ruled after files; "just build it all",
    2026-12-21): I1 interactions (#392), M3 columns (#393), M4 charts
    (#394) and M5a the state-machine engine (built) → M5b the rest of the
