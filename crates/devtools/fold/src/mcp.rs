@@ -8,8 +8,8 @@
 
 use crate::store;
 use dpl_grant::fold::{
-    FoldAsk, FoldKind, FoldRound, FoldStage, FoldStep, MAX_FOLD_CHOICES, MAX_FOLD_QUESTIONS,
-    MAX_FOLD_TEXT_BYTES,
+    FoldAsk, FoldKind, FoldRound, FoldStage, FoldStep, PictureNote, MAX_FOLD_CHOICES,
+    MAX_FOLD_PICTURES, MAX_FOLD_QUESTIONS, MAX_FOLD_TEXT_BYTES,
 };
 use dpl_grant::MAX_LABEL_BYTES;
 use serde_json::{json, Value};
@@ -285,8 +285,10 @@ impl<W: Windows, O: Write> Server<W, O> {
                 .collect::<Result<_, _>>()?,
             Some(_) => return Err("choices is a list of text".to_owned()),
         };
+        let pictures = pictures_from(arguments)?;
         let round = FoldRound::ask(
             FoldAsk {
+                pictures,
                 id: store::new_id(kind),
                 kind,
                 host: self.host.clone(),
@@ -421,6 +423,52 @@ impl<W: Windows, O: Write> Server<W, O> {
     }
 }
 
+/// The `pictures` argument (R326): each an absolute path to a file that is
+/// there, checked before a window opens; the round checks its ending.
+fn pictures_from(arguments: &Value) -> Result<Vec<String>, String> {
+    let items = match arguments.get("pictures") {
+        None => return Ok(Vec::new()),
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err("pictures is a list of file paths".to_owned()),
+    };
+    items
+        .iter()
+        .map(|item| {
+            let path = item.as_str().ok_or("each picture is a file path")?;
+            let file = Path::new(path);
+            if !file.is_absolute() {
+                return Err(format!("`{path}` is not an absolute path"));
+            }
+            if !file.is_file() {
+                return Err(format!("`{path}` is not a file on this computer"));
+            }
+            Ok(path.to_owned())
+        })
+        .collect()
+}
+
+/// The notes pinned on a round's pictures, as the AI reads them (R326):
+/// each with its picture's path, its number from 1, its place as fractions
+/// across and down (0 to 1, to four places), and its words.
+pub(crate) fn notes_value(pictures: &[String], notes: &[PictureNote]) -> Value {
+    let place = |at: f32| (f64::from(at) * 10_000.0).round() / 10_000.0;
+    Value::Array(
+        notes
+            .iter()
+            .enumerate()
+            .map(|(index, note)| {
+                json!({
+                    "picture": pictures.get(note.picture).map_or("", String::as_str),
+                    "n": index + 1,
+                    "x": place(note.x),
+                    "y": place(note.y),
+                    "text": note.text,
+                })
+            })
+            .collect(),
+    )
+}
+
 fn tool_text(value: &Value, error: bool) -> Value {
     let mut result = json!({"content": [{"type": "text", "text": value.to_string()}]});
     if error {
@@ -430,7 +478,21 @@ fn tool_text(value: &Value, error: bool) -> Value {
 }
 
 /// What the AI is told when a wait ends, and what to do next.
+/// What the AI reads back: the round's verdict, with the notes the
+/// operator pinned on its pictures when there are any (R326).
 fn outcome(round: &FoldRound) -> Value {
+    let mut value = verdict(round);
+    let answered = matches!(
+        round.stage(),
+        FoldStage::Answered | FoldStage::Approved | FoldStage::Rejected
+    );
+    if answered && !round.notes().is_empty() {
+        value["notes"] = notes_value(round.pictures(), round.notes());
+    }
+    value
+}
+
+fn verdict(round: &FoldRound) -> Value {
     let base = |stage: &str, next: &str| json!({"round": round.id, "stage": stage, "next": next});
     match round.stage() {
         FoldStage::Answered => {
@@ -511,7 +573,11 @@ fn tools() -> Vec<Value> {
             "name": "fold_ask",
             "description": "Ask the operator in a separate card window and wait for the answer. \
                 The card shows the question and any choices on the left, and an example the \
-                operator can edit on the right. The answer is one of: approved as is (go ahead \
+                operator can edit on the right. With `pictures` (absolute paths to PNG, JPEG or \
+                WebP files: a design reference, a proof shot), the card shows them beside the \
+                question; the operator zooms, pans and pins numbered notes on them, and the \
+                answer carries `notes`: each with its picture, its number, its place as \
+                fractions across and down (0 to 1) and its words. The answer is one of: approved as is (go ahead \
                 with approved_text), answered (fold their choice, edits and note into one \
                 version and call fold_final), rejected, or closed. Use kind `requirement` for \
                 text proposed for docs/requirements.md. Use kind `choices` with `questions` \
@@ -529,6 +595,11 @@ fn tools() -> Vec<Value> {
                         "items": {"type": "string", "maxLength": MAX_LABEL_BYTES}
                     },
                     "example": {"type": "string", "maxLength": MAX_FOLD_TEXT_BYTES},
+                    "pictures": {
+                        "type": "array",
+                        "maxItems": MAX_FOLD_PICTURES,
+                        "items": {"type": "string", "maxLength": MAX_LABEL_BYTES}
+                    },
                     "kind": {"type": "string", "enum": ["question", "requirement", "choices"]},
                     "questions": {
                         "type": "array",
@@ -705,6 +776,7 @@ mod tests {
         let scratch = Scratch::new();
         let operator = Operator {
             script: VecDeque::from([Some(vec![FoldStep::Answer {
+                notes: Vec::new(),
                 choice: Some(1),
                 text: "Kinds are Rust, once.".to_owned(),
                 note: "shorter".to_owned(),
@@ -762,6 +834,7 @@ mod tests {
         let operator = Operator {
             script: VecDeque::from([Some(vec![
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: Some(1),
                     text: edited.to_owned(),
                     note: "this is final".to_owned(),
@@ -878,6 +951,7 @@ mod tests {
         let questions = crate::permission::questions_from(&arguments).expect("reads");
         let mut round = FoldRound::ask(
             FoldAsk {
+                pictures: Vec::new(),
                 id: "choices-1-1".to_owned(),
                 kind: FoldKind::Choices,
                 host: "cursor".to_owned(),
@@ -906,6 +980,7 @@ mod tests {
             .apply(
                 2,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: None,
                     text: text.clone(),
                     note: String::new(),
@@ -920,5 +995,98 @@ mod tests {
         assert_eq!(told["stage"], "answered");
         assert_eq!(told["answers"]["Where?"], "Native window");
         assert_eq!(told["answers"]["Measure what?"], "Tokens, Time");
+    }
+
+    /// R326: a picture is an absolute path to a file that is there, checked
+    /// before any window opens.
+    #[test]
+    fn pictures_are_files_on_this_computer() {
+        let scratch = Scratch::new();
+        let shot = scratch.root().join("reference.png");
+        std::fs::write(&shot, b"not decoded here").expect("a file");
+        let shot = shot.to_string_lossy().into_owned();
+        assert_eq!(
+            pictures_from(&json!({"pictures": [shot.clone()]})),
+            Ok(vec![shot])
+        );
+        assert_eq!(pictures_from(&json!({})), Ok(Vec::new()));
+        assert!(pictures_from(&json!({"pictures": ["reference.png"]}))
+            .is_err_and(|error| error.contains("absolute")));
+        let gone = scratch
+            .root()
+            .join("gone.png")
+            .to_string_lossy()
+            .into_owned();
+        assert!(pictures_from(&json!({"pictures": [gone]}))
+            .is_err_and(|error| error.contains("not a file")));
+        assert!(pictures_from(&json!({"pictures": "one.png"})).is_err());
+    }
+
+    /// R326: the answer carries the notes, each with its picture's path,
+    /// its number from 1, its place and its words.
+    #[test]
+    fn an_answer_carries_the_notes_on_its_pictures() {
+        let mut round = FoldRound::ask(
+            FoldAsk {
+                pictures: vec!["D:/shots/reference.png".to_owned()],
+                id: "question-1-1".to_owned(),
+                kind: FoldKind::Question,
+                host: "claude".to_owned(),
+                session: "s".to_owned(),
+                question: "Is this layout right?".to_owned(),
+                choices: Vec::new(),
+                example: "As drawn.".to_owned(),
+                scopes: Vec::new(),
+                questions: Vec::new(),
+            },
+            1,
+        )
+        .expect("asks");
+        round
+            .apply(
+                2,
+                FoldStep::Answer {
+                    choice: None,
+                    text: "As drawn.".to_owned(),
+                    note: String::new(),
+                    picks: Vec::new(),
+                    notes: vec![PictureNote {
+                        picture: 0,
+                        x: 0.123_456,
+                        y: 0.5,
+                        text: "the rail is too wide".to_owned(),
+                    }],
+                },
+            )
+            .expect("answers");
+        let told = outcome(&round);
+        assert_eq!(told["stage"], "answered");
+        assert_eq!(
+            told["notes"],
+            json!([{
+                "picture": "D:/shots/reference.png",
+                "n": 1,
+                "x": 0.1235,
+                "y": 0.5,
+                "text": "the rail is too wide"
+            }])
+        );
+        let plain = FoldRound::ask(
+            FoldAsk {
+                pictures: Vec::new(),
+                id: "question-1-2".to_owned(),
+                kind: FoldKind::Question,
+                host: "claude".to_owned(),
+                session: "s".to_owned(),
+                question: "Right?".to_owned(),
+                choices: Vec::new(),
+                example: String::new(),
+                scopes: Vec::new(),
+                questions: Vec::new(),
+            },
+            1,
+        )
+        .expect("asks");
+        assert!(outcome(&plain).get("notes").is_none());
     }
 }

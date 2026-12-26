@@ -26,6 +26,26 @@ pub const MAX_FOLD_TEXT_BYTES: usize = 64 * 1024;
 pub const MAX_FOLD_CHOICES: usize = 8;
 /// The most questions one choices round asks.
 pub const MAX_FOLD_QUESTIONS: usize = 8;
+/// The most pictures one round shows (R326).
+pub const MAX_FOLD_PICTURES: usize = 8;
+/// The most notes one answer pins on its pictures (R326).
+pub const MAX_PICTURE_NOTES: usize = 32;
+/// The picture files a round shows, by their ending (R326): the formats
+/// the workspace's `image` build reads.
+pub const PICTURE_ENDINGS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+/// A numbered note the operator pinned on one of the round's pictures
+/// (R326). Its place is kept as fractions of the picture, 0 to 1 across
+/// and down, so zoom, pan and window size never move it; its number is its
+/// place in the answer's list, from 1.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PictureNote {
+    /// Which picture, by its place in the round's list.
+    pub picture: usize,
+    pub x: f32,
+    pub y: f32,
+    pub text: String,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -131,7 +151,7 @@ pub fn choices_text(questions: &[ChoiceQuestion], picks: &[ChoicePick]) -> Strin
 }
 
 /// One step, in the order it happened.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "step", rename_all = "kebab-case")]
 pub enum FoldStep {
     /// The AI asks.
@@ -145,6 +165,9 @@ pub enum FoldStep {
         /// A choices round's questions; empty for every other kind.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         questions: Vec<ChoiceQuestion>,
+        /// The picture files shown beside the question (R326).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pictures: Vec<String>,
     },
     /// The operator answers: the choice picked, the example as edited, and
     /// a note; for a choices round, the picks, one per question.
@@ -154,6 +177,9 @@ pub enum FoldStep {
         note: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         picks: Vec<ChoicePick>,
+        /// The notes pinned on the round's pictures (R326).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        notes: Vec<PictureNote>,
     },
     /// The AI's one folded version of the answer.
     Final { text: String },
@@ -165,12 +191,17 @@ pub enum FoldStep {
         scope: Option<Scope>,
     },
     /// The operator says no. For a permission, this is the denial.
-    Reject { note: String },
+    Reject {
+        note: String,
+        /// The notes pinned on the round's pictures (R326).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        notes: Vec<PictureNote>,
+    },
     /// The window closed before a verdict.
     Close,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TimedStep {
     /// Milliseconds since the Unix epoch.
     pub at_ms: u64,
@@ -218,10 +249,12 @@ pub struct FoldAsk {
     pub scopes: Vec<Scope>,
     /// A choices round's questions; empty for every other kind.
     pub questions: Vec<ChoiceQuestion>,
+    /// The picture files to show beside the question (R326).
+    pub pictures: Vec<String>,
 }
 
 /// One round, as `.ai/fold/<id>.json` holds it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FoldRound {
     pub schema: String,
     pub id: String,
@@ -271,6 +304,15 @@ pub enum FoldError {
     NotShown,
     /// An approval's scope was not one the round offered.
     UnknownScope(Option<Scope>),
+    TooManyPictures(usize),
+    /// A picture file whose ending is not one the card reads.
+    NotAPicture(String),
+    TooManyNotes(usize),
+    /// A note on picture `n` (from 0), which the round never showed.
+    UnknownPicture(usize),
+    /// Note `n` (from 0) sits off its picture: outside 0 to 1, or not a
+    /// number.
+    OffPicture(usize),
     Newer(u32),
     WrongFormat(String),
     NoAsk,
@@ -312,6 +354,19 @@ impl fmt::Display for FoldError {
             }
             Self::NotShown => write!(f, "the approval names text the operator was not shown"),
             Self::UnknownScope(scope) => write!(f, "the scope {scope:?} was not offered"),
+            Self::TooManyPictures(count) => {
+                write!(f, "{count} pictures; a card shows {MAX_FOLD_PICTURES}")
+            }
+            Self::NotAPicture(path) => write!(
+                f,
+                "`{path}` is not a picture the card reads: use {}",
+                PICTURE_ENDINGS.join(", ")
+            ),
+            Self::TooManyNotes(count) => {
+                write!(f, "{count} notes; an answer pins {MAX_PICTURE_NOTES}")
+            }
+            Self::UnknownPicture(index) => write!(f, "picture {} was never shown", index + 1),
+            Self::OffPicture(index) => write!(f, "note {} is off its picture", index + 1),
             Self::Newer(major) => write!(
                 f,
                 "this round is version {major}; this build reads {FOLD_ROUND_SCHEMA}"
@@ -334,6 +389,20 @@ fn bounded(field: &'static str, text: &str, limit: usize) -> Result<(), FoldErro
         });
     }
     Ok(())
+}
+
+/// A picture file the card can read, by its ending.
+fn picture(path: &str) -> Result<(), FoldError> {
+    label("picture", path)?;
+    let ending = std::path::Path::new(path)
+        .extension()
+        .and_then(|ending| ending.to_str())
+        .map(str::to_ascii_lowercase);
+    if ending.is_some_and(|ending| PICTURE_ENDINGS.contains(&ending.as_str())) {
+        Ok(())
+    } else {
+        Err(FoldError::NotAPicture(path.to_owned()))
+    }
 }
 
 fn label(field: &'static str, text: &str) -> Result<(), FoldError> {
@@ -368,6 +437,12 @@ impl FoldRound {
             label("choice", choice)?;
         }
         bounded("example", &ask.example, MAX_FOLD_TEXT_BYTES)?;
+        if ask.pictures.len() > MAX_FOLD_PICTURES {
+            return Err(FoldError::TooManyPictures(ask.pictures.len()));
+        }
+        for path in &ask.pictures {
+            picture(path)?;
+        }
         if (ask.kind == FoldKind::Choices) == ask.questions.is_empty() {
             return Err(FoldError::QuestionsNotKind);
         }
@@ -405,6 +480,7 @@ impl FoldRound {
                     example: ask.example,
                     scopes: ask.scopes,
                     questions: ask.questions,
+                    pictures: ask.pictures,
                 },
             }],
             used: false,
@@ -458,6 +534,29 @@ impl FoldRound {
             Some(FoldStep::Ask { questions, .. }) => questions,
             _ => &[],
         }
+    }
+
+    /// The picture files shown beside the question (R326).
+    pub fn pictures(&self) -> &[String] {
+        match self.steps.first().map(|step| &step.step) {
+            Some(FoldStep::Ask { pictures, .. }) => pictures,
+            _ => &[],
+        }
+    }
+
+    /// The notes the operator pinned with their newest answer or their
+    /// rejection (R326).
+    pub fn notes(&self) -> &[PictureNote] {
+        self.steps
+            .iter()
+            .rev()
+            .find_map(|step| match &step.step {
+                FoldStep::Answer { notes, .. } | FoldStep::Reject { notes, .. } => {
+                    Some(notes.as_slice())
+                }
+                _ => None,
+            })
+            .unwrap_or_default()
     }
 
     /// The newest picks the operator sent, one per question.
@@ -540,7 +639,7 @@ impl FoldRound {
     /// The note sent with a rejection.
     pub fn rejection(&self) -> Option<&str> {
         match self.steps.last().map(|step| &step.step) {
-            Some(FoldStep::Reject { note }) => Some(note),
+            Some(FoldStep::Reject { note, .. }) => Some(note),
             _ => None,
         }
     }
@@ -578,6 +677,26 @@ impl FoldRound {
         Ok(())
     }
 
+    /// Notes fit the round's pictures: each on a picture it showed, on the
+    /// picture, with words within the label bound.
+    fn check_notes(&self, notes: &[PictureNote]) -> Result<(), FoldError> {
+        if notes.len() > MAX_PICTURE_NOTES {
+            return Err(FoldError::TooManyNotes(notes.len()));
+        }
+        let shown = self.pictures().len();
+        let on = |at: f32| at.is_finite() && (0.0..=1.0).contains(&at);
+        for (index, note) in notes.iter().enumerate() {
+            if note.picture >= shown {
+                return Err(FoldError::UnknownPicture(note.picture));
+            }
+            if !on(note.x) || !on(note.y) {
+                return Err(FoldError::OffPicture(index));
+            }
+            bounded("note", &note.text, MAX_LABEL_BYTES)?;
+        }
+        Ok(())
+    }
+
     /// Records one step, if the round's stage allows it.
     pub fn apply(&mut self, at_ms: u64, step: FoldStep) -> Result<(), FoldError> {
         let stage = self.stage();
@@ -607,6 +726,7 @@ impl FoldRound {
                 text,
                 note,
                 picks,
+                notes,
             } => {
                 if let Some(index) = choice {
                     if *index >= self.choices().len() {
@@ -616,6 +736,7 @@ impl FoldRound {
                 bounded("answer", text, MAX_FOLD_TEXT_BYTES)?;
                 bounded("note", note, MAX_LABEL_BYTES)?;
                 self.check_picks(picks)?;
+                self.check_notes(notes)?;
             }
             FoldStep::Final { text } => {
                 if text.trim().is_empty() {
@@ -636,7 +757,10 @@ impl FoldRound {
                     return Err(FoldError::UnknownScope(*scope));
                 }
             }
-            FoldStep::Reject { note } => bounded("note", note, MAX_LABEL_BYTES)?,
+            FoldStep::Reject { note, notes } => {
+                bounded("note", note, MAX_LABEL_BYTES)?;
+                self.check_notes(notes)?;
+            }
             FoldStep::Ask { .. } | FoldStep::Close => {}
         }
         self.steps.push(TimedStep { at_ms, step });
@@ -654,6 +778,7 @@ mod tests {
 
     fn asking(kind: FoldKind, question: &str, choices: Vec<String>, example: &str) -> FoldAsk {
         FoldAsk {
+            pictures: Vec::new(),
             id: "fold-1".to_owned(),
             kind,
             host: "claude".to_owned(),
@@ -688,6 +813,7 @@ mod tests {
             .apply(
                 20,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: Some(1),
                     text: "Kinds are Rust, registered once.".to_owned(),
                     note: "say where".to_owned(),
@@ -747,6 +873,7 @@ mod tests {
 
         let mut again = question();
         let answer = FoldStep::Answer {
+            notes: Vec::new(),
             choice: None,
             text: "v2".to_owned(),
             note: String::new(),
@@ -772,6 +899,7 @@ mod tests {
             .apply(
                 20,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: Some(1),
                     text: "Kinds are Rust, once each.".to_owned(),
                     note: "final".to_owned(),
@@ -838,6 +966,7 @@ mod tests {
             round.apply(
                 20,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: Some(2),
                     text: String::new(),
                     note: String::new(),
@@ -847,6 +976,7 @@ mod tests {
             Err(FoldError::UnknownChoice(2))
         );
         let ask_again = FoldStep::Ask {
+            pictures: Vec::new(),
             question: "q".to_owned(),
             choices: Vec::new(),
             example: String::new(),
@@ -872,6 +1002,7 @@ mod tests {
             round.apply(
                 20,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: None,
                     text: "rm -rf /".to_owned(),
                     note: String::new(),
@@ -884,6 +1015,7 @@ mod tests {
             .apply(
                 20,
                 FoldStep::Reject {
+                    notes: Vec::new(),
                     note: "not now".to_owned(),
                 },
             )
@@ -973,6 +1105,7 @@ mod tests {
             .apply(
                 20,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: Some(0),
                     text: "t".to_owned(),
                     note: String::new(),
@@ -1006,6 +1139,7 @@ mod tests {
             preview: preview.map(str::to_owned),
         };
         FoldAsk {
+            pictures: Vec::new(),
             id: "choices-1".to_owned(),
             kind: FoldKind::Choices,
             host: "claude".to_owned(),
@@ -1053,6 +1187,7 @@ mod tests {
 
     fn answer(picks: Vec<ChoicePick>, text: &str) -> FoldStep {
         FoldStep::Answer {
+            notes: Vec::new(),
             choice: None,
             text: text.to_owned(),
             note: String::new(),
@@ -1146,5 +1281,108 @@ mod tests {
             },
             "a plain question takes no picks"
         );
+    }
+
+    fn with_pictures(pictures: &[&str]) -> Result<FoldRound, FoldError> {
+        let mut ask = asking(FoldKind::Question, "Is this layout right?", Vec::new(), "");
+        ask.pictures = pictures.iter().map(|&path| path.to_owned()).collect();
+        FoldRound::ask(ask, 1)
+    }
+
+    fn note(picture: usize, x: f32, y: f32, text: &str) -> PictureNote {
+        PictureNote {
+            picture,
+            x,
+            y,
+            text: text.to_owned(),
+        }
+    }
+
+    fn answer_with(notes: Vec<PictureNote>) -> FoldStep {
+        FoldStep::Answer {
+            choice: None,
+            text: String::new(),
+            note: String::new(),
+            picks: Vec::new(),
+            notes,
+        }
+    }
+
+    /// R326: a round shows only pictures the card reads, and no more than
+    /// a card holds.
+    #[test]
+    fn a_round_shows_only_pictures_the_card_reads() {
+        let round = with_pictures(&["D:/shots/reference.PNG", "D:/shots/b.webp"]).expect("asks");
+        assert_eq!(round.pictures().len(), 2);
+        assert_eq!(
+            with_pictures(&["D:/shots/notes.txt"]).err(),
+            Some(FoldError::NotAPicture("D:/shots/notes.txt".to_owned()))
+        );
+        assert_eq!(
+            with_pictures(&["   "]).err(),
+            Some(FoldError::Empty("picture"))
+        );
+        let many = vec!["D:/a.png"; MAX_FOLD_PICTURES + 1];
+        assert_eq!(
+            with_pictures(&many).err(),
+            Some(FoldError::TooManyPictures(MAX_FOLD_PICTURES + 1))
+        );
+    }
+
+    /// R326: notes ride with the answer and with a rejection, each on a
+    /// picture the round showed and on the picture.
+    #[test]
+    fn notes_sit_on_the_rounds_pictures() {
+        let mut round = with_pictures(&["D:/shots/reference.png"]).expect("asks");
+        let off = answer_with(vec![note(0, 1.2, 0.5, "off")]);
+        assert_eq!(round.apply(2, off), Err(FoldError::OffPicture(0)));
+        let nan = answer_with(vec![note(0, f32::NAN, 0.5, "nan")]);
+        assert_eq!(round.apply(2, nan), Err(FoldError::OffPicture(0)));
+        let elsewhere = answer_with(vec![note(1, 0.5, 0.5, "where?")]);
+        assert_eq!(round.apply(2, elsewhere), Err(FoldError::UnknownPicture(1)));
+        let crowd = answer_with(vec![note(0, 0.5, 0.5, ""); MAX_PICTURE_NOTES + 1]);
+        assert_eq!(
+            round.apply(2, crowd),
+            Err(FoldError::TooManyNotes(MAX_PICTURE_NOTES + 1))
+        );
+        let good = vec![note(0, 0.25, 0.75, "the gutter is too wide")];
+        round.apply(2, answer_with(good.clone())).expect("answers");
+        assert_eq!(round.notes(), good.as_slice());
+
+        let mut declined = with_pictures(&["D:/shots/reference.png"]).expect("asks");
+        declined
+            .apply(
+                2,
+                FoldStep::Reject {
+                    note: "not yet".to_owned(),
+                    notes: good.clone(),
+                },
+            )
+            .expect("declines");
+        assert_eq!(declined.notes(), good.as_slice());
+        assert_eq!(declined.rejection(), Some("not yet"));
+
+        let mut plain = question();
+        let stray = answer_with(vec![note(0, 0.5, 0.5, "no pictures here")]);
+        assert_eq!(plain.apply(2, stray), Err(FoldError::UnknownPicture(0)));
+    }
+
+    /// A round written before R326 has no pictures and no notes, and reads
+    /// the same; one with them round-trips.
+    #[test]
+    fn pictures_and_notes_round_trip_and_older_rounds_still_read() {
+        let older = serde_json::to_string(&question()).expect("writes");
+        assert!(!older.contains("pictures") && !older.contains("notes"));
+        assert!(FoldRound::from_json(&older)
+            .expect("reads")
+            .pictures()
+            .is_empty());
+
+        let mut round = with_pictures(&["D:/shots/reference.png"]).expect("asks");
+        round
+            .apply(2, answer_with(vec![note(0, 0.5, 0.25, "here")]))
+            .expect("answers");
+        let text = serde_json::to_string(&round).expect("writes");
+        assert_eq!(FoldRound::from_json(&text).expect("reads"), round);
     }
 }

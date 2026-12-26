@@ -151,6 +151,7 @@ pub(crate) fn questions_from(input: &Value) -> Result<Vec<ChoiceQuestion>, Strin
 pub(crate) fn ask_for(request: &Request, id: String) -> Result<FoldAsk, String> {
     if request.tool == ASK_USER_QUESTION {
         return Ok(FoldAsk {
+            pictures: Vec::new(),
             id,
             kind: FoldKind::Choices,
             host: "claude".to_owned(),
@@ -164,6 +165,7 @@ pub(crate) fn ask_for(request: &Request, id: String) -> Result<FoldAsk, String> 
     }
     let (question, example) = describe(&request.tool, &request.input);
     Ok(FoldAsk {
+        pictures: Vec::new(),
         id,
         kind: FoldKind::Permission,
         host: "claude".to_owned(),
@@ -282,6 +284,7 @@ mod tests {
         let (question, example) = describe(tool, input);
         FoldRound::ask(
             FoldAsk {
+                pictures: Vec::new(),
                 id: "permission-1-1".to_owned(),
                 kind: FoldKind::Permission,
                 host: "claude".to_owned(),
@@ -337,6 +340,7 @@ mod tests {
             .apply(
                 2,
                 FoldStep::Reject {
+                    notes: Vec::new(),
                     note: " not on main ".to_owned(),
                 },
             )
@@ -425,6 +429,7 @@ mod tests {
             .apply(
                 2,
                 FoldStep::Answer {
+                    notes: Vec::new(),
                     choice: None,
                     text: text.clone(),
                     note: String::new(),
@@ -461,6 +466,7 @@ mod tests {
             .apply(
                 2,
                 FoldStep::Reject {
+                    notes: Vec::new(),
                     note: "ask me later".to_owned(),
                 },
             )

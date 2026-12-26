@@ -2889,3 +2889,24 @@ with the second quote; icons — the third quote; settings — "Yes, that"
 (one declared setting, written whole, one signal); the envelope — "Every
 one that leaves"; recording — "R325 + R323 part 5". Cites R120, R133,
 R191, R250, R302, R307, R323, R324.
+
+### R326 · 2026-12-22 · Pictures in the approval card: look, mark and answer in one window
+
+A coding AI can show the operator pictures (a design reference, a proof
+shot) in the approval card, the window it already asks through
+(`dpl-dev-fold`, plan `ai-folder` A2 §4.5). `fold_ask` takes one or more
+image files (PNG, JPEG, WebP). The card shows them beside the question:
+fit to the window, scroll to zoom, drag to pan, one at a time with the
+others as thumbnails. The operator clicks a spot to pin a numbered note,
+as in a design review tool. The notes come back with the answer, each
+with its picture and its place on it (as fractions of the picture, so a
+resize never moves them), so a correction points at the exact spot.
+`dpl-dev-fold view <image>…` opens the same viewer without a question.
+It stays developer-only: never a dependency of a product crate, never in
+the release build (`architecture.md` §1, devtools), and it adds no new
+dependency.
+
+> we should have an internal dev tool that allows you to use some light weight img viewer to display it so i can easily see it and we can continue
+
+Operator answers, 2026-12-22: "In the approval card (Recommended)";
+"Yes, numbered notes (Recommended)". Cites R322.
