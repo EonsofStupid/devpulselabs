@@ -229,7 +229,7 @@ struct Shared {
     machine: Option<std::sync::mpsc::Receiver<Vec<dpl_ai_host::machine::Sighting>>>,
     /// The one-shot update check: whether the operator's own installed Codex
     /// or Grok is newer than the depot's build. Dropped once it lands.
-    updates: Option<std::sync::mpsc::Receiver<Vec<(ProviderId, Option<String>)>>>,
+    updates: Option<std::sync::mpsc::Receiver<UpdateOffers>>,
     /// Where the scan found each desktop app, so Open app launches exactly
     /// what was found and nothing else.
     found_apps: std::collections::BTreeMap<ProviderId, std::path::PathBuf>,
@@ -490,10 +490,14 @@ fn drain_presence(state: &mut Shared) {
     }
 }
 
+/// Each AI's update offer: the operator's own installed version when it is
+/// newer than DevPULSE's (`None` = nothing to offer).
+type UpdateOffers = Vec<(ProviderId, Option<String>)>;
+
 /// Ask, off the frame thread, whether the operator's own Codex or Grok is
 /// newer than the build the depot holds. Each asks the installed copy for
 /// its version only.
-fn check_updates() -> std::sync::mpsc::Receiver<Vec<(ProviderId, Option<String>)>> {
+fn check_updates() -> std::sync::mpsc::Receiver<UpdateOffers> {
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     let spawned = std::thread::Builder::new()
         .name("devpulse-provider-updates".to_owned())
