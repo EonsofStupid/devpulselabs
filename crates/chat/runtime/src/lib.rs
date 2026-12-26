@@ -545,6 +545,22 @@ impl ChatRuntime {
         Ok(())
     }
 
+    /// The version of the operator's installed copy when it is newer than
+    /// the build DevPULSE runs (`None` = no update to offer).
+    pub fn set_update(
+        &mut self,
+        provider_id: ProviderId,
+        update: Option<String>,
+    ) -> Result<(), RegistryError> {
+        let entry = self
+            .providers
+            .iter_mut()
+            .find(|entry| entry.registration.manifest.descriptor.id == provider_id)
+            .ok_or(RegistryError::UnknownProvider(provider_id))?;
+        entry.registration.update = update;
+        Ok(())
+    }
+
     pub fn set_draft(
         &mut self,
         provider_id: ProviderId,

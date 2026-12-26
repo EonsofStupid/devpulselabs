@@ -17,8 +17,8 @@
 //! | provider | command | signed-in output |
 //! |---|---|---|
 //! | Claude Code 2.1.220 | `claude auth status` | JSON `"loggedIn": true` |
-//! | Grok 0.2.117 | `grok models` | `You are logged in with grok.com.` |
-//! | Codex 0.146.0 | `codex login status` | `Logged in using ChatGPT` |
+//! | Grok 0.2.117, 1.0.116 | `grok models` | `You are logged in with grok.com.` |
+//! | Codex 0.146.0, 0.180.0 | `codex login status` | `Logged in using ChatGPT` |
 //! | Cursor | `cursor-agent status` | not installed here — unverified |
 
 use dpl_ai_core::presence::{PresenceSpec, PresenceVerdict};
@@ -474,7 +474,8 @@ mod tests {
 
     #[test]
     fn grok_presence_reads_the_depot_build_signed_out_words() {
-        // `grok models` from the depot's 0.2.112 when nobody is signed in.
+        // `grok models` when nobody is signed in: the depot's 0.2.112, and
+        // the operator's 1.0.100 on 2026-12-25, word for word.
         assert_eq!(
             spec_of(dpl_ai_grok::PROVIDER).classify(
                 "You are not authenticated.

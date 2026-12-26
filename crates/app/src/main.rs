@@ -33,8 +33,14 @@ use dpl_shell::Shell;
 fn run_ai_backfill(fabric: &dpl_fabric::Fabric, analytics_root: &std::path::Path) {
     use dpl_chat_store::{HistoryLimits, JsonlHistorySource};
 
-    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else {
-        tracing::warn!("AI backfill: no HOME — cannot locate provider sessions");
+    // Windows names the profile folder USERPROFILE and leaves HOME unset on a
+    // normal launch, as `local_chat_history_catalog` reads it.
+    #[cfg(windows)]
+    let home = std::env::var_os("USERPROFILE");
+    #[cfg(not(windows))]
+    let home = std::env::var_os("HOME");
+    let Some(home) = home.map(std::path::PathBuf::from) else {
+        tracing::warn!("AI backfill: no profile folder — cannot locate provider sessions");
         return;
     };
     // Each provider stores its sessions in its own well-known place.

@@ -12,7 +12,7 @@ pub const SETUP_URL: &str = "https://developers.openai.com/codex/";
 /// adapter calls. There is no maximum: a newer build is admitted when its own
 /// schema still declares everything the adapter uses (`adoption`), so an
 /// update needs no code change unless the protocol really moved.
-const MINIMUM_VERSION: CodexVersion = CodexVersion::new(0, 163, 0);
+const MINIMUM_VERSION: CodexVersion = CodexVersion::new(0, 180, 0);
 const MAX_STATUS_BYTES: usize = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -895,7 +895,7 @@ mod tests {
     #[test]
     fn versions_and_login_status_are_fail_closed() {
         assert_eq!(
-            CodexVersion::parse("codex-cli 0.163.0"),
+            CodexVersion::parse("codex-cli 0.180.0"),
             Some(MINIMUM_VERSION)
         );
         assert_eq!(
@@ -906,7 +906,11 @@ mod tests {
         assert!(MINIMUM_VERSION.is_activation_supported());
         assert!(!CodexVersion::new(0, 145, 0).is_activation_supported());
         assert!(
-            CodexVersion::new(0, 164, 0).is_activation_supported(),
+            !CodexVersion::new(0, 163, 0).is_activation_supported(),
+            "the build before the vendored schema is refused"
+        );
+        assert!(
+            CodexVersion::new(0, 181, 0).is_activation_supported(),
             "a newer build is admitted by the protocol check, not refused by a range"
         );
         assert_eq!(

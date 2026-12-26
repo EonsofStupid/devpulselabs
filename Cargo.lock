@@ -10140,6 +10140,8 @@ dependencies = [
  "dpl-ai-accounts",
  "dpl-ai-codex",
  "dpl-ai-core",
+ "dpl-ai-grok",
+ "dpl-ai-host",
  "dpl-ai-profiles",
  "dpl-backend",
  "dpl-doc",

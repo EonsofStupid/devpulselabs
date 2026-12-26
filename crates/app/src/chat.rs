@@ -227,6 +227,9 @@ struct Shared {
     /// The one-shot machine scan (AH1a): which catalog AIs are installed and
     /// running here. Polled from the frame loop and dropped once it lands.
     machine: Option<std::sync::mpsc::Receiver<Vec<dpl_ai_host::machine::Sighting>>>,
+    /// The one-shot update check: whether the operator's own installed Codex
+    /// or Grok is newer than the depot's build. Dropped once it lands.
+    updates: Option<std::sync::mpsc::Receiver<Vec<(ProviderId, Option<String>)>>>,
     /// Where the scan found each desktop app, so Open app launches exactly
     /// what was found and nothing else.
     found_apps: std::collections::BTreeMap<ProviderId, std::path::PathBuf>,
@@ -483,6 +486,59 @@ fn drain_presence(state: &mut Shared) {
         for one in &found {
             tracing::info!(provider = %one.provider, verdict = ?one.verdict, "provider presence");
             apply_presence(state, one);
+        }
+    }
+}
+
+/// Ask, off the frame thread, whether the operator's own Codex or Grok is
+/// newer than the build the depot holds. Each asks the installed copy for
+/// its version only.
+fn check_updates() -> std::sync::mpsc::Receiver<Vec<(ProviderId, Option<String>)>> {
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    let spawned = std::thread::Builder::new()
+        .name("devpulse-provider-updates".to_owned())
+        .spawn(move || {
+            let found = vec![
+                (
+                    dpl_ai_codex::PROVIDER,
+                    dpl_ai_codex::adoption::newer_installed()
+                        .map(|(_, version)| version.to_string()),
+                ),
+                (
+                    dpl_ai_grok::PROVIDER,
+                    dpl_ai_grok::adoption::newer_installed()
+                        .map(|(_, version)| version.to_string()),
+                ),
+            ];
+            let _ = sender.send(found);
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "the provider update check could not start");
+    }
+    receiver
+}
+
+/// Take the update check's answer when it lands: "Update to <version>" for
+/// each AI whose own installed copy is newer than DevPULSE's.
+fn drain_updates(state: &mut Shared) {
+    let Some(receiver) = state.updates.as_ref() else {
+        return;
+    };
+    let found = match receiver.try_recv() {
+        Ok(found) => found,
+        Err(std::sync::mpsc::TryRecvError::Empty) => return,
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+            state.updates = None;
+            return;
+        }
+    };
+    state.updates = None;
+    for (provider, update) in found {
+        if let Some(version) = &update {
+            tracing::info!(%provider, installed = %version, "the operator's own copy is newer");
+        }
+        if let Err(error) = state.window.set_provider_update(provider, update) {
+            tracing::warn!(%provider, %error, "the update offer could not be shown");
         }
     }
 }
@@ -1221,6 +1277,7 @@ impl ChatWindowCoordinator {
             presence: provider_runtime_enabled
                 .then(|| dpl_ai_host::presence::probe_all(dpl_ai_host::presence::specs())),
             machine: provider_runtime_enabled.then(dpl_ai_host::machine::scan),
+            updates: provider_runtime_enabled.then(check_updates),
             trust: trust::State::default(),
             found_apps: std::collections::BTreeMap::new(),
             estate,
@@ -1391,6 +1448,7 @@ impl ChatWindowCoordinator {
             drain_provider_facts(&mut shared);
             drain_presence(&mut shared);
             drain_machine(&mut shared);
+            drain_updates(&mut shared);
             // Every activation change — from the drain above or from any of
             // the host intents applied last frame — reaches the platform
             // here. Publishing is change-gated, so a steady state costs one
@@ -1760,6 +1818,7 @@ fn service_project(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {
         // main window cannot hold back what the machine said.
         drain_presence(&mut state);
         drain_machine(&mut state);
+        drain_updates(&mut state);
         let checking = state.presence.is_some() || state.machine.is_some();
         state.window.set_machine_checking(checking);
         if checking {
@@ -1882,6 +1941,12 @@ fn apply_host_intent_inner(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>, int
                 && dpl_ai_codex::adoption::installed_codex().is_some() =>
         {
             update_codex(ctx, shared);
+        }
+        HostIntent::OpenProviderSetup(provider)
+            if provider == dpl_ai_grok::PROVIDER
+                && dpl_ai_grok::adoption::installed_grok().is_some() =>
+        {
+            update_grok(ctx, shared);
         }
         HostIntent::OpenProviderSetup(provider) => {
             let url = match provider {
@@ -4683,7 +4748,12 @@ fn project_seam_event(state: &mut Shared, provider: ProviderId, event: RuntimeEv
             tracing::warn!(%provider, kind = ?failure.kind, reason = %failure.reason, "provider runtime failure");
             if let Some(provider_session_id) = failure.provider_session_id.clone() {
                 cancel_seam_permissions(state, provider, &provider_session_id);
-                let plain = plain_failure(&failure.reason);
+                let plain = plain_failure(&failure.reason, &|| {
+                    (provider == dpl_ai_codex::PROVIDER)
+                        .then(dpl_ai_codex::adoption::newer_installed)
+                        .flatten()
+                        .map(|(_, version)| version.to_string())
+                });
                 if let Some(activation) = plain.activation.clone() {
                     if let Err(error) = state.window.set_provider_activation(provider, activation) {
                         tracing::warn!(%provider, %error, "failure state could not be projected");
@@ -4992,22 +5062,62 @@ struct PlainFailure {
 }
 
 /// Translate a provider's failure into a sentence. The provider's own words
-/// stay in the log; raw JSON never reaches the chat.
-fn plain_failure(reason: &str) -> PlainFailure {
+/// stay in the log; raw JSON never reaches the chat. `newer_installed` names
+/// the operator's own installed copy when it is newer than DevPULSE's (asked
+/// only when the failure is about a model the copy cannot use).
+fn plain_failure(reason: &str, newer_installed: &dyn Fn() -> Option<String>) -> PlainFailure {
     // Codex sometimes forwards the whole API error as JSON; its message is
     // the part a person can read.
-    let message =
+    let parsed =
         serde_json::from_str::<serde_json::Value>(reason.trim_start_matches(|c: char| c != '{'))
-            .ok()
-            .and_then(|value| {
-                value
-                    .pointer("/error/message")
-                    .or_else(|| value.get("message"))
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::to_owned)
-            })
-            .unwrap_or_else(|| reason.to_owned());
+            .ok();
+    let message = parsed
+        .as_ref()
+        .and_then(|value| {
+            value
+                .pointer("/error/message")
+                .or_else(|| value.get("message"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| reason.to_owned());
+    let code = parsed
+        .as_ref()
+        .and_then(|value| value.pointer("/error/code"))
+        .and_then(serde_json::Value::as_str);
     let lower = message.to_ascii_lowercase();
+    // 2026-12-25: the depot's 0.163.0 asked for the model the operator's
+    // settings choose, and the server refused it ("not supported when using
+    // Codex with a ChatGPT account"); their own 0.177.4 could use it.
+    if code == Some("model_not_found") || lower.contains("is not supported when using codex") {
+        let model = message
+            .split_once("The '")
+            .and_then(|(_, rest)| rest.split_once('\''))
+            .map_or_else(|| "that model".to_owned(), |(model, _)| model.to_owned());
+        return match newer_installed() {
+            Some(version) => {
+                let sentence = format!(
+                    "Codex can't use {model}, the model your Codex settings choose: DevPULSE's copy is older than your own Codex {version}. Choose Update Codex, then try again."
+                );
+                PlainFailure {
+                    message: sentence.clone(),
+                    activation: Some(ActivationState::VersionUnsupported {
+                        reason: sentence,
+                        recovery: vec![RecoveryAction::new(
+                            RecoveryActionKind::UpdateProvider,
+                            "Update Codex",
+                        )],
+                    }),
+                }
+            }
+            None => PlainFailure {
+                message: format!(
+                    "Codex can't use {model}, the model your Codex settings choose, with this sign-in. Choose another model in Codex's settings, then try again."
+                ),
+                activation: None,
+            },
+        };
+    }
     if lower.contains("requires a newer version of codex") {
         let sentence = "Codex needs an update for this model. Choose Update Codex, then try again.";
         return PlainFailure {
@@ -5047,10 +5157,6 @@ fn plain_failure(reason: &str) -> PlainFailure {
     }
 }
 
-/// "Update Codex": adopt the operator's installed Codex (OpenAI's signature,
-/// its version, its protocol) into the depot beside this exe, then bring
-/// Codex back on the new build. Off the frame thread: it copies a large
-/// binary and asks Windows to vouch for it.
 /// Where the operator's own roles and rooms live (R284): one JSON file
 /// each, under `roles/` and `rooms/`.
 fn room_library_root() -> PathBuf {
@@ -5099,6 +5205,10 @@ fn load_room_library(root: &Path) -> dpl_chat_core::rooms::Library {
     library
 }
 
+/// "Update Codex": adopt the operator's installed Codex (OpenAI's signature,
+/// its version, its protocol) into the depot beside this exe, then bring
+/// Codex back on the new build. Off the frame thread: it copies a large
+/// binary and asks Windows to vouch for it.
 fn update_codex(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {
     let Some(installed) = dpl_ai_codex::adoption::installed_codex() else {
         return;
@@ -5129,7 +5239,9 @@ fn update_codex(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {
             let outcome = dpl_ai_codex::adoption::adopt(
                 &installed,
                 &tools_root,
-                &dpl_ai_codex::adoption::SystemInspector,
+                &dpl_ai_codex::adoption::SystemInspector {
+                    signature: dpl_ai_host::signature::authenticode,
+                },
             );
             let mut state = lock(&shared);
             match outcome {
@@ -5152,6 +5264,7 @@ fn update_codex(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {
                         }
                         Err(error) => tracing::warn!(%error, "Codex rediscovery was rejected"),
                     }
+                    let _ = state.window.set_provider_update(dpl_ai_codex::PROVIDER, None);
                 }
                 Err(error) => {
                     tracing::warn!(%error, "Codex update refused");
@@ -5172,6 +5285,94 @@ fn update_codex(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "the Codex update could not start");
+    }
+}
+
+/// "Update Grok": adopt the operator's installed Grok Build (xAI's signature,
+/// a qualified version, ACP protocol 1) into the depot beside this exe, then
+/// verify Grok again on the new build. Off the frame thread, as Codex's.
+fn update_grok(ctx: &egui::Context, shared: &Arc<Mutex<Shared>>) {
+    let Some(installed) = dpl_ai_grok::adoption::installed_grok() else {
+        return;
+    };
+    let tools_root = match std::env::current_exe() {
+        Ok(exe) => match exe.parent() {
+            Some(folder) => folder.join(dpl_tools_deps::TOOLS_DIRECTORY),
+            None => return,
+        },
+        Err(error) => {
+            tracing::warn!(%error, "the running exe could not be located for the update");
+            return;
+        }
+    };
+    {
+        let mut state = lock(shared);
+        // Stop Grok first, so the old build is not in use while it is replaced.
+        request_grok_runtime_shutdown(&mut state);
+        let _ = state
+            .window
+            .set_provider_activation(dpl_ai_grok::PROVIDER, ActivationState::Verifying);
+    }
+    let shared = Arc::clone(shared);
+    let ctx = ctx.clone();
+    let spawned = std::thread::Builder::new()
+        .name("devpulse-grok-update".to_owned())
+        .spawn(move || {
+            let outcome = dpl_ai_grok::adoption::adopt(
+                &installed,
+                &tools_root,
+                &dpl_ai_grok::adoption::SystemInspector {
+                    signature: dpl_ai_host::signature::authenticode,
+                },
+            );
+            let mut state = lock(&shared);
+            match outcome {
+                Ok((verified, installed)) => {
+                    dpl_tools_deps::reload_current();
+                    tracing::info!(
+                        version = %verified.version,
+                        replaced = installed.replaced.as_deref().unwrap_or("none"),
+                        "Grok updated from the operator's installed build"
+                    );
+                    if let Some(folder) = installed.left_behind {
+                        tracing::info!(folder = %folder.display(), "the old Grok stays until the next update");
+                    }
+                    match state.grok_activation.refresh_discovery() {
+                        Ok(_) => {
+                            let activation = state.grok_activation.activation().clone();
+                            let _ = state
+                                .window
+                                .set_provider_activation(dpl_ai_grok::PROVIDER, activation);
+                            if state.grok_activation.activation_capability_qualified() {
+                                begin_grok_runtime_verification(
+                                    &mut state,
+                                    dpl_ai_grok::GrokVerificationOrigin::Recovery,
+                                );
+                            }
+                        }
+                        Err(error) => tracing::warn!(%error, "Grok rediscovery was rejected"),
+                    }
+                    let _ = state.window.set_provider_update(dpl_ai_grok::PROVIDER, None);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "Grok update refused");
+                    let _ = state.window.set_provider_activation(
+                        dpl_ai_grok::PROVIDER,
+                        ActivationState::VersionUnsupported {
+                            reason: error.to_string(),
+                            recovery: vec![RecoveryAction::new(
+                                RecoveryActionKind::UpdateProvider,
+                                "Update Grok",
+                            )],
+                        },
+                    );
+                }
+            }
+            drop(state);
+            ctx.request_repaint();
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "the Grok update could not start");
     }
 }
 
@@ -6099,6 +6300,7 @@ mod plain_failure_tests {
     fn an_outdated_codex_reads_as_an_update_with_the_button() {
         let plain = plain_failure(
             r#"{"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The 'gpt-6-astra' model requires a newer version of Codex. Please upgrade to the latest app or CLI and try again."}}"#,
+            &|| None,
         );
         assert!(!plain.message.contains('{'), "no raw JSON reaches the chat");
         assert!(plain.message.starts_with("Codex needs an update"));
@@ -6112,8 +6314,10 @@ mod plain_failure_tests {
 
     #[test]
     fn an_expired_sign_in_moves_the_provider_to_sign_in() {
-        let plain =
-            plain_failure("unexpected status 401 Unauthorized: workspace routing discovery");
+        let plain = plain_failure(
+            "unexpected status 401 Unauthorized: workspace routing discovery",
+            &|| None,
+        );
         assert!(matches!(
             plain.activation,
             Some(ActivationState::SignedOut { .. })
@@ -6122,9 +6326,40 @@ mod plain_failure_tests {
 
     #[test]
     fn anything_else_keeps_the_providers_own_words() {
-        let plain = plain_failure("Codex refused turn/start: thread not found");
+        let plain = plain_failure("Codex refused turn/start: thread not found", &|| None);
         assert_eq!(plain.message, "Codex refused turn/start: thread not found");
         assert_eq!(plain.activation, None);
+    }
+
+    /// The failure the operator hit on 2026-12-25, word for word.
+    const MODEL_REFUSED: &str = r#"{"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The 'gpt-6.2-astra' model is not supported when using Codex with a ChatGPT account.","code":"model_not_found","subreason":"model_not_in_accessible_catalog"}}"#;
+
+    #[test]
+    fn a_refused_model_offers_the_newer_own_codex() {
+        let plain = plain_failure(MODEL_REFUSED, &|| Some("0.181.0".to_owned()));
+        assert_eq!(
+            plain.message,
+            "Codex can't use gpt-6.2-astra, the model your Codex settings choose: DevPULSE's copy is older than your own Codex 0.181.0. Choose Update Codex, then try again."
+        );
+        assert!(matches!(
+            plain.activation,
+            Some(ActivationState::VersionUnsupported { recovery, .. })
+                if recovery.first().map(|action| action.kind)
+                    == Some(RecoveryActionKind::UpdateProvider)
+        ));
+    }
+
+    #[test]
+    fn a_refused_model_with_nothing_newer_says_to_choose_another() {
+        let plain = plain_failure(MODEL_REFUSED, &|| None);
+        assert!(plain
+            .message
+            .contains("Choose another model in Codex's settings"));
+        assert!(
+            !plain.message.contains("ChatGPT account"),
+            "the account is not blamed"
+        );
+        assert_eq!(plain.activation, None, "a working Codex is not blocked");
     }
 }
 

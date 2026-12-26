@@ -3,4 +3,5 @@
 
 pub mod machine;
 pub mod presence;
+pub mod signature;
 pub mod usage;

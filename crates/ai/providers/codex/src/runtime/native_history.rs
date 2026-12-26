@@ -1,4 +1,5 @@
-//! Exact 0.163.0 list/resume/turn-page contracts; no filesystem or credentials.
+//! The pinned build's exact list/resume/turn-page contracts (qualified on
+//! 0.163.0; 0.180.0 only adds fields); no filesystem or credentials.
 use super::{Outbound, PermissionMode};
 use dpl_ai_core::adapter::{
     RuntimeEvent, RuntimeHistoryItem, RuntimeSessionSummary, RuntimeUpdate,

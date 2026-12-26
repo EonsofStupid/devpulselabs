@@ -2098,6 +2098,18 @@ impl ChatWindow {
         Ok(())
     }
 
+    /// Offer (`Some(version)`) or withdraw (`None`) "Update to <version>":
+    /// the operator's own installed copy is newer than the build DevPULSE
+    /// runs. The provider stays usable meanwhile.
+    pub fn set_provider_update(
+        &mut self,
+        provider: ProviderId,
+        update: Option<String>,
+    ) -> Result<(), ChatWindowError> {
+        self.runtime.set_update(provider, update)?;
+        Ok(())
+    }
+
     pub fn observe_provider_fact(&mut self, fact: Stamped<ProviderEvent>) {
         const TRACE_CAPACITY: usize = 128;
         if self.provider_trace.len() == TRACE_CAPACITY {
@@ -5870,6 +5882,34 @@ impl ChatWindow {
             return;
         }
         let recovery = provider.registration.activation.recovery().first();
+        // The operator's own copy is newer than DevPULSE's: offer it, unless
+        // the recovery below already is the setup or update button.
+        let setup_shown = matches!(
+            recovery.map(|action| action.kind),
+            Some(RecoveryActionKind::InstallInstructions | RecoveryActionKind::UpdateProvider)
+        );
+        if let (Some(version), false) = (&provider.registration.update, setup_shown) {
+            let short = &provider.registration.manifest.descriptor.short_label;
+            let label = format!("Update to {version}");
+            let response = cl::tip(
+                ui.button(&label),
+                &format!(
+                    "Your own {short} {version} is newer than the copy DevPULSE runs. \
+                     Copy it in, after checking its signature and what it speaks"
+                ),
+            );
+            ui.pilot_track(
+                &response,
+                NodeMetadata::new(
+                    PROVIDER_SETUP_ID.child(&PilotKey::new(provider_id.0)),
+                    Role::Button,
+                    &label,
+                ),
+            );
+            if response.clicked() {
+                intents.push(ChatWindowIntent::OpenProviderSetup(provider_id));
+            }
+        }
         match recovery.map(|action| action.kind) {
             Some(RecoveryActionKind::SignIn | RecoveryActionKind::Retry) => {
                 let label = recovery

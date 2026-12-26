@@ -9,7 +9,7 @@
   "entries": [
     {
       "id": "codex",
-      "note": "Sign-in read off codex login status 0.163.0: only a ChatGPT login is signed in; API-key billing is signed out. Since: OpenAI founded 11 December 2015.",
+      "note": "Sign-in read off codex login status 0.163.0 and 0.180.0: only a ChatGPT login is signed in; API-key billing is signed out. Since: OpenAI founded 11 December 2015.",
       "acp": "codex-acp",
       "kind": "agent",
       "label": "ChatGPT / Codex",
@@ -136,7 +136,7 @@
     },
     {
       "id": "grok",
-      "note": "Grok has no status command; grok models names the signed-in account. Signed in verified against 0.2.117, signed out against the depot 0.2.112. Since: xAI announced 12 July 2023.",
+      "note": "Grok has no status command; grok models names the signed-in account. Signed in verified against 0.2.117 and 1.0.116, signed out against 0.2.112 and 1.0.100. Since: xAI announced 12 July 2023.",
       "acp": "grok-build",
       "kind": "agent",
       "label": "Grok",
