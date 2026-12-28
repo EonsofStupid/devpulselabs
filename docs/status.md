@@ -1,6 +1,6 @@
 ---
-updated: 2026-12-25
-active_lane: component-library
+updated: 2026-12-28
+active_lane: chat
 dirty: false
 ---
 
@@ -12,7 +12,7 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 → [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-26)
+## Now (2026-12-28)
 
 **Chat works again: Codex and Grok brought up to date land with this PR**
 (`feat/provider-updates`, A3; operator 2026-12-25: "claude and codex are not
@@ -36,6 +36,16 @@ Rulings 2026-12-25: "Chat first", "Official downloads", "Newest stable".
 - The signature check is `dpl_ai_host::signature`; its record and the exact
   signer test are `dpl_ai_core::activation::Signature`.
 - The AI cost backfill reads `USERPROFILE` on Windows.
+- **Proven 2026-12-28 with real turns** through the app's own adapters
+  (`codex_turn`, `grok_turn` examples): both answered. **Not proven:** a
+  turn typed in the chat window on these versions, and Update Codex /
+  Update Grok pressed end to end.
+- **Measured:** Codex's one-word answer cost 31,176 tokens, 31,171 of them
+  input and none cached. Its session loads the operator's own Codex setup
+  (MCP servers, skills) and this repo's instructions; the split is not
+  measured yet.
+- Dependabot's four updates ride with this PR. `cargo xtask ai sync` sorts
+  its keys, so the hook files no longer change with the linked crates.
 - **Next (operator, 2026-12-26): "Claude + real agents"** in one pass (A4):
   Claude on its own installed program and the operator's plan, DevPULSE
   never touching the sign-in (R279); every agent (a role on a provider)
@@ -45,8 +55,7 @@ Rulings 2026-12-25: "Chat first", "Official downloads", "Newest stable".
   (RM2–RM4) after. Anthropic's help article of 2026-10-30 says the Agent
   SDK and `claude -p` on a plan sign-in draw from the subscription; the A4
   plan re-checks the ACP route against it.
-- **M5b after chat** (on `feat/interactive-m5b`, which carries Dependabot's four
-  updates, #391 closed as absorbed): choice, quiz, cost meter, predict,
+- **M5b after chat** (not started): choice, quiz, cost meter, predict,
   drag-match, stats and code onto the engine, then `SlideTemplate` and
   `contract::instantiate` are deleted. **Operator answers, 2026-12-22:**
   drag-match takes a drag and a tap-then-tap, with drag as an engine event

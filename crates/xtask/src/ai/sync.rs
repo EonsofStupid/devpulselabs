@@ -125,7 +125,7 @@ fn hook_files() -> Result<BTreeMap<PathBuf, String>, String> {
                 .into_iter()
                 .map(|(event, hooks)| (event.to_owned(), Value::Array(hooks)))
                 .collect();
-            let file = match host {
+            let mut file = match host {
                 Host::Claude => {
                     events.insert(
                         "PermissionRequest".into(),
@@ -143,6 +143,9 @@ fn hook_files() -> Result<BTreeMap<PathBuf, String>, String> {
                     "hooks": events,
                 }),
             };
+            // Some dependencies switch on serde_json's `preserve_order`; the
+            // written order must not depend on which of them are linked.
+            file.sort_all_objects();
             let text = serde_json::to_string_pretty(&file)
                 .map_err(|error| format!("{}: {error}", host.hook_file()))?;
             Ok((PathBuf::from(host.hook_file()), text + "\n"))
@@ -422,6 +425,16 @@ mod tests {
             r#"{"v":1,"agents":{"grounder":{"model":"cursor-model-x","readonly":true}}}"#,
         )
         .unwrap();
+    }
+
+    #[test]
+    fn hook_files_have_sorted_keys_whatever_the_dependencies_switch_on() {
+        for (path, text) in hook_files().unwrap() {
+            let mut sorted: Value = serde_json::from_str(&text).unwrap();
+            sorted.sort_all_objects();
+            let sorted = serde_json::to_string_pretty(&sorted).unwrap() + "\n";
+            assert_eq!(text, sorted, "{}", path.display());
+        }
     }
 
     #[test]
