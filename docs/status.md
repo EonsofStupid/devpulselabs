@@ -1,6 +1,6 @@
 ---
-updated: 2026-12-25
-active_lane: component-library
+updated: 2026-12-28
+active_lane: chat
 dirty: false
 ---
 
@@ -12,34 +12,53 @@ any rewrite: `git log -p -- docs/status.md`). Read in this order: this page
 → [`requirements.md`](requirements.md) (the operator's words) →
 [`README.md`](README.md) (the map of every doc).
 
-## Now (2026-12-22)
+## Now (2026-12-28)
 
-**Pictures in the approval card land with this PR** (`feat/card-pictures`,
-R326): a coding AI shows the operator a design reference or a proof shot in
-the card it already asks through, and the operator pins numbered notes on
-the spots to change. Shots: `docs/proof/card-pictures/`.
-- **The round** (`dpl-grant`): `fold_ask` takes `pictures` (PNG, JPEG,
-  WebP; at most 8); the answer and a rejection carry `notes`, each on a
-  picture the round showed, its place as fractions across and down.
-  Rounds written before read the same.
-- **The viewer** (`dpl_coldlight::patterns::pictures`): fit, zoom about the
-  pointer, drag to move, **Fit**, thumbnails, a click pins a note and a
-  drag never does (a headless test clicks and drags). It is the shared
-  "small first, full size on click" pattern the operator asked for on
-  2026-12-22; ViziWiz's captures adopt it later.
-- **The card** (`dpl-dev-fold`): pictures on the left, the card on the
-  right; a pinned note counts as a change, so **Approve as is** waits; the
-  buttons wrap to two rows when the card is narrow. `dpl-dev-fold view
-  <image>…` shows pictures alone and prints the notes when closed.
-- **Chat next (operator, 2026-12-25: "Chat first"):** Codex and Grok are
-  brought up to date (A3, `docs/plans/provider-updates.md` on its branch).
-  A real turn showed the depot's Codex 0.163.0 refused the model the
-  operator's settings choose, while their installed 0.177.4 answered.
-  Then Claude's live chat (A4). The depot's new copies come from each
-  vendor's official release ("Official downloads"), at the newest stable
-  versions ("Newest stable": Codex 0.180.0, Grok 1.0.116).
-- **M5b after chat** (on `feat/interactive-m5b`, which carries Dependabot's four
-  updates, #391 closed as absorbed): choice, quiz, cost meter, predict,
+**Chat works again: Codex and Grok brought up to date land with this PR**
+(`feat/provider-updates`, A3; operator 2026-12-25: "claude and codex are not
+working"). A real turn showed the depot's Codex 0.163.0 refused the model
+the operator's settings choose (`gpt-6.2-astra`, "not supported when using
+Codex with a ChatGPT account"), while their installed 0.177.4 answered.
+Rulings 2026-12-25: "Chat first", "Official downloads", "Newest stable".
+- **Codex 0.180.0** from OpenAI's GitHub release (GitHub's sha256, OpenAI's
+  signature), adopted with `adopt-tool codex`; the schema re-vendored. A
+  census holds all 88 notifications of the schema: mapped (now also
+  `warning`, `item/started` as tool cards, `turn/plan/updated`) or left out
+  by name with a reason, so they no longer show as UNKNOWN cards.
+- **Grok 1.0.116** from x.ai (X Corp.'s signature, its version, the ACP
+  handshake; xAI publishes no checksum), adopted with the new
+  `adopt-tool grok`; Grok's band is now 1.x; **Update Grok** in the app; the
+  catalog knows `~\.grok\bin`.
+- **Update to <version>** on the AI's own card (tap its name beside the
+  message box) when the operator's installed copy is newer than DevPULSE's,
+  checked once at startup. A photo on 2026-12-28 showed a connected AI never
+  displayed it; fixed, with a test. Shot (authored data):
+  `docs/proof/provider-updates/`.
+- A refused model reads in plain words and offers Update Codex only when
+  the operator's own Codex is newer.
+- The signature check is `dpl_ai_host::signature`; its record and the exact
+  signer test are `dpl_ai_core::activation::Signature`.
+- The AI cost backfill reads `USERPROFILE` on Windows.
+- **Proven 2026-12-28 with real turns** through the app's own adapters
+  (`codex_turn`, `grok_turn` examples): both answered. **Not proven:** a
+  turn typed in the chat window on these versions, and Update Codex /
+  Update Grok pressed end to end.
+- **Measured:** Codex's one-word answer cost 31,176 tokens, 31,171 of them
+  input and none cached. Its session loads the operator's own Codex setup
+  (MCP servers, skills) and this repo's instructions; the split is not
+  measured yet.
+- Dependabot's four updates ride with this PR. `cargo xtask ai sync` sorts
+  its keys, so the hook files no longer change with the linked crates.
+- **Next (operator, 2026-12-26): "Claude + real agents"** in one pass (A4):
+  Claude on its own installed program and the operator's plan, DevPULSE
+  never touching the sign-in (R279); every agent (a role on a provider)
+  carries its instructions in the vendor's own slot (Codex
+  `developerInstructions`, Claude `--append-system-prompt`/`--agents`, Grok
+  `--agents`) on every turn, and each chat is linked to its agent. Rooms
+  (RM2–RM4) after. Anthropic's help article of 2026-10-30 says the Agent
+  SDK and `claude -p` on a plan sign-in draw from the subscription; the A4
+  plan re-checks the ACP route against it.
+- **M5b after chat** (not started): choice, quiz, cost meter, predict,
   drag-match, stats and code onto the engine, then `SlideTemplate` and
   `contract::instantiate` are deleted. **Operator answers, 2026-12-22:**
   drag-match takes a drag and a tap-then-tap, with drag as an engine event
@@ -118,8 +137,11 @@ skipped for now** ("we will focus on fixing what exists first").
 9. **A failing Lottie renderer is reopened every frame.**
 10. **The release zip ships without the tool depot.**
 11. **Codex is not smooth:** the depot's Codex lacks `codex-resources/` and
-    `codex-path/`; unmapped notifications become UNKNOWN cards; native
-    resume is written but off.
+    `codex-path/`; native resume is written but off. A notification the
+    pinned schema does not declare still shows as an UNKNOWN card (by
+    design: evidence); the declared ones are mapped or left out by name.
+    **Claude has no live chat** (A4, next), and a saved bot reaches its AI
+    only as first-message text.
 12. **Choice, quiz, cost meter, predict, drag-match, stats and code paint
     only their words on a real slide** until M5b.
 13. **No engine shows its startup** (R276); Postgres is not under
@@ -133,7 +155,9 @@ skipped for now** ("we will focus on fixing what exists first").
 17. **Chat:** Log in before a project exists reaches "choose a project
     first"; Attach passes files by path only (no provider takes the file
     itself yet); live sign-in and native session continuation need the
-    operator's qualification.
+    operator's qualification. `C:\DevPULSE Test`'s exe must be refreshed
+    with each landing: its depot now holds Grok 1.0.116, which a build
+    before A3 refuses.
 18. **Green says more than the tests prove** (2026-12-01): run alone on a
     fresh library, 41 flow scenarios pass, 21 fail and 20 are skipped; a
     hand review found five defects behind passing tests.
@@ -208,9 +232,10 @@ skipped for now** ("we will focus on fixing what exists first").
 
 ## Next, in order
 
-0. **Chat works again** ("Chat first", 2026-12-25, ahead of M5b): A3 brings
-   Codex and Grok up to date and says "Update available" before a turn
-   fails; then A4, Claude's live chat.
+0. **Chat** ("Chat first", 2026-12-25, ahead of M5b): A3 lands with this
+   PR; then **A4, "Claude + real agents"** (2026-12-26): Claude on its own
+   program and plan, and every agent's role in its vendor's own instruction
+   slot on every turn; then the rooms (RM2–RM4, R319); then M5b.
 1. **The component library** (ruled after files; "just build it all",
    2026-12-21): I1 interactions (#392), M3 columns (#393), M4 charts
    (#394) and M5a the state-machine engine (built) → M5b the rest of the

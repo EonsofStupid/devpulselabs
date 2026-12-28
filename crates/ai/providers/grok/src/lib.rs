@@ -4,6 +4,7 @@
 //! Grok Build executable. Login uses the literal `login` argument; conversation
 //! uses the fixed `--no-auto-update agent stdio` ACP command.
 
+pub mod adoption;
 mod retry;
 mod runtime;
 mod terminal;
@@ -36,9 +37,12 @@ pub fn qualified_client() -> Option<PathBuf> {
 
 pub const SETUP_URL: &str = "https://docs.x.ai/build/overview";
 
-pub const QUALIFIED_VERSION: GrokVersion = GrokVersion::new(0, 2, 112);
+/// The Grok Build this adapter was qualified against (2026-12-25: the
+/// stable channel's build, ACP protocol 1 over `agent stdio`). The 1.x line
+/// is admitted; a 2.x build is refused until it is qualified.
+pub const QUALIFIED_VERSION: GrokVersion = GrokVersion::new(1, 0, 116);
 const MINIMUM_VERSION: GrokVersion = QUALIFIED_VERSION;
-const EXCLUSIVE_MAXIMUM_VERSION: GrokVersion = GrokVersion::new(0, 3, 0);
+const EXCLUSIVE_MAXIMUM_VERSION: GrokVersion = GrokVersion::new(2, 0, 0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct GrokVersion {
@@ -779,13 +783,14 @@ mod tests {
     #[test]
     fn version_parser_and_band_are_explicit() {
         assert_eq!(
-            GrokVersion::parse("Grok Build 0.2.112 (stable)"),
+            GrokVersion::parse("grok 1.0.116 (d45bc0d81417) [alpha]"),
             Some(MINIMUM_VERSION)
         );
         assert!(MINIMUM_VERSION.is_activation_supported());
-        assert!(GrokVersion::new(0, 2, 999).is_activation_supported());
-        assert!(!GrokVersion::new(0, 2, 111).is_activation_supported());
-        assert!(!GrokVersion::new(0, 3, 0).is_activation_supported());
+        assert!(GrokVersion::new(1, 9, 999).is_activation_supported());
+        assert!(!GrokVersion::new(1, 0, 115).is_activation_supported());
+        assert!(!GrokVersion::new(0, 2, 112).is_activation_supported());
+        assert!(!GrokVersion::new(2, 0, 0).is_activation_supported());
         assert_eq!(GrokVersion::parse("not a version"), None);
     }
 

@@ -6,9 +6,8 @@
 //! DevPULSE's depot, and only after proving it:
 //!
 //! 1. **Signed by OpenAI.** Every file in the folder carries a valid
-//!    Authenticode signature whose subject is OpenAI's. Windows checks it
-//!    (`Get-AuthenticodeSignature`): this workspace denies `unsafe`, so the
-//!    trust check is the OS's own, run as a quiet subprocess.
+//!    Authenticode signature whose subject is OpenAI's. The operating system
+//!    checks it (`SystemInspector`'s `signature`: `dpl_ai_host::signature`).
 //! 2. **New enough.** The build reports a version at least the one the
 //!    vendored schema came from.
 //! 3. **The protocol still fits.** The build's OWN schema
@@ -21,26 +20,16 @@
 
 use crate::activation::{probe_version, profiled_command, CodexVersion};
 use crate::runtime::{METHODS_USED, NOTIFICATIONS_MAPPED, SERVER_REQUESTS_HANDLED};
+use dpl_ai_core::activation::{Signature, SignatureCheck};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
-#[cfg(windows)]
-use std::process::Command;
 use std::process::Stdio;
 
-/// The certificate subject every adopted file must be signed with: OpenAI's
-/// code-signing identity, as Windows reports it.
-pub const PUBLISHER: &str = "CN=\"OpenAI OpCo, LLC\"";
-
-/// A file's Authenticode signature, as Windows reports it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Signature {
-    /// `Valid` when the signature and its chain verify.
-    pub status: String,
-    /// The signer certificate's subject.
-    pub subject: String,
-}
+/// The signer every adopted file must carry: OpenAI's code-signing common
+/// name, as Windows reports it.
+pub const PUBLISHER: &str = "OpenAI OpCo, LLC";
 
 /// A candidate build's own protocol: the three schema files it generates.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,7 +148,7 @@ pub fn verify(executable: &Path, inspector: &dyn Inspector) -> Result<Verified, 
                 status: signature.status,
             });
         }
-        if !signature.subject.starts_with(PUBLISHER) {
+        if !signature.is_valid_from(PUBLISHER) {
             return Err(AdoptionError::WrongPublisher {
                 file: name,
                 subject: signature.subject,
@@ -304,14 +293,28 @@ pub fn installed_codex() -> Option<PathBuf> {
     executable.is_file().then_some(executable)
 }
 
-/// The real inspector: Windows checks signatures, and the candidate reports
-/// its own version and protocol.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct SystemInspector;
+/// The operator's installed Codex and its version, when it is newer than the
+/// depot's current build: the build "Update Codex" would adopt. Asks the
+/// installed copy for its version only; nothing else runs from there.
+pub fn newer_installed() -> Option<(PathBuf, CodexVersion)> {
+    let installed = installed_codex()?;
+    let current = dpl_tools_deps::resolve_current(dpl_tools_deps::CODEX).ok()?;
+    let current = CodexVersion::parse(current.version())?;
+    let version = probe_version(&installed).ok()?;
+    (version > current).then_some((installed, version))
+}
+
+/// The real inspector: the operating system checks signatures (through
+/// `signature`, `dpl_ai_host::signature::authenticode` in the app and in
+/// xtask), and the candidate reports its own version and protocol.
+#[derive(Debug, Clone, Copy)]
+pub struct SystemInspector {
+    pub signature: SignatureCheck,
+}
 
 impl Inspector for SystemInspector {
     fn signature(&self, file: &Path) -> Result<Signature, String> {
-        windows_signature(file)
+        (self.signature)(file)
     }
 
     fn version(&self, executable: &Path) -> Result<CodexVersion, String> {
@@ -396,59 +399,6 @@ fn generate_protocol(executable: &Path, out: &Path) -> Result<Protocol, String> 
     })
 }
 
-/// Ask Windows for `file`'s Authenticode signature. The path travels in an
-/// environment variable, never in the script text, so no file name can
-/// change what the script does.
-#[cfg(windows)]
-fn windows_signature(file: &Path) -> Result<Signature, String> {
-    let system_root = std::env::var_os("SystemRoot")
-        .ok_or_else(|| "the Windows folder is unknown (SystemRoot is unset)".to_owned())?;
-    let powershell = PathBuf::from(system_root)
-        .join("System32")
-        .join("WindowsPowerShell")
-        .join("v1.0")
-        .join("powershell.exe");
-    let mut command = Command::new(powershell);
-    dpl_proc::quiet(&mut command);
-    command
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "$s = Get-AuthenticodeSignature -LiteralPath $env:DPL_SIGNED_FILE; \
-             [Console]::Out.Write(\"$($s.Status)|$($s.SignerCertificate.Subject)\")",
-        ])
-        .env("DPL_SIGNED_FILE", file)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null());
-    let output = command
-        .output()
-        .map_err(|error| format!("Windows could not be asked: {error}"))?;
-    parse_signature(&String::from_utf8_lossy(&output.stdout))
-}
-
-#[cfg(not(windows))]
-fn windows_signature(_file: &Path) -> Result<Signature, String> {
-    // Only Windows can vouch here. Off Windows, adoption is refused rather
-    // than allowed unchecked; Linux gets its own proof (published digests)
-    // in a later pass.
-    Err("signature checks run on Windows only".to_owned())
-}
-
-/// `Valid|CN="OpenAI OpCo, LLC", O=…` → its two halves. Only Windows asks
-/// (and the tests check the parsing on every OS).
-#[cfg(any(windows, test))]
-fn parse_signature(output: &str) -> Result<Signature, String> {
-    let (status, subject) = output
-        .trim()
-        .split_once('|')
-        .ok_or_else(|| "Windows gave no signature answer".to_owned())?;
-    Ok(Signature {
-        status: status.trim().to_owned(),
-        subject: subject.trim().to_owned(),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -470,7 +420,7 @@ mod tests {
             Self {
                 unsigned: None,
                 subject: OPENAI,
-                version: CodexVersion::new(0, 163, 0),
+                version: CodexVersion::new(0, 180, 0),
                 drop_method: None,
             }
         }
@@ -535,7 +485,7 @@ mod tests {
     fn an_openai_signed_current_build_is_verified_with_its_companions() {
         let executable = install_folder();
         let verified = verify(&executable, &Fake::good()).expect("verified");
-        assert_eq!(verified.version, CodexVersion::new(0, 163, 0));
+        assert_eq!(verified.version, CodexVersion::new(0, 180, 0));
         assert_eq!(verified.folder, executable.parent().expect("folder"));
     }
 
@@ -626,17 +576,5 @@ mod tests {
         assert!(protocol_losses(&protocol).contains(&format!("response contract {name}")));
         protocol.native_responses.remove(name);
         assert!(protocol_losses(&protocol).contains(&format!("response contract {name}")));
-    }
-
-    #[test]
-    fn windows_signature_answers_parse() {
-        assert_eq!(
-            parse_signature("Valid|CN=\"OpenAI OpCo, LLC\", O=\"OpenAI OpCo, LLC\"\r\n"),
-            Ok(Signature {
-                status: "Valid".to_owned(),
-                subject: "CN=\"OpenAI OpCo, LLC\", O=\"OpenAI OpCo, LLC\"".to_owned(),
-            })
-        );
-        assert!(parse_signature("").is_err());
     }
 }

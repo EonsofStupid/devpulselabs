@@ -705,36 +705,75 @@ fn vendor_schema(arguments: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `cargo xtask adopt-tool codex <codex.exe>`.
+/// `cargo xtask adopt-tool <codex|grok> <executable>`.
 ///
-/// The executable's whole folder is proven (OpenAI's signature on every
-/// file, its version, its own protocol schema) and copied into the central
-/// artifacts store beside the Codex `sources.local.toml` names today. The
-/// old artifact stays: that store is outside the repo and is the
-/// operator's. Staged depots follow with `update-tool-deps`.
+/// The candidate is proven by its adapter, with the same checks the app runs
+/// before an in-app "Update" (the vendor's signature, a qualified version,
+/// the protocol this adapter speaks), and copied into the central artifacts
+/// store beside the build `sources.local.toml` names today. Codex ships its
+/// whole signed folder; Grok is one executable. The old artifact stays: that
+/// store is outside the repo and is the operator's. Staged depots follow
+/// with `update-tool-deps`.
 fn adopt_tool(arguments: &[String]) -> Result<(), String> {
     let [tool, executable] = arguments else {
         return Err(
-            "adopt-tool requires a tool and its executable: adopt-tool codex <codex.exe>"
+            "adopt-tool requires a tool and its executable: adopt-tool <codex|grok> <executable>"
                 .to_owned(),
         );
     };
-    if tool != "codex" {
-        return Err(format!("`{tool}` cannot be adopted yet; only codex can"));
-    }
-    let verified = dpl_ai_codex::adoption::verify(
-        Path::new(executable),
-        &dpl_ai_codex::adoption::SystemInspector,
-    )
-    .map_err(|error| error.to_string())?;
-    let version = verified.version.to_string();
-    println!("verified Codex {version}: every file signed by OpenAI, the protocol intact");
+    let executable = Path::new(executable);
+    let signature = dpl_ai_host::signature::authenticode;
+    // (version, the files to copy, the executable's name, whether the
+    // sources entry names a folder with an entrypoint or the file itself)
+    let (version, files, entrypoint, folder_entry) = match tool.as_str() {
+        "codex" => {
+            let verified = dpl_ai_codex::adoption::verify(
+                executable,
+                &dpl_ai_codex::adoption::SystemInspector { signature },
+            )
+            .map_err(|error| error.to_string())?;
+            println!(
+                "verified Codex {}: every file signed by OpenAI, the protocol intact",
+                verified.version
+            );
+            let files = fs::read_dir(&verified.folder)
+                .map_err(|error| format!("{}: {error}", verified.folder.display()))?
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| path.is_file())
+                .collect::<Vec<_>>();
+            (
+                verified.version.to_string(),
+                files,
+                verified.entrypoint,
+                true,
+            )
+        }
+        "grok" => {
+            let verified = dpl_ai_grok::adoption::verify(
+                executable,
+                &dpl_ai_grok::adoption::SystemInspector { signature },
+            )
+            .map_err(|error| error.to_string())?;
+            println!(
+                "verified Grok Build {}: signed by xAI, ACP protocol 1",
+                verified.version
+            );
+            (
+                verified.version.to_string(),
+                vec![verified.executable],
+                PathBuf::from(format!("grok{}", std::env::consts::EXE_SUFFIX)),
+                false,
+            )
+        }
+        other => return Err(format!("`{other}` cannot be adopted; codex and grok can")),
+    };
 
     let sources_path = Path::new("dptools-deps/sources.local.toml");
     let current = read_tool_sources(sources_path)?
         .into_iter()
-        .find(|source| source.id == "codex")
-        .ok_or_else(|| format!("{} names no codex", sources_path.display()))?;
+        .find(|source| source.id == *tool)
+        .ok_or_else(|| format!("{} names no {tool}", sources_path.display()))?;
     let current_version_folder = if current.source.is_dir() {
         current.source.clone()
     } else {
@@ -753,39 +792,42 @@ fn adopt_tool(arguments: &[String]) -> Result<(), String> {
     let destination = store.join(&version);
     fs::create_dir_all(&destination)
         .map_err(|error| format!("{}: {error}", destination.display()))?;
-    let entries = fs::read_dir(&verified.folder)
-        .map_err(|error| format!("{}: {error}", verified.folder.display()))?;
-    for entry in entries
-        .filter_map(Result::ok)
-        .filter(|entry| entry.path().is_file())
-    {
-        let target = destination.join(entry.file_name());
-        fs::copy(entry.path(), &target).map_err(|error| {
-            format!(
-                "copy {} -> {}: {error}",
-                entry.path().display(),
-                target.display()
-            )
-        })?;
+    for file in &files {
+        // A single executable keeps the name the depot gives it.
+        let name = if folder_entry {
+            file.file_name()
+                .map(PathBuf::from)
+                .ok_or_else(|| format!("{} has no name", file.display()))?
+        } else {
+            entrypoint.clone()
+        };
+        let target = destination.join(name);
+        fs::copy(file, &target)
+            .map_err(|error| format!("copy {} -> {}: {error}", file.display(), target.display()))?;
     }
+    let source = if folder_entry {
+        destination.clone()
+    } else {
+        destination.join(&entrypoint)
+    };
     let text = fs::read_to_string(sources_path)
         .map_err(|error| format!("{}: {error}", sources_path.display()))?;
     let rewritten = rewrite_source_entry(
         &text,
         &SourceEntry {
-            id: "codex",
+            id: tool,
             target: dpl_tools_deps::current_target(),
             version: &version,
-            source: &destination,
-            entrypoint: &verified.entrypoint,
+            source: &source,
+            entrypoint: folder_entry.then_some(entrypoint.as_path()),
         },
     )?;
     fs::write(sources_path, rewritten)
         .map_err(|error| format!("{}: {error}", sources_path.display()))?;
     println!(
-        "{} now names Codex {version} at {}",
+        "{} now names {tool} {version} at {}",
         sources_path.display(),
-        destination.display()
+        source.display()
     );
     println!("next: cargo xtask update-tool-deps target/debug (and target/release)");
     Ok(())
@@ -797,7 +839,8 @@ struct SourceEntry<'a> {
     target: &'a str,
     version: &'a str,
     source: &'a Path,
-    entrypoint: &'a Path,
+    /// `None` when the source is the executable itself.
+    entrypoint: Option<&'a Path>,
 }
 
 /// Rewrite one `[[dependency]]` block of a sources TOML in place, keeping
@@ -819,7 +862,6 @@ fn rewrite_source_entry(text: &str, entry: &SourceEntry<'_>) -> Result<String, S
         .map(|index| index + 1)
         .ok_or_else(|| format!("no [[dependency]] for {} on {}", entry.id, entry.target))?;
     let source_text = entry.source.to_string_lossy().replace('\\', "/");
-    let entrypoint_text = entry.entrypoint.to_string_lossy().replace('\\', "/");
     let block = &blocks[position];
     let mut lines: Vec<String> = Vec::new();
     for line in block.lines() {
@@ -834,7 +876,10 @@ fn rewrite_source_entry(text: &str, entry: &SourceEntry<'_>) -> Result<String, S
         .iter()
         .rposition(|line| line.trim_start().starts_with("source ="))
         .ok_or_else(|| format!("the {} entry has no source line", entry.id))?;
-    lines.insert(at + 1, quoted("entrypoint", &entrypoint_text));
+    if let Some(entrypoint) = entry.entrypoint {
+        let entrypoint_text = entrypoint.to_string_lossy().replace('\\', "/");
+        lines.insert(at + 1, quoted("entrypoint", &entrypoint_text));
+    }
     let mut rebuilt = lines.join("\n");
     if block.ends_with('\n') {
         rebuilt.push('\n');
@@ -2769,7 +2814,7 @@ mod source_entry_tests {
                 target: "x86_64-pc-windows-msvc",
                 version: "0.163.0",
                 source: Path::new("D:/depot/codex/0.163.0"),
-                entrypoint: Path::new("codex.exe"),
+                entrypoint: Some(Path::new("codex.exe")),
             },
         )
         .expect("rewritten");
@@ -2783,6 +2828,24 @@ mod source_entry_tests {
     }
 
     #[test]
+    fn a_single_executable_is_named_by_its_source_alone() {
+        let rewritten = rewrite_source_entry(
+            SOURCES,
+            &SourceEntry {
+                id: "grok",
+                target: "x86_64-pc-windows-msvc",
+                version: "1.0.116",
+                source: Path::new("D:/depot/grok/1.0.116/grok.exe"),
+                entrypoint: None,
+            },
+        )
+        .expect("rewritten");
+        assert!(rewritten.ends_with("version = \"1.0.116\"\ntarget = \"x86_64-pc-windows-msvc\"\nsource = \"D:/depot/grok/1.0.116/grok.exe\"\n"));
+        assert!(!rewritten.contains("entrypoint"));
+        assert!(rewritten.contains("0.145.0-alpha.18"), "codex is untouched");
+    }
+
+    #[test]
     fn a_tool_that_is_not_listed_is_an_error() {
         assert!(rewrite_source_entry(
             SOURCES,
@@ -2791,7 +2854,7 @@ mod source_entry_tests {
                 target: "x86_64-pc-windows-msvc",
                 version: "2.1.296",
                 source: Path::new("D:/depot/claude"),
-                entrypoint: Path::new("claude.exe"),
+                entrypoint: Some(Path::new("claude.exe")),
             },
         )
         .is_err());

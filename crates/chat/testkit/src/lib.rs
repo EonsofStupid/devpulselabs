@@ -64,6 +64,7 @@ pub fn ready_provider() -> ProviderRegistration {
         qualified_capabilities: CAPABILITIES.iter().copied().collect::<BTreeSet<_>>(),
         account: None,
         on_machine: None,
+        update: None,
     }
 }
 
@@ -294,6 +295,7 @@ fn authored_provider(
             .collect(),
         account: None,
         on_machine: None,
+        update: None,
     };
     (
         registration,

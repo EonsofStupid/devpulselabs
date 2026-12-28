@@ -27,6 +27,9 @@ pub struct ProviderRegistration {
     pub account: Option<AccountSummary>,
     /// `None` until the machine scan has answered for this provider.
     pub on_machine: Option<OnMachine>,
+    /// The version of the operator's own installed copy, when it is newer
+    /// than the build DevPULSE runs: offered as "Update to <version>".
+    pub update: Option<String>,
 }
 
 impl ProviderRegistration {
@@ -49,6 +52,7 @@ impl ProviderRegistration {
             qualified_capabilities: BTreeSet::new(),
             account: None,
             on_machine: None,
+            update: None,
         }
     }
 

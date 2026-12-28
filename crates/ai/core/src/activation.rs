@@ -225,9 +225,84 @@ impl RecoveryAction {
     }
 }
 
+/// A vendor file's code signature, as the operating system reports it.
+/// Adopting a provider's build into the tool depot ("Update") requires a
+/// valid one from that vendor; the check itself runs in `dpl-ai-host`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signature {
+    /// `Valid` when the signature and its chain verify.
+    pub status: String,
+    /// The signer certificate's subject.
+    pub subject: String,
+}
+
+impl Signature {
+    /// Whether the signature verifies and its subject names the signer
+    /// `common_name` exactly: one of its comma-separated parts is
+    /// `CN=<common_name>`. A name holding a comma is quoted, as Windows writes
+    /// it (`CN="OpenAI OpCo, LLC"`).
+    pub fn is_valid_from(&self, common_name: &str) -> bool {
+        if self.status != "Valid" {
+            return false;
+        }
+        let wanted = if common_name.contains(',') {
+            format!("CN=\"{common_name}\"")
+        } else {
+            format!("CN={common_name}")
+        };
+        let mut part = String::new();
+        let mut quoted = false;
+        for character in self.subject.chars().chain(std::iter::once(',')) {
+            match character {
+                '"' => {
+                    quoted = !quoted;
+                    part.push(character);
+                }
+                ',' if !quoted => {
+                    if part.trim() == wanted {
+                        return true;
+                    }
+                    part.clear();
+                }
+                _ => part.push(character),
+            }
+        }
+        false
+    }
+}
+
+/// Asks the operating system for a file's [`Signature`].
+pub type SignatureCheck = fn(&std::path::Path) -> Result<Signature, String>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_signer_is_named_by_one_exact_common_name() {
+        let signed = |subject: &str| Signature {
+            status: "Valid".to_owned(),
+            subject: subject.to_owned(),
+        };
+        let openai = signed("CN=\"OpenAI OpCo, LLC\", O=\"OpenAI OpCo, LLC\", L=San Francisco");
+        assert!(openai.is_valid_from("OpenAI OpCo, LLC"));
+        assert!(!openai.is_valid_from("OpenAI OpCo"));
+        assert!(signed("CN=X Corp., O=X Corp., L=Bastrop, S=Texas, C=US").is_valid_from("X Corp."));
+        // The depot's 0.2.112 Grok: the common name is not the first part.
+        let x_ai = signed(
+            "OID.1.3.6.1.4.1.311.60.2.1.3=US, OID.2.5.4.15=Private Organization, \
+             CN=X.AI LLC, SERIALNUMBER=NV20243235882, O=X.AI LLC, C=US",
+        );
+        assert!(x_ai.is_valid_from("X.AI LLC"));
+        // A look-alike inside another part is not the signer.
+        assert!(!signed("CN=Mallory, O=\"CN=X Corp.\"").is_valid_from("X Corp."));
+        assert!(!signed("CN=X Corp. Ltd, O=Other").is_valid_from("X Corp."));
+        let unsigned = Signature {
+            status: "NotSigned".to_owned(),
+            subject: "CN=X Corp.".to_owned(),
+        };
+        assert!(!unsigned.is_valid_from("X Corp."));
+    }
 
     #[test]
     fn guided_values_retain_provenance_and_enforce_edit_policy() {

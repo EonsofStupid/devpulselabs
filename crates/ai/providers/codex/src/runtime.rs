@@ -41,7 +41,7 @@ use native_history::NativeHistory;
 pub const APP_SERVER_ARGS: &[&str] = &["app-server"];
 
 /// The CLI the vendored schema under `schema/` was generated from.
-pub const PINNED_CLI_VERSION: &str = "0.163.0";
+pub const PINNED_CLI_VERSION: &str = "0.180.0";
 
 /// Every method this adapter calls. Pinned so a Codex upgrade that removes
 /// one fails a TEST with the method's name, rather than a turn that hangs.
@@ -197,6 +197,106 @@ pub const NOTIFICATIONS_MAPPED: &[&str] = &[
     "error",
     "mcpServer/startupStatus/updated",
     "mcpServer/oauthLogin/completed",
+    "warning",
+    "item/started",
+    "turn/plan/updated",
+];
+
+const ACCOUNT: &str =
+    "sign-in and limits are read through `codex login status`, the sign-in flow and a failed turn";
+const APPROVALS: &str =
+    "DevPULSE answers every approval itself; Codex's own automatic review is not enabled";
+const CLIENT: &str = "a Codex client feature DevPULSE does not request";
+const CONNECTOR: &str = "connector traffic; a connector's state is mcpServer/startupStatus/updated";
+const DETAIL: &str =
+    "finer detail of an item whose start is shown (item/started) or whose text arrives as deltas";
+const ENVIRONMENT: &str = "Codex's own environment, sandbox and hooks, reported in Codex's own log";
+const MODEL: &str = "model routing and moderation detail; the models are read from model/list";
+const REALTIME: &str = "voice (realtime) sessions are not started by DevPULSE";
+const THREAD: &str =
+    "thread housekeeping DevPULSE does not offer (archive, goals, queue, search, settings)";
+
+/// Every other notification the pinned schema declares, and why it stays out
+/// of the chat. A frame named here is left out by design; a frame named
+/// nowhere is still kept (`RuntimeUpdate::Other`), because an unknown frame
+/// is evidence. The census test holds this list and [`NOTIFICATIONS_MAPPED`]
+/// to the schema, so a Codex update names every notification it adds.
+pub const NOTIFICATIONS_UNUSED: &[(&str, &str)] = &[
+    ("account/gatewayOAuth/changed", ACCOUNT),
+    ("account/login/completed", ACCOUNT),
+    ("account/rateLimits/updated", ACCOUNT),
+    ("account/updated", ACCOUNT),
+    ("modelProvider/authRecoveryCompleted", ACCOUNT),
+    ("modelProvider/authRecoveryStarted", ACCOUNT),
+    ("autoApprovalReview/strictReviewRequired", APPROVALS),
+    ("item/autoApprovalReview/completed", APPROVALS),
+    ("item/autoApprovalReview/started", APPROVALS),
+    ("serverRequest/resolved", APPROVALS),
+    ("app/list/updated", CLIENT),
+    ("command/exec/outputDelta", CLIENT),
+    ("externalAgentConfig/import/completed", CLIENT),
+    ("externalAgentConfig/import/progress", CLIENT),
+    ("fs/changed", CLIENT),
+    ("fuzzyFileSearch/sessionCompleted", CLIENT),
+    ("fuzzyFileSearch/sessionUpdated", CLIENT),
+    ("process/exited", CLIENT),
+    ("process/outputDelta", CLIENT),
+    ("project/changed", CLIENT),
+    ("remoteControl/status/changed", CLIENT),
+    ("skills/changed", CLIENT),
+    ("thread/sample/textDelta", CLIENT),
+    ("mcpServer/event/stream/notification", CONNECTOR),
+    ("item/commandExecution/outputDelta", DETAIL),
+    ("item/commandExecution/terminalInteraction", DETAIL),
+    ("item/completed", DETAIL),
+    ("item/fileChange/outputDelta", DETAIL),
+    ("item/fileChange/patchUpdated", DETAIL),
+    ("item/mcpToolCall/progress", DETAIL),
+    ("item/plan/delta", DETAIL),
+    ("item/reasoning/summaryPartAdded", DETAIL),
+    ("turn/diff/updated", DETAIL),
+    ("configWarning", ENVIRONMENT),
+    ("deprecationNotice", ENVIRONMENT),
+    ("guardianWarning", ENVIRONMENT),
+    ("hook/completed", ENVIRONMENT),
+    ("hook/started", ENVIRONMENT),
+    ("thread/environment/connected", ENVIRONMENT),
+    ("thread/environment/disconnected", ENVIRONMENT),
+    ("windows/worldWritableWarning", ENVIRONMENT),
+    ("windowsSandbox/setupCompleted", ENVIRONMENT),
+    ("model/rerouted", MODEL),
+    ("model/safetyBuffering/updated", MODEL),
+    ("model/verification", MODEL),
+    ("turn/moderationMetadata", MODEL),
+    ("thread/realtime/closed", REALTIME),
+    ("thread/realtime/error", REALTIME),
+    ("thread/realtime/item/completed", REALTIME),
+    ("thread/realtime/item/started", REALTIME),
+    ("thread/realtime/item/transcript/delta", REALTIME),
+    ("thread/realtime/itemAdded", REALTIME),
+    ("thread/realtime/outputAudio/delta", REALTIME),
+    ("thread/realtime/sdp", REALTIME),
+    ("thread/realtime/started", REALTIME),
+    ("thread/realtime/transcript/delta", REALTIME),
+    ("thread/realtime/transcript/done", REALTIME),
+    ("thread/archived", THREAD),
+    ("thread/attachment/updated", THREAD),
+    ("thread/closed", THREAD),
+    ("thread/compacted", THREAD),
+    ("thread/deleted", THREAD),
+    ("thread/goal/cleared", THREAD),
+    ("thread/goal/updated", THREAD),
+    ("thread/name/updated", THREAD),
+    ("thread/prediction/updated", THREAD),
+    ("thread/project/updated", THREAD),
+    ("thread/queue/changed", THREAD),
+    ("thread/readState/changed", THREAD),
+    ("thread/reverted", THREAD),
+    ("thread/search/partial", THREAD),
+    ("thread/section/changed", THREAD),
+    ("thread/settings/updated", THREAD),
+    ("thread/status/changed", THREAD),
+    ("thread/unarchived", THREAD),
 ];
 
 /// Every request the SERVER may send that this adapter answers. A server
@@ -500,6 +600,25 @@ pub fn event_for(method: &str, params: &Value) -> Option<RuntimeEvent> {
                 .and_then(Value::as_str)
                 .map(str::to_owned),
         }),
+        // `WarningNotification { message, threadId? }`: a sentence Codex
+        // writes for the operator (a model it does not know, a skipped skill).
+        "warning" => Some(RuntimeEvent::SessionUpdate {
+            provider_session_id: session()?,
+            update: RuntimeUpdate::SessionInfo(
+                params.get("message").and_then(Value::as_str)?.to_owned(),
+            ),
+        }),
+        // A tool's start is the moment to show it; its text and output follow
+        // as deltas the chat already shows, so `item/completed` is left out.
+        "item/started" => Some(RuntimeEvent::SessionUpdate {
+            provider_session_id: session()?,
+            update: RuntimeUpdate::Tool(tool_label(params.get("item")?)?),
+        }),
+        "turn/plan/updated" => Some(RuntimeEvent::SessionUpdate {
+            provider_session_id: session()?,
+            update: RuntimeUpdate::Plan(plan_text(params)?),
+        }),
+        unused if NOTIFICATIONS_UNUSED.iter().any(|(name, _)| *name == unused) => None,
         // An unrecognised notification is KEPT. A dropped frame is how a turn
         // appears to hang with nothing to show for it.
         other => Some(RuntimeEvent::SessionUpdate {
@@ -507,6 +626,59 @@ pub fn event_for(method: &str, params: &Value) -> Option<RuntimeEvent> {
             update: RuntimeUpdate::Other(other.to_owned()),
         }),
     }
+}
+
+/// The words for a `ThreadItem` that is a tool at work, `None` for the kinds
+/// the chat shows another way (messages, reasoning, plans) or not at all.
+fn tool_label(item: &Value) -> Option<String> {
+    let text = |key: &str| item.get(key).and_then(Value::as_str);
+    let short = |value: &str| {
+        let line = value.lines().next().unwrap_or_default().trim();
+        if line.chars().count() > 120 {
+            format!("{}…", line.chars().take(119).collect::<String>())
+        } else {
+            line.to_owned()
+        }
+    };
+    match text("type")? {
+        "commandExecution" => Some(format!("Running `{}`", short(text("command")?))),
+        "fileChange" => {
+            let count = item
+                .get("changes")
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len);
+            Some(if count == 1 {
+                "Changing 1 file".to_owned()
+            } else {
+                format!("Changing {count} files")
+            })
+        }
+        "mcpToolCall" => Some(format!("Using {} · {}", text("server")?, text("tool")?)),
+        "dynamicToolCall" => Some(format!("Using {}", text("tool")?)),
+        "webSearch" => Some(format!("Searching the web: {}", short(text("query")?))),
+        "imageGeneration" => Some("Making an image".to_owned()),
+        _ => None,
+    }
+}
+
+/// `TurnPlanUpdatedNotification { explanation?, plan: [{ step, status }] }`
+/// as lines a person reads: what is done, what is under way, what is next.
+fn plan_text(params: &Value) -> Option<String> {
+    let steps = params.get("plan").and_then(Value::as_array)?;
+    let mut lines = Vec::with_capacity(steps.len() + 1);
+    if let Some(explanation) = params.get("explanation").and_then(Value::as_str) {
+        lines.push(explanation.to_owned());
+    }
+    for step in steps {
+        let words = step.get("step").and_then(Value::as_str)?;
+        let mark = match step.get("status").and_then(Value::as_str) {
+            Some("completed") => "Done",
+            Some("inProgress") => "Now",
+            _ => "Next",
+        };
+        lines.push(format!("{mark}: {words}"));
+    }
+    Some(lines.join("\n"))
 }
 
 /// The approval kinds: the server requests that become the operator's
@@ -1914,12 +2086,13 @@ mod tests {
     /// hang with nothing to show for it.
     #[test]
     fn an_unrecognised_notification_is_kept_not_dropped() {
-        let event = event_for("thread/goal/updated", &json!({"threadId":"th"})).expect("kept");
+        // A name the pinned schema does not declare (a newer Codex's).
+        let event = event_for("thread/future/updated", &json!({"threadId":"th"})).expect("kept");
         assert_eq!(
             event,
             RuntimeEvent::SessionUpdate {
                 provider_session_id: "th".into(),
-                update: RuntimeUpdate::Other("thread/goal/updated".into()),
+                update: RuntimeUpdate::Other("thread/future/updated".into()),
             }
         );
     }
@@ -2599,6 +2772,114 @@ mod tests {
                 "{method} is gone from the pinned schema ({PINNED_CLI_VERSION})"
             );
         }
+    }
+
+    #[test]
+    fn every_notification_in_the_pinned_schema_is_mapped_or_left_out_by_name() {
+        let schema: Value = serde_json::from_str(include_str!("../schema/ServerNotification.json"))
+            .expect("vendored notification schema");
+        let declared: std::collections::BTreeSet<String> = schema["oneOf"]
+            .as_array()
+            .expect("a oneOf of notifications")
+            .iter()
+            .filter_map(|variant| variant["properties"]["method"]["enum"][0].as_str())
+            .map(str::to_owned)
+            .collect();
+        let unused: std::collections::BTreeSet<String> = NOTIFICATIONS_UNUSED
+            .iter()
+            .map(|(name, _)| (*name).to_owned())
+            .collect();
+        let mapped: std::collections::BTreeSet<String> = NOTIFICATIONS_MAPPED
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect();
+        assert!(
+            mapped.is_disjoint(&unused),
+            "mapped and left out: {:?}",
+            mapped.intersection(&unused).collect::<Vec<_>>()
+        );
+        let named: std::collections::BTreeSet<String> = mapped.union(&unused).cloned().collect();
+        let unnamed: Vec<_> = declared.difference(&named).collect();
+        assert!(unnamed.is_empty(), "the pinned schema adds {unnamed:?}: map each, or name it in NOTIFICATIONS_UNUSED with a reason");
+        let gone: Vec<_> = unused.difference(&declared).collect();
+        assert!(gone.is_empty(), "no longer in the pinned schema: {gone:?}");
+        assert_eq!(
+            unused.len(),
+            NOTIFICATIONS_UNUSED.len(),
+            "a name is listed twice"
+        );
+        // A left-out frame never becomes an UNKNOWN card; an unknown one still does.
+        assert!(event_for("thread/status/changed", &json!({ "threadId": "th" })).is_none());
+        assert!(matches!(
+            event_for("future/notification", &json!({ "threadId": "th" })),
+            Some(RuntimeEvent::SessionUpdate {
+                update: RuntimeUpdate::Other(_),
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn tools_plans_and_warnings_reach_the_chat_in_words() {
+        let update = |method: &str, params: Value| match event_for(method, &params) {
+            Some(RuntimeEvent::SessionUpdate { update, .. }) => Some(update),
+            _ => None,
+        };
+        assert_eq!(
+            update(
+                "item/started",
+                json!({ "threadId": "th", "item": { "type": "commandExecution", "id": "i", "command": "cargo test -p dpl-ai-codex\nsecond line", "cwd": "D:/p", "commandActions": [], "status": "inProgress" } })
+            ),
+            Some(RuntimeUpdate::Tool(
+                "Running `cargo test -p dpl-ai-codex`".to_owned()
+            ))
+        );
+        assert_eq!(
+            update(
+                "item/started",
+                json!({ "threadId": "th", "item": { "type": "fileChange", "id": "i", "changes": [{}, {}], "status": "inProgress" } })
+            ),
+            Some(RuntimeUpdate::Tool("Changing 2 files".to_owned()))
+        );
+        assert_eq!(
+            update(
+                "item/started",
+                json!({ "threadId": "th", "item": { "type": "webSearch", "id": "i", "query": "egui 0.38" } })
+            ),
+            Some(RuntimeUpdate::Tool(
+                "Searching the web: egui 0.38".to_owned()
+            ))
+        );
+        // A message's start is not a tool; its text arrives as deltas.
+        assert_eq!(
+            update(
+                "item/started",
+                json!({ "threadId": "th", "item": { "type": "userMessage", "id": "i", "content": [] } })
+            ),
+            None
+        );
+        assert_eq!(
+            update(
+                "turn/plan/updated",
+                json!({ "threadId": "th", "turnId": "t", "plan": [
+                { "step": "Read the schema", "status": "completed" },
+                { "step": "Map the notifications", "status": "inProgress" },
+                { "step": "Run the tests", "status": "pending" } ] })
+            ),
+            Some(RuntimeUpdate::Plan(
+                "Done: Read the schema\nNow: Map the notifications\nNext: Run the tests".to_owned()
+            ))
+        );
+        // The warning the 0.163.0 depot gave on 2026-12-25.
+        assert_eq!(
+            update(
+                "warning",
+                json!({ "threadId": "th", "message": "Model metadata for `gpt-6.2-astra` not found." })
+            ),
+            Some(RuntimeUpdate::SessionInfo(
+                "Model metadata for `gpt-6.2-astra` not found.".to_owned()
+            ))
+        );
     }
 
     #[test]

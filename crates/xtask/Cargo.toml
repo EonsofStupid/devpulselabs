@@ -14,9 +14,12 @@ dpl-tools-deps.workspace = true
 dpl-doc.workspace = true
 # The approval card's rounds, read by the requirements guard (ai/guard.rs).
 dpl-grant.workspace = true
-# `adopt-tool codex`: the adapter proves a candidate (signature, version,
-# protocol) with the same checks the app runs before an in-app update.
+# `adopt-tool codex` and `adopt-tool grok`: each adapter proves a candidate
+# (signature, version, protocol) with the same checks the app runs before an
+# in-app update; the host asks the OS for the signature.
 dpl-ai-codex.workspace = true
+dpl-ai-grok.workspace = true
+dpl-ai-host.workspace = true
 # `ai-catalog refresh`: proves a downloaded ACP registry still fits the AI
 # catalog before it replaces the vendored copy (AH1a).
 dpl-ai-core.workspace = true

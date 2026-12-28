@@ -483,7 +483,8 @@ pub(super) fn failure(state: &mut Shared, provider: ProviderId, failure: &Runtim
     if matched {
         state.window.set_composer_status(format!(
             "Saved chat could not be resumed; its archive and draft were kept: {}",
-            plain_failure(&failure.reason).message
+            // A resume failure never offers an update: the chat is kept either way.
+            plain_failure(&failure.reason, &|| None).message
         ));
     }
     publish(state, provider);

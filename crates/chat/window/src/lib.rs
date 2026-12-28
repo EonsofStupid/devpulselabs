@@ -2098,6 +2098,18 @@ impl ChatWindow {
         Ok(())
     }
 
+    /// Offer (`Some(version)`) or withdraw (`None`) "Update to <version>":
+    /// the operator's own installed copy is newer than the build DevPULSE
+    /// runs. The provider stays usable meanwhile.
+    pub fn set_provider_update(
+        &mut self,
+        provider: ProviderId,
+        update: Option<String>,
+    ) -> Result<(), ChatWindowError> {
+        self.runtime.set_update(provider, update)?;
+        Ok(())
+    }
+
     pub fn observe_provider_fact(&mut self, fact: Stamped<ProviderEvent>) {
         const TRACE_CAPACITY: usize = 128;
         if self.provider_trace.len() == TRACE_CAPACITY {
@@ -5078,6 +5090,13 @@ impl ChatWindow {
                                 intents.push(ChatWindowIntent::SetOverlay(None));
                             }
                         }
+                        // A connected AI meets its update here; one that is
+                        // not connected meets it on its connection card.
+                        if provider.registration.activation.is_activated()
+                            && provider_update_offer(ui, &provider, intents)
+                        {
+                            intents.push(ChatWindowIntent::SetOverlay(None));
+                        }
                         ui.label(RichText::new("♙  Account").color(cl::ink::BASE));
                         ui.horizontal(|ui| {
                             let icon = ui.text_style_height(&egui::TextStyle::Body);
@@ -5870,6 +5889,15 @@ impl ChatWindow {
             return;
         }
         let recovery = provider.registration.activation.recovery().first();
+        // The operator's own copy is newer than DevPULSE's: offer it, unless
+        // the recovery below already is the setup or update button.
+        let setup_shown = matches!(
+            recovery.map(|action| action.kind),
+            Some(RecoveryActionKind::InstallInstructions | RecoveryActionKind::UpdateProvider)
+        );
+        if !setup_shown {
+            provider_update_offer(ui, provider, intents);
+        }
         match recovery.map(|action| action.kind) {
             Some(RecoveryActionKind::SignIn | RecoveryActionKind::Retry) => {
                 let label = recovery
@@ -5901,21 +5929,13 @@ impl ChatWindow {
                 let label = recovery
                     .map(|action| action.label.as_str())
                     .unwrap_or("Provider setup");
-                let response = cl::tip(
-                    ui.button(label),
+                provider_setup_button(
+                    ui,
+                    provider,
+                    label,
                     "See how to install or update this AI on this computer",
+                    intents,
                 );
-                ui.pilot_track(
-                    &response,
-                    NodeMetadata::new(
-                        PROVIDER_SETUP_ID.child(&PilotKey::new(provider_id.0)),
-                        Role::Button,
-                        label,
-                    ),
-                );
-                if response.clicked() {
-                    intents.push(ChatWindowIntent::OpenProviderSetup(provider_id));
-                }
                 let refresh = cl::tip(
                     ui.button("Check installation"),
                     "Look again for this AI on this computer",
@@ -6516,6 +6536,74 @@ fn is_conversation_event(event: &ChatEvent, active_session: Option<ChatSessionId
 /// `open_episode` resolves a bare id.
 fn split_address(id: &ContentEpisodeId) -> (&str, &str) {
     id.0.split_once('/').unwrap_or(("template", &id.0))
+}
+
+/// The one control that opens a provider's setup or update, on the vibron
+/// plate in the provider's tone; it lights on hover and on keyboard focus.
+fn provider_setup_button(
+    ui: &mut egui::Ui,
+    provider: &ProviderView,
+    label: &str,
+    tooltip: &str,
+    intents: &mut Vec<ChatWindowIntent>,
+) {
+    let descriptor = &provider.registration.manifest.descriptor;
+    let lit = ui
+        .ctx()
+        .read_response(ui.next_auto_id())
+        .is_some_and(|last| last.hovered() || last.has_focus());
+    let state = if lit {
+        cl::TraitState::Hover
+    } else {
+        cl::TraitState::Idle
+    };
+    let style = cl::compose(provider_tone(descriptor.accent), "vibron", &[], state);
+    let response = cl::tip(
+        ui.add(
+            egui::Button::new(RichText::new(label).color(cl::ink::STRONG))
+                .fill(style.fill)
+                .stroke(style.edge)
+                .corner_radius(CornerRadius::same(style.radius)),
+        ),
+        tooltip,
+    );
+    ui.pilot_track(
+        &response,
+        NodeMetadata::new(
+            PROVIDER_SETUP_ID.child(&PilotKey::new(descriptor.id.0)),
+            Role::Button,
+            label,
+        ),
+    );
+    if response.clicked() {
+        intents.push(ChatWindowIntent::OpenProviderSetup(descriptor.id));
+    }
+}
+
+/// "Update to <version>", when the operator's own installed copy is newer
+/// than the build DevPULSE runs. Draws nothing when there is no offer; says
+/// whether it was pressed.
+fn provider_update_offer(
+    ui: &mut egui::Ui,
+    provider: &ProviderView,
+    intents: &mut Vec<ChatWindowIntent>,
+) -> bool {
+    let Some(version) = &provider.registration.update else {
+        return false;
+    };
+    let short = &provider.registration.manifest.descriptor.short_label;
+    let before = intents.len();
+    provider_setup_button(
+        ui,
+        provider,
+        &format!("Update to {version}"),
+        &format!(
+            "Your own {short} {version} is newer than the copy DevPULSE runs. \
+             Copy it in, after checking its signature and what it speaks"
+        ),
+        intents,
+    );
+    intents.len() > before
 }
 
 /// The one sign-in control a provider's recovery offers — on the connection
@@ -8552,6 +8640,44 @@ mod tests {
             ChatRuntime::try_from_registrations([ProviderRegistration::planned(MANIFEST)])
                 .expect("runtime");
         assert!(rail_subscriptions(&runtime.provider_views()).is_empty());
+    }
+
+    #[test]
+    fn a_connected_provider_with_a_newer_copy_offers_its_update_on_its_card() {
+        use egui_kittest::kittest::Queryable;
+        let mut window = multi_provider_window();
+        window
+            .set_provider_update(PROVIDER, Some("9.9.9".to_owned()))
+            .expect("the fixture provider exists");
+        window
+            .apply(ChatWindowIntent::SetOverlay(Some(DomainOverlay::Provider(
+                PROVIDER,
+            ))))
+            .expect("the provider card opens");
+        let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
+            .with_size([1280.0, 800.0])
+            .build_ui_state(
+                |ui, (window, asked): &mut (ChatWindow, Vec<HostIntent>)| {
+                    for intent in window.ui(ui) {
+                        if let Ok(Some(host)) = window.apply(intent) {
+                            asked.push(host);
+                        }
+                    }
+                },
+                (window, Vec::new()),
+            );
+        harness.run_steps(3);
+        harness.get_by_label("Update to 9.9.9").click();
+        harness.run_steps(3);
+        let (window, asked) = harness.state();
+        assert!(
+            asked
+                .iter()
+                .any(|intent| matches!(intent, HostIntent::OpenProviderSetup(PROVIDER))),
+            "pressing it asks the host to update that provider"
+        );
+        assert_eq!(window.overlay, None, "the card closes once it is pressed");
     }
 
     #[test]
