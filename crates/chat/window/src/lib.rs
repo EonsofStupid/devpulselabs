@@ -5890,25 +5890,16 @@ impl ChatWindow {
         );
         if let (Some(version), false) = (&provider.registration.update, setup_shown) {
             let short = &provider.registration.manifest.descriptor.short_label;
-            let label = format!("Update to {version}");
-            let response = cl::tip(
-                ui.button(&label),
+            provider_setup_button(
+                ui,
+                provider,
+                &format!("Update to {version}"),
                 &format!(
                     "Your own {short} {version} is newer than the copy DevPULSE runs. \
                      Copy it in, after checking its signature and what it speaks"
                 ),
+                intents,
             );
-            ui.pilot_track(
-                &response,
-                NodeMetadata::new(
-                    PROVIDER_SETUP_ID.child(&PilotKey::new(provider_id.0)),
-                    Role::Button,
-                    &label,
-                ),
-            );
-            if response.clicked() {
-                intents.push(ChatWindowIntent::OpenProviderSetup(provider_id));
-            }
         }
         match recovery.map(|action| action.kind) {
             Some(RecoveryActionKind::SignIn | RecoveryActionKind::Retry) => {
@@ -5941,21 +5932,13 @@ impl ChatWindow {
                 let label = recovery
                     .map(|action| action.label.as_str())
                     .unwrap_or("Provider setup");
-                let response = cl::tip(
-                    ui.button(label),
+                provider_setup_button(
+                    ui,
+                    provider,
+                    label,
                     "See how to install or update this AI on this computer",
+                    intents,
                 );
-                ui.pilot_track(
-                    &response,
-                    NodeMetadata::new(
-                        PROVIDER_SETUP_ID.child(&PilotKey::new(provider_id.0)),
-                        Role::Button,
-                        label,
-                    ),
-                );
-                if response.clicked() {
-                    intents.push(ChatWindowIntent::OpenProviderSetup(provider_id));
-                }
                 let refresh = cl::tip(
                     ui.button("Check installation"),
                     "Look again for this AI on this computer",
@@ -6556,6 +6539,48 @@ fn is_conversation_event(event: &ChatEvent, active_session: Option<ChatSessionId
 /// `open_episode` resolves a bare id.
 fn split_address(id: &ContentEpisodeId) -> (&str, &str) {
     id.0.split_once('/').unwrap_or(("template", &id.0))
+}
+
+/// The one control that opens a provider's setup or update, on the vibron
+/// plate in the provider's tone; it lights on hover and on keyboard focus.
+fn provider_setup_button(
+    ui: &mut egui::Ui,
+    provider: &ProviderView,
+    label: &str,
+    tooltip: &str,
+    intents: &mut Vec<ChatWindowIntent>,
+) {
+    let descriptor = &provider.registration.manifest.descriptor;
+    let lit = ui
+        .ctx()
+        .read_response(ui.next_auto_id())
+        .is_some_and(|last| last.hovered() || last.has_focus());
+    let state = if lit {
+        cl::TraitState::Hover
+    } else {
+        cl::TraitState::Idle
+    };
+    let style = cl::compose(provider_tone(descriptor.accent), "vibron", &[], state);
+    let response = cl::tip(
+        ui.add(
+            egui::Button::new(RichText::new(label).color(cl::ink::STRONG))
+                .fill(style.fill)
+                .stroke(style.edge)
+                .corner_radius(CornerRadius::same(style.radius)),
+        ),
+        tooltip,
+    );
+    ui.pilot_track(
+        &response,
+        NodeMetadata::new(
+            PROVIDER_SETUP_ID.child(&PilotKey::new(descriptor.id.0)),
+            Role::Button,
+            label,
+        ),
+    );
+    if response.clicked() {
+        intents.push(ChatWindowIntent::OpenProviderSetup(descriptor.id));
+    }
 }
 
 /// The one sign-in control a provider's recovery offers — on the connection
