@@ -29,8 +29,11 @@ Rulings 2026-12-25: "Chat first", "Official downloads", "Newest stable".
   handshake; xAI publishes no checksum), adopted with the new
   `adopt-tool grok`; Grok's band is now 1.x; **Update Grok** in the app; the
   catalog knows `~\.grok\bin`.
-- **Update to <version>** beside a provider whose own installed copy is
-  newer than DevPULSE's, checked once at startup.
+- **Update to <version>** on the AI's own card (tap its name beside the
+  message box) when the operator's installed copy is newer than DevPULSE's,
+  checked once at startup. A photo on 2026-12-28 showed a connected AI never
+  displayed it; fixed, with a test. Shot (authored data):
+  `docs/proof/provider-updates/`.
 - A refused model reads in plain words and offers Update Codex only when
   the operator's own Codex is newer.
 - The signature check is `dpl_ai_host::signature`; its record and the exact
