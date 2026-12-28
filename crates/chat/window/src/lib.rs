@@ -5090,6 +5090,13 @@ impl ChatWindow {
                                 intents.push(ChatWindowIntent::SetOverlay(None));
                             }
                         }
+                        // A connected AI meets its update here; one that is
+                        // not connected meets it on its connection card.
+                        if provider.registration.activation.is_activated()
+                            && provider_update_offer(ui, &provider, intents)
+                        {
+                            intents.push(ChatWindowIntent::SetOverlay(None));
+                        }
                         ui.label(RichText::new("♙  Account").color(cl::ink::BASE));
                         ui.horizontal(|ui| {
                             let icon = ui.text_style_height(&egui::TextStyle::Body);
@@ -5888,18 +5895,8 @@ impl ChatWindow {
             recovery.map(|action| action.kind),
             Some(RecoveryActionKind::InstallInstructions | RecoveryActionKind::UpdateProvider)
         );
-        if let (Some(version), false) = (&provider.registration.update, setup_shown) {
-            let short = &provider.registration.manifest.descriptor.short_label;
-            provider_setup_button(
-                ui,
-                provider,
-                &format!("Update to {version}"),
-                &format!(
-                    "Your own {short} {version} is newer than the copy DevPULSE runs. \
-                     Copy it in, after checking its signature and what it speaks"
-                ),
-                intents,
-            );
+        if !setup_shown {
+            provider_update_offer(ui, provider, intents);
         }
         match recovery.map(|action| action.kind) {
             Some(RecoveryActionKind::SignIn | RecoveryActionKind::Retry) => {
@@ -6581,6 +6578,32 @@ fn provider_setup_button(
     if response.clicked() {
         intents.push(ChatWindowIntent::OpenProviderSetup(descriptor.id));
     }
+}
+
+/// "Update to <version>", when the operator's own installed copy is newer
+/// than the build DevPULSE runs. Draws nothing when there is no offer; says
+/// whether it was pressed.
+fn provider_update_offer(
+    ui: &mut egui::Ui,
+    provider: &ProviderView,
+    intents: &mut Vec<ChatWindowIntent>,
+) -> bool {
+    let Some(version) = &provider.registration.update else {
+        return false;
+    };
+    let short = &provider.registration.manifest.descriptor.short_label;
+    let before = intents.len();
+    provider_setup_button(
+        ui,
+        provider,
+        &format!("Update to {version}"),
+        &format!(
+            "Your own {short} {version} is newer than the copy DevPULSE runs. \
+             Copy it in, after checking its signature and what it speaks"
+        ),
+        intents,
+    );
+    intents.len() > before
 }
 
 /// The one sign-in control a provider's recovery offers — on the connection
@@ -8617,6 +8640,44 @@ mod tests {
             ChatRuntime::try_from_registrations([ProviderRegistration::planned(MANIFEST)])
                 .expect("runtime");
         assert!(rail_subscriptions(&runtime.provider_views()).is_empty());
+    }
+
+    #[test]
+    fn a_connected_provider_with_a_newer_copy_offers_its_update_on_its_card() {
+        use egui_kittest::kittest::Queryable;
+        let mut window = multi_provider_window();
+        window
+            .set_provider_update(PROVIDER, Some("9.9.9".to_owned()))
+            .expect("the fixture provider exists");
+        window
+            .apply(ChatWindowIntent::SetOverlay(Some(DomainOverlay::Provider(
+                PROVIDER,
+            ))))
+            .expect("the provider card opens");
+        let mut harness = Harness::builder()
+            .with_context_setup(dpl_coldlight::install_fonts)
+            .with_size([1280.0, 800.0])
+            .build_ui_state(
+                |ui, (window, asked): &mut (ChatWindow, Vec<HostIntent>)| {
+                    for intent in window.ui(ui) {
+                        if let Ok(Some(host)) = window.apply(intent) {
+                            asked.push(host);
+                        }
+                    }
+                },
+                (window, Vec::new()),
+            );
+        harness.run_steps(3);
+        harness.get_by_label("Update to 9.9.9").click();
+        harness.run_steps(3);
+        let (window, asked) = harness.state();
+        assert!(
+            asked
+                .iter()
+                .any(|intent| matches!(intent, HostIntent::OpenProviderSetup(PROVIDER))),
+            "pressing it asks the host to update that provider"
+        );
+        assert_eq!(window.overlay, None, "the card closes once it is pressed");
     }
 
     #[test]
