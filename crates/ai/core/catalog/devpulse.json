@@ -162,8 +162,13 @@
         "signed_out": ["not logged in", "please log in", "run `grok login`", "you are not authenticated"],
         "login": ["login"]
       },
+      "installs": [
+        { "os": "windows", "path": "%USERPROFILE%/.grok/bin/grok.exe", "verified": true },
+        { "os": "linux", "path": "~/.grok/bin/grok", "verified": false },
+        { "os": "macos", "path": "~/.grok/bin/grok", "verified": false }
+      ],
       "tells": [
-        { "os": "windows", "process": "grok.exe", "path_contains": [], "verified": false }
+        { "os": "windows", "process": "grok.exe", "path_contains": ["/.grok/bin/"], "verified": true }
       ]
     },
     {
